@@ -13,6 +13,7 @@ public sealed class UserSaveData
 {
     public QualityTier Quality { get; set; } = OS.HasFeature("mobile") ? QualityTier.Medium : QualityTier.High;
     public float AnimSpeed { get; set; } = 1.0f;
+    public bool SfxMuted { get; set; } = false;
     public int SelectedDeckIndex { get; set; } = 0;
     public List<DeckDefinition> Decks { get; set; } = new();
 }

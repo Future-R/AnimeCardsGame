@@ -377,6 +377,7 @@ public partial class DeckBuilderScene : Control
             return;
         }
         _working.CardIds.Add(card.Id);
+        SoundManager.Play(this, SfxId.CardSelect);
         RefreshDeckList();
         RefreshCollectionGrid();
     }

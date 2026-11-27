@@ -12,6 +12,7 @@ public partial class MainMenu : Control
     private Button _deckSelectBtn = null!;
     private Button _qualityBtn = null!;
     private Button _speedBtn = null!;
+    private Button _sfxBtn = null!;
     private string? _capturePath;
     private int _captureFrames = -1;
 
@@ -135,10 +136,15 @@ public partial class MainMenu : Control
         _qualityBtn.Pressed += CycleQuality;
         settingsRow.AddChild(_qualityBtn);
 
-        _speedBtn = MakePopActionBtn("", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 22);
+        _speedBtn = MakePopActionBtn("", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 21);
         _speedBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _speedBtn.Pressed += CycleSpeed;
         settingsRow.AddChild(_speedBtn);
+
+        _sfxBtn = MakePopActionBtn("", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 21);
+        _sfxBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _sfxBtn.Pressed += ToggleSfx;
+        settingsRow.AddChild(_sfxBtn);
 
         RefreshLabels();
     }
@@ -148,6 +154,7 @@ public partial class MainMenu : Control
         var save = GameApp.Save;
         save.SelectedDeckIndex = (save.SelectedDeckIndex + 1) % save.Decks.Count;
         GameApp.PersistSave();
+        SoundManager.Play(this, SfxId.UiClick);
         RefreshLabels();
     }
 
@@ -156,6 +163,7 @@ public partial class MainMenu : Control
         var save = GameApp.Save;
         save.Quality = (QualityTier)(((int)save.Quality + 1) % 3);
         GameApp.PersistSave();
+        SoundManager.Play(this, SfxId.UiClick);
         RefreshLabels();
     }
 
@@ -169,6 +177,15 @@ public partial class MainMenu : Control
             _ => 1.0f,
         };
         GameApp.PersistSave();
+        SoundManager.Play(this, SfxId.UiClick);
+        RefreshLabels();
+    }
+
+    private void ToggleSfx()
+    {
+        GameApp.Save.SfxMuted = !GameApp.Save.SfxMuted;
+        GameApp.PersistSave();
+        if (!GameApp.Save.SfxMuted) SoundManager.Play(this, SfxId.UiClick);
         RefreshLabels();
     }
 
@@ -186,6 +203,7 @@ public partial class MainMenu : Control
         };
         _qualityBtn.Text = $"画质：{qName}";
         _speedBtn.Text = $"动效：{GameApp.Save.AnimSpeed:0.#}x";
+        _sfxBtn.Text = GameApp.Save.SfxMuted ? "音效：关" : "音效：开";
     }
 
     public static Button MakePopActionBtn(string text, Color bg, Color fg, Color border, float height = 58f, int fontSize = 25)

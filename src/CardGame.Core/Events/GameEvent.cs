@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using CardGame.Core.Data;
+using CardGame.Core.Model;
 
 namespace CardGame.Core.Events;
 
@@ -12,10 +14,13 @@ public sealed record TurnStartedEvt(int Team, int TurnNumber) : GameEvent;
 public sealed record ManaUpdatedEvt(int Seat, int Mana, int MaxMana, int OverloadLocked, int OverloadNext) : GameEvent;
 public sealed record CardDrawnEvt(int Seat, int EntityId, string CardId) : GameEvent;
 public sealed record CardBurnedEvt(int Seat, int EntityId, string CardId) : GameEvent;
+public sealed record CardDiscardedEvt(int Seat, int EntityId, string CardId) : GameEvent;
 public sealed record FatigueEvt(int Seat, int Damage) : GameEvent;
 public sealed record CardPlayedEvt(int Seat, int EntityId, string CardId, int ManaPaid, bool UsedBurst) : GameEvent;
 public sealed record MinionSummonedEvt(int Seat, int EntityId, string CardId, int SlotIndex) : GameEvent;
 public sealed record SpellPlacedEvt(int Seat, int EntityId, string CardId, SpellKind Kind, int SlotIndex) : GameEvent;
+public sealed record TrapTriggeredEvt(int Seat, int EntityId, string CardId, int SlotIndex) : GameEvent;
+public sealed record AttackRedirectedEvt(int AttackerId, int OldTargetId, int NewTargetId) : GameEvent;
 public sealed record AmuletTickedEvt(int Seat, int EntityId, int RemainingDurability) : GameEvent;
 public sealed record AmuletExpiredEvt(int Seat, int EntityId, int SlotIndex) : GameEvent;
 public sealed record EchoCreatedEvt(int Seat, int CopyEntityId, string CardId) : GameEvent;
@@ -25,8 +30,17 @@ public sealed record HeroPowerUsedEvt(int Seat, int TargetId) : GameEvent;
 public sealed record AttackDeclaredEvt(int AttackerId, int TargetId) : GameEvent;
 public sealed record DivineShieldPoppedEvt(int EntityId) : GameEvent;
 public sealed record DamagedEvt(int EntityId, int Amount, int ArmorAbsorbed, int HealthDamage) : GameEvent;
+public sealed record HealedEvt(int EntityId, int Amount) : GameEvent;
+public sealed record ArmorGainedEvt(int Seat, int Amount, int TotalArmor) : GameEvent;
+public sealed record BuffedEvt(int EntityId, int AtkDelta, int HpDelta) : GameEvent;
+public sealed record KeywordGrantedEvt(int EntityId, Keyword Keyword) : GameEvent;
+public sealed record ControlChangedEvt(int EntityId, int NewOwnerSeat, int NewSlotIndex) : GameEvent;
+public sealed record ReturnedToHandEvt(int Seat, int EntityId, string CardId) : GameEvent;
+public sealed record JoustRevealedEvt(int Seat, string? FriendlyCardId, string? EnemyCardId, bool Won) : GameEvent;
+public sealed record ChoiceRequestedEvt(int Seat, ChoiceKind Kind, IReadOnlyList<string> OptionCardIds, IReadOnlyList<int> OptionEntityIds) : GameEvent;
 public sealed record FrozenEvt(int EntityId) : GameEvent;
 public sealed record UnfrozenEvt(int EntityId) : GameEvent;
+public sealed record DestroyedEvt(int EntityId) : GameEvent;
 public sealed record EntityDiedEvt(int EntityId, string CardId, int OwnerSeat, int SlotIndex) : GameEvent;
 public sealed record HeroEliminatedEvt(int Seat) : GameEvent;
 public sealed record TurnEndedEvt(int Seat) : GameEvent;

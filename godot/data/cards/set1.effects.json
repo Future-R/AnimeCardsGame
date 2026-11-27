@@ -78,7 +78,7 @@
 
   "古之规则": { "effects": [
     { "trigger": "OnPlaySpell", "actions": [
-      { "op": "Summon", "from": { "side": "Friendly", "zone": "Hand", "type": "Minion", "costGte": 5 }, "count": 5, "pick": "HandOrder" } ] } ] },
+      { "op": "Summon", "from": { "side": "Friendly", "zone": "Hand", "type": "Minion", "costGte": 5 }, "count": 1, "pick": "Random" } ] } ] },
 
   "心变": { "effects": [
     { "trigger": "OnPlaySpell", "target": { "who": "Chosen", "side": "Enemy", "kind": "Minion" }, "actions": [

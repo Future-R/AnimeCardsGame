@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using CardGame.Core.Model;
 
 namespace CardGame.Core.Net;
@@ -75,6 +76,7 @@ public static class StateHasher
             Mix(ref h, e.AttacksThisTurn);
             MixBool(ref h, e.IsEchoCopy);
             MixBool(ref h, e.PaidBurst);
+            MixBool(ref h, e.IsDestroyed);
             Mix(ref h, e.PlayOrder);
 
             Mix(ref h, e.Enchantments.Count);
@@ -91,13 +93,34 @@ public static class StateHasher
             }
         }
 
+        MixBool(ref h, s.PendingChoice != null);
         if (s.PendingChoice != null)
         {
+            Mix(ref h, (int)s.PendingChoice.Kind);
             Mix(ref h, s.PendingChoice.Seat);
             Mix(ref h, s.PendingChoice.SourceEntityId);
+            MixStr(ref h, s.PendingChoice.SourceCardId);
+            Mix(ref h, (int)s.PendingChoice.DiscoverAction);
+            Mix(ref h, (int)s.PendingChoice.GiveKeywords);
+            Mix(ref h, s.PendingChoice.PreferredSlot);
             MixList(ref h, s.PendingChoice.OptionEntityIds);
+            Mix(ref h, s.PendingChoice.OptionCardIds.Count);
             for (int i = 0; i < s.PendingChoice.OptionCardIds.Count; i++)
                 MixStr(ref h, s.PendingChoice.OptionCardIds[i]);
+        }
+
+        Mix(ref h, s.ActionQueue.Count);
+        for (int i = 0; i < s.ActionQueue.Count; i++)
+        {
+            var qa = s.ActionQueue[i];
+            Mix(ref h, (int)qa.Action.Op);
+            Mix(ref h, qa.OwnerSeat);
+            Mix(ref h, qa.SourceEntityId);
+            MixStr(ref h, qa.SourceCardId);
+            Mix(ref h, qa.ChosenTargetId);
+            Mix(ref h, qa.DrawnEntityId);
+            Mix(ref h, qa.PreferredSlot);
+            Mix(ref h, qa.AttackerAttackVar);
         }
 
         Mix(ref h, s.DeadMinionCardIds.Count);

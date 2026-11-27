@@ -655,8 +655,8 @@
               "type": "Minion",
               "costGte": 5
             },
-            "count": 5,
-            "pick": "HandOrder"
+            "count": 1,
+            "pick": "Random"
           }
         ]
       }

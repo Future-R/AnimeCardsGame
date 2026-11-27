@@ -184,13 +184,15 @@ public class RulesEngineTests
         rock.Keywords |= KeywordFlags.DivineShield;
         bewd.Keywords |= KeywordFlags.Windfury;
 
+        // 青眼白龙爆裂后本身也是 12/12 + 圣盾：第 1 击双方各自破圣盾（均无伤），第 2 击击杀岩石巨兵并受 1 点反伤剩 11 血
         var evts1 = engine.Apply(state, new AttackCmd(0, bewd.Id, rock.Id));
         Assert.Contains(evts1, e => e is DivineShieldPoppedEvt);
         Assert.Equal(6, engine.GetHealth(state, rock));
-        Assert.Equal(8, engine.GetHealth(state, bewd)); // 受到 1 点反伤
+        Assert.Equal(12, engine.GetHealth(state, bewd));
 
         var evts2 = engine.Apply(state, new AttackCmd(0, bewd.Id, rock.Id));
         Assert.Contains(evts2, e => e is EntityDiedEvt d && d.EntityId == rock.Id);
+        Assert.Equal(11, engine.GetHealth(state, bewd));
         Assert.Equal(0, p1.MinionSlots[0]);
 
         // 青眼白龙本回合已耗尽 2 次攻击，此时被冻结应持续到【下个】己方回合结束才解冻
@@ -214,7 +216,7 @@ public class RulesEngineTests
         var p0 = state.Players[0];
         p0.Mana = 10; p0.MaxMana = 10;
 
-        // 1. 同名陷阱不能同时放置两张
+        // 1. 同名陷阱默认允许同时放置多张（待确认 #8）
         var trapDef = Db.Value.FindByName("魔法筒")!;
         var t1 = engine.CreateCardEntity(state, trapDef, 0, Zone.Hand);
         var t2 = engine.CreateCardEntity(state, trapDef, 0, Zone.Hand);
@@ -222,7 +224,12 @@ public class RulesEngineTests
 
         engine.Apply(state, new PlayCardCmd(0, t1.Id, SlotIndex: 0));
         Assert.Equal(t1.Id, p0.SpellSlots[0]);
-        Assert.NotNull(engine.Validate(state, new PlayCardCmd(0, t2.Id, SlotIndex: 1)));
+        p0.Mana = 10;
+        Assert.Null(engine.Validate(state, new PlayCardCmd(0, t2.Id, SlotIndex: 1)));
+        engine.Apply(state, new PlayCardCmd(0, t2.Id, SlotIndex: 1));
+        Assert.Equal(t2.Id, p0.SpellSlots[1]);
+        // 清理槽位 1 供后续护符测试
+        p0.SpellSlots[1] = 0; t2.Zone = Zone.Removed;
 
         // 2. 护符耐久每回合开始 -1，3 回合后进墓地
         var swordDef = Db.Value.FindByName("光之护封剑")!;
@@ -258,7 +265,7 @@ public class RulesEngineTests
         pot.Keywords |= KeywordFlags.Echo;
         p0.Mana = 10;
         engine.Apply(state, new PlayCardCmd(0, pot.Id));
-        int echoId = p0.Hand.Last();
+        int echoId = p0.Hand.Single(id => state.GetEntity(id).IsEchoCopy);
         Assert.True(state.GetEntity(echoId).IsEchoCopy);
         engine.Apply(state, new EndTurnCmd(0));
         Assert.DoesNotContain(echoId, p0.Hand);
@@ -288,6 +295,13 @@ public class RulesEngineTests
         for (int s = 0; s < 4; s++) engine.Apply(state, new MulliganCmd(s));
         Assert.Equal(GamePhase.Main, state.Phase);
         Assert.Equal(0, state.CurrentTeam);
+
+        // 待确认 #3：2v2 同队英雄生命相加并共享 (30 + 30 = 60)，任一队友受伤/叠甲均同步
+        Assert.Equal(60, engine.GetHealth(state, state.GetEntity(state.Players[0].HeroEntityId)));
+        Assert.Equal(60, engine.GetHealth(state, state.GetEntity(state.Players[2].HeroEntityId)));
+        var dmgEvts = new List<GameEvent>();
+        engine.DealDamage(state, state.GetEntity(state.Players[0].HeroEntityId), 7, dmgEvts);
+        Assert.Equal(53, engine.GetHealth(state, state.GetEntity(state.Players[2].HeroEntityId)));
 
         // A 队 (座位 0 和 2) 可以同时行动；只有一个人点结束回合不会切换队伍
         engine.Apply(state, new EndTurnCmd(0));

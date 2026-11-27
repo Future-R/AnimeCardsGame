@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using CardGame.Core.Data;
+using CardGame.Core.Effects;
 using CardGame.Core.Util;
 
 namespace CardGame.Core.Model;
 
 public enum Zone { Deck, Hand, Board, SpellZone, Graveyard, Removed, HeroZone }
 public enum GamePhase { Mulligan, Main, GameOver }
+public enum ChoiceKind { Discover, DiscardFromHand }
 
 [Flags]
 public enum KeywordFlags
@@ -82,6 +84,8 @@ public sealed class Entity
     public int AttacksThisTurn { get; set; }
     public bool IsEchoCopy { get; set; }
     public bool PaidBurst { get; set; }
+    /// <summary>被消灭效果直接标记死亡（无视剩余生命与圣盾，统一在死亡结算阶段入墓并触发亡语）。</summary>
+    public bool IsDestroyed { get; set; }
     public int PlayOrder { get; set; }
 
     public List<Enchantment> Enchantments { get; private set; } = new();
@@ -140,19 +144,46 @@ public sealed class PlayerState
     }
 }
 
-/// <summary>需要玩家决策的挂起选择（发现/抉择/弃牌选择，M2 效果队列消费）。</summary>
+/// <summary>可克隆、可哈希的动作队列项（纯数据，不含任何委托引用）。</summary>
+public sealed class QueuedAction
+{
+    public required ActionDef Action { get; init; }
+    public int OwnerSeat { get; init; }
+    public int SourceEntityId { get; init; }
+    public string SourceCardId { get; init; } = "";
+    public int ChosenTargetId { get; init; }
+    public int DrawnEntityId { get; init; }
+    public int PreferredSlot { get; init; } = -1;
+    public int AttackerAttackVar { get; init; }
+
+    public QueuedAction Clone() => (QueuedAction)MemberwiseClone();
+}
+
+/// <summary>需要玩家决策的挂起选择（发现/选牌弃置）。</summary>
 public sealed class PendingChoice
 {
+    public ChoiceKind Kind { get; init; }
     public int Seat { get; init; }
     public int SourceEntityId { get; init; }
+    public string SourceCardId { get; init; } = "";
+    public DiscoverThen DiscoverAction { get; init; }
+    public KeywordFlags GiveKeywords { get; init; }
+    public int PreferredSlot { get; init; } = -1;
     public List<string> OptionLabels { get; init; } = new();
     public List<string> OptionCardIds { get; init; } = new();
     public List<int> OptionEntityIds { get; init; } = new();
 
+    public int OptionCount => Math.Max(OptionLabels.Count, Math.Max(OptionCardIds.Count, OptionEntityIds.Count));
+
     public PendingChoice Clone() => new()
     {
+        Kind = Kind,
         Seat = Seat,
         SourceEntityId = SourceEntityId,
+        SourceCardId = SourceCardId,
+        DiscoverAction = DiscoverAction,
+        GiveKeywords = GiveKeywords,
+        PreferredSlot = PreferredSlot,
         OptionLabels = new List<string>(OptionLabels),
         OptionCardIds = new List<string>(OptionCardIds),
         OptionEntityIds = new List<int>(OptionEntityIds),
@@ -180,6 +211,7 @@ public sealed class GameState
 
     public PlayerState[] Players { get; private set; }
     public PendingChoice? PendingChoice { get; set; }
+    public List<QueuedAction> ActionQueue { get; private set; } = new();
     public List<string> DeadMinionCardIds { get; private set; } = new();
 
     public IReadOnlyList<Entity> Entities => _entities;
@@ -230,9 +262,12 @@ public sealed class GameState
             NextPlayOrder = NextPlayOrder,
             NextEnchantmentId = NextEnchantmentId,
             PendingChoice = PendingChoice?.Clone(),
+            ActionQueue = new List<QueuedAction>(ActionQueue.Count),
             DeadMinionCardIds = new List<string>(DeadMinionCardIds),
             _entities = new List<Entity>(_entities.Count),
         };
+        for (int i = 0; i < ActionQueue.Count; i++)
+            clone.ActionQueue.Add(ActionQueue[i].Clone());
         for (int i = 0; i < _entities.Count; i++)
             clone._entities.Add(_entities[i].Clone());
         return clone;

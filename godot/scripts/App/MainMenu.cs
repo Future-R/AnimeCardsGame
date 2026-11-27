@@ -1,62 +1,221 @@
+using AnimeCardsGame.Visuals;
 using CardGame.Core.Data;
 using Godot;
 
 namespace AnimeCardsGame.App;
 
-/// <summary>极简入口菜单：验证卡牌数据加载，并可一键进入 3D 亚克力 LookDev 样张。M3 时扩展对战与收藏入口。</summary>
+/// <summary>
+/// 波普风格极简主菜单：选择出战卡组、开始 1v1 对战、进入收藏与组牌、进入 LookDev 样张及全局画质/倍速切换。
+/// </summary>
 public partial class MainMenu : Control
 {
+    private Button _deckSelectBtn = null!;
+    private Button _qualityBtn = null!;
+    private Button _speedBtn = null!;
+    private string? _capturePath;
+    private int _captureFrames = -1;
+
+    public static CardDatabase LoadDatabase() => GameApp.Db;
+
     public override void _Ready()
     {
-        var label = GetNode<Label>("Title");
-        try
-        {
-            var db = LoadDatabase();
-            label.Text = $"AnimeCardsGame\n{db.All.Count} 张卡牌 · {db.Heroes.Count} 名英雄";
-        }
-        catch (System.Exception e)
-        {
-            label.Text = "数据加载失败";
-            GD.PushError(e.ToString());
-        }
+        // 清理旧占位 Label，采用程序化波普展柜主视觉
+        if (HasNode("Title")) GetNode("Title").QueueFree();
 
-        var btn = new Button
-        {
-            Text = "3D 模玩样张 (LookDev)",
-            CustomMinimumSize = new Vector2(320f, 64f),
-            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -160f, OffsetRight = 160f, OffsetTop = 90f, OffsetBottom = 154f,
-            FocusMode = FocusModeEnum.None,
-        };
-        btn.AddThemeFontSizeOverride("font_size", 28);
-        btn.AddThemeColorOverride("font_color", new Color("222222"));
-        var style = new StyleBoxFlat
-        {
-            BgColor = new Color(1f, 1f, 1f, 0.72f),
-            CornerRadiusTopLeft = 16, CornerRadiusTopRight = 16,
-            CornerRadiusBottomLeft = 16, CornerRadiusBottomRight = 16,
-        };
-        btn.AddThemeStyleboxOverride("normal", style);
-        btn.AddThemeStyleboxOverride("hover", style);
-        btn.AddThemeStyleboxOverride("pressed", style);
-        btn.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/lookdev/LookDev.tscn");
-        AddChild(btn);
+        BuildMenuUi();
 
-        label.AddThemeColorOverride("font_color", new Color("222222"));
+        string? envCap = System.Environment.GetEnvironmentVariable("MENU_CAPTURE");
+        if (!string.IsNullOrEmpty(envCap))
+        {
+            _capturePath = envCap;
+            _captureFrames = 8;
+        }
     }
 
-    /// <summary>从 res://data 读取 JSON。导出时需在导出预设的"非资源文件过滤器"中加入 *.json。</summary>
-    public static CardDatabase LoadDatabase()
+    public override void _Process(double delta)
     {
-        const string cardsDir = "res://data/cards";
-        var texts = new System.Collections.Generic.List<string>();
-        var files = DirAccess.GetFilesAt(cardsDir);
-        System.Array.Sort(files, System.StringComparer.Ordinal);
-        foreach (var f in files)
+        if (_captureFrames > 0 && --_captureFrames == 0 && !string.IsNullOrEmpty(_capturePath))
         {
-            if (!f.EndsWith(".json") || f.EndsWith(".effects.json")) continue;
-            texts.Add(FileAccess.GetFileAsString($"{cardsDir}/{f}"));
+            var img = GetViewport().GetTexture().GetImage();
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_capturePath)!);
+            img.SavePng(_capturePath);
+            GetTree().Quit(0);
         }
-        return CardDatabase.Load(texts, FileAccess.GetFileAsString("res://data/heroes.json"));
+    }
+
+    private void BuildMenuUi()
+    {
+        // 背景底板
+        var bg = new ColorRect
+        {
+            Color = StudioMaterials.StudioBackdrop,
+            AnchorRight = 1f,
+            AnchorBottom = 1f,
+        };
+        AddChild(bg);
+
+        // 左上波普装饰色带
+        var topBanner = new Panel
+        {
+            AnchorRight = 1f,
+            OffsetBottom = 14f,
+        };
+        topBanner.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = StudioMaterials.InkBlack });
+        AddChild(topBanner);
+
+        var accentBar = new ColorRect
+        {
+            Color = StudioMaterials.PopYellow,
+            AnchorRight = 1f,
+            OffsetTop = 14f,
+            OffsetBottom = 22f,
+        };
+        AddChild(accentBar);
+
+        // 中央主卡片容器
+        var card = new PanelContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
+            OffsetLeft = -340f, OffsetRight = 340f, OffsetTop = -310f, OffsetBottom = 310f,
+        };
+        card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = Colors.White,
+            BorderColor = StudioMaterials.InkBlack,
+            BorderWidthLeft = 5, BorderWidthRight = 5, BorderWidthTop = 5, BorderWidthBottom = 5,
+            CornerRadiusTopLeft = 24, CornerRadiusTopRight = 24,
+            CornerRadiusBottomLeft = 24, CornerRadiusBottomRight = 24,
+            ContentMarginLeft = 44, ContentMarginRight = 44, ContentMarginTop = 38, ContentMarginBottom = 38,
+        });
+        AddChild(card);
+
+        var vbox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        vbox.AddThemeConstantOverride("separation", 18);
+        card.AddChild(vbox);
+
+        var title = new Label
+        {
+            Text = "ANIME CARDS",
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        title.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+        title.AddThemeFontSizeOverride("font_size", 46);
+        title.AddThemeColorOverride("font_color", StudioMaterials.InkBlack);
+        vbox.AddChild(title);
+
+        // 当前出战卡组切换胶囊
+        _deckSelectBtn = MakePopActionBtn("", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.TeamACyan);
+        _deckSelectBtn.Pressed += CycleActiveDeck;
+        vbox.AddChild(_deckSelectBtn);
+
+        // 核心入口按钮
+        var battleBtn = MakePopActionBtn("开始对战  (1v1 AI)", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 68f, fontSize: 30);
+        battleBtn.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/battle/Battle3D.tscn");
+        vbox.AddChild(battleBtn);
+
+        var deckBtn = MakePopActionBtn("收藏与卡组编辑", StudioMaterials.InkBlack, Colors.White, StudioMaterials.TeamACyan);
+        deckBtn.Pressed += () =>
+        {
+            GameApp.EditingDeckIndex = GameApp.Save.SelectedDeckIndex;
+            GetTree().ChangeSceneToFile("res://scenes/DeckBuilder.tscn");
+        };
+        vbox.AddChild(deckBtn);
+
+        var lookDevBtn = MakePopActionBtn("3D 波普模玩样张", StudioMaterials.InkBlack, Colors.White, StudioMaterials.TeamBMagenta);
+        lookDevBtn.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/lookdev/LookDev.tscn");
+        vbox.AddChild(lookDevBtn);
+
+        // 底部设置行：画质 & 动画速度
+        var settingsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        settingsRow.AddThemeConstantOverride("separation", 16);
+        vbox.AddChild(settingsRow);
+
+        _qualityBtn = MakePopActionBtn("", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 22);
+        _qualityBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _qualityBtn.Pressed += CycleQuality;
+        settingsRow.AddChild(_qualityBtn);
+
+        _speedBtn = MakePopActionBtn("", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 22);
+        _speedBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _speedBtn.Pressed += CycleSpeed;
+        settingsRow.AddChild(_speedBtn);
+
+        RefreshLabels();
+    }
+
+    private void CycleActiveDeck()
+    {
+        var save = GameApp.Save;
+        save.SelectedDeckIndex = (save.SelectedDeckIndex + 1) % save.Decks.Count;
+        GameApp.PersistSave();
+        RefreshLabels();
+    }
+
+    private void CycleQuality()
+    {
+        var save = GameApp.Save;
+        save.Quality = (QualityTier)(((int)save.Quality + 1) % 3);
+        GameApp.PersistSave();
+        RefreshLabels();
+    }
+
+    private void CycleSpeed()
+    {
+        var save = GameApp.Save;
+        save.AnimSpeed = save.AnimSpeed switch
+        {
+            < 1.2f => 1.5f,
+            < 1.8f => 2.0f,
+            _ => 1.0f,
+        };
+        GameApp.PersistSave();
+        RefreshLabels();
+    }
+
+    private void RefreshLabels()
+    {
+        var deck = GameApp.ActiveDeck;
+        var hero = GameApp.Db.GetHero(deck.HeroId);
+        _deckSelectBtn.Text = $"出战卡组：{deck.Name} · {hero.Name}  ▸";
+
+        string qName = GameApp.Save.Quality switch
+        {
+            QualityTier.High => "高",
+            QualityTier.Medium => "中",
+            _ => "低",
+        };
+        _qualityBtn.Text = $"画质：{qName}";
+        _speedBtn.Text = $"动效：{GameApp.Save.AnimSpeed:0.#}x";
+    }
+
+    public static Button MakePopActionBtn(string text, Color bg, Color fg, Color border, float height = 58f, int fontSize = 25)
+    {
+        var btn = new Button
+        {
+            Text = text,
+            CustomMinimumSize = new Vector2(0f, height),
+            FocusMode = FocusModeEnum.None,
+        };
+        btn.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+        btn.AddThemeFontSizeOverride("font_size", fontSize);
+        btn.AddThemeColorOverride("font_color", fg);
+        btn.AddThemeColorOverride("font_hover_color", fg);
+        btn.AddThemeColorOverride("font_pressed_color", fg);
+
+        var normal = new StyleBoxFlat
+        {
+            BgColor = bg,
+            BorderColor = border,
+            BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 4,
+            CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14,
+            CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
+            ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 8, ContentMarginBottom = 8,
+        };
+        var hover = (StyleBoxFlat)normal.Duplicate();
+        hover.BgColor = bg.Lightened(0.06f);
+        btn.AddThemeStyleboxOverride("normal", normal);
+        btn.AddThemeStyleboxOverride("hover", hover);
+        btn.AddThemeStyleboxOverride("pressed", normal);
+        return btn;
     }
 }

@@ -134,16 +134,14 @@ public static class StudioMaterials
         return (face, rim);
     }
 
-    /// <summary>1:1 正方形卡图内层印刷材质（保持原图比例无裁切）。</summary>
+    /// <summary>1:1 正方形卡图内层印刷材质（Unshaded 还原原画亮部细节不曝光过曝，3D 光影与高光由外层清漆亚克力壳承担）。</summary>
     public static StandardMaterial3D CreateSquareArtMaterial(Texture2D? art, Color fallbackColor)
     {
         var mat = new StandardMaterial3D
         {
-            AlbedoColor = art != null ? Colors.White : fallbackColor,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            AlbedoColor = art != null ? new Color(0.95f, 0.95f, 0.96f) : fallbackColor,
             AlbedoTexture = art,
-            Roughness = 0.48f,
-            MetallicSpecular = 0.20f,
-            Metallic = 0.0f,
             CullMode = BaseMaterial3D.CullModeEnum.Back,
         };
         if (art != null && art.GetHeight() > 0 && art.GetWidth() != art.GetHeight())

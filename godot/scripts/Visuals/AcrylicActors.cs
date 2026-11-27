@@ -51,13 +51,37 @@ public static class AcrylicActors
     /// 手牌波普亚克力卡砖（宽 1.50 × 高 1.84）：
     /// 上方完整无裁切 1:1 正方形卡图视窗 + 墨黑内框，下方高对比波普色块底栏承载攻防，左上角跨框大号电光蓝费用圆章。
     /// </summary>
-    public static Node3D CreateHandSlab(CardDef card, bool enableRefraction)
+    public static Node3D CreateHandSlab(
+        CardDef card,
+        bool enableRefraction,
+        int entityId = 0,
+        int? overrideCost = null,
+        int? overrideAtk = null,
+        int? overrideHp = null,
+        bool isPlayable = false,
+        bool isSelected = false)
     {
         const float w = 1.50f, h = 1.84f, t = 0.088f;
         const float artSize = 1.32f;
-        const float artCenterY = 0.17f; // 上移留出底部 0.36 高对比信息底栏
+        const float artCenterY = 0.17f;
 
-        var root = new Node3D { Name = $"HandSlab_{card.Id}" };
+        var root = new Node3D { Name = $"HandSlab_{card.Id}_{entityId}" };
+
+        // 可打出/已选中时的波普边缘提示底框
+        if (isSelected || isPlayable)
+        {
+            var glowCol = isSelected ? StudioMaterials.PopYellow : StudioMaterials.TeamACyan;
+            var halo = new MeshInstance3D
+            {
+                Mesh = AcrylicSlabMesh.Create(w + (isSelected ? 0.14f : 0.08f), h + (isSelected ? 0.14f : 0.08f), 0.025f, cornerRadius: 0.12f, bevel: 0.006f),
+                Position = new Vector3(0f, 0f, -t * 0.45f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            var haloMat = StudioMaterials.CreatePopBadgeFill(glowCol);
+            halo.SetSurfaceOverrideMaterial(0, haloMat);
+            halo.SetSurfaceOverrideMaterial(1, haloMat);
+            root.AddChild(halo);
+        }
 
         // 1. 内层墨黑拍立得衬底板（正面与背面）
         var matCardBacking = StudioMaterials.CreateMatteResin(StudioMaterials.InkBlack, 0.42f);
@@ -98,23 +122,30 @@ public static class AcrylicActors
 
         float badgeZ = t * 0.5f + 0.022f;
 
-        // 4. 左上角大号波普费用圆章（深电光蓝实心底 + 墨黑粗边 + 纯白无杂边粗体字）
+        int shownCost = overrideCost ?? card.Cost;
+        Color costFill = shownCost < card.Cost
+            ? StudioMaterials.PopGreen
+            : shownCost > card.Cost ? StudioMaterials.PopRed : StudioMaterials.PopBlue;
+
+        // 4. 左上角大号波普费用圆章
         AddPopDiscBadge(
             root,
-            card.Cost.ToString(),
+            shownCost.ToString(),
             new Vector3(-w * 0.38f, h * 0.40f, badgeZ),
             radius: 0.24f,
-            fillColor: StudioMaterials.PopBlue,
-            textColor: Colors.White,
+            fillColor: costFill,
+            textColor: shownCost < card.Cost ? StudioMaterials.InkBlack : Colors.White,
             outlineColor: StudioMaterials.InkBlack,
-            outlineSize: 6);
+            outlineSize: shownCost < card.Cost ? 0 : 6);
 
         // 5. 底部信息栏：随从显示左右高反差攻/血大徽章；法术显示类型高饱和波普色条
         if (card.Type == CardType.Minion)
         {
+            int shownAtk = overrideAtk ?? card.Attack ?? 0;
+            int shownHp = overrideHp ?? card.Health ?? 0;
             AddPopPillBadge(
                 root,
-                (card.Attack ?? 0).ToString(),
+                shownAtk.ToString(),
                 new Vector3(-w * 0.30f, -h * 0.365f, badgeZ),
                 width: 0.56f, height: 0.36f,
                 fillColor: StudioMaterials.PopYellow,
@@ -124,7 +155,7 @@ public static class AcrylicActors
 
             AddPopPillBadge(
                 root,
-                (card.Health ?? 0).ToString(),
+                shownHp.ToString(),
                 new Vector3(+w * 0.30f, -h * 0.365f, badgeZ),
                 width: 0.56f, height: 0.36f,
                 fillColor: StudioMaterials.PopRed,
@@ -149,7 +180,7 @@ public static class AcrylicActors
             root.AddChild(bar);
         }
 
-        AttachPickArea(root, card, new Vector3(w + 0.1f, h + 0.1f, t + 0.1f), Vector3.Zero);
+        AttachPickArea(root, card, new Vector3(w + 0.1f, h + 0.1f, t + 0.1f), Vector3.Zero, entityId: entityId, pickKind: PickTargetKind.HandCard);
         return root;
     }
 
@@ -163,17 +194,25 @@ public static class AcrylicActors
         bool enableRefraction,
         int? overrideAtk = null,
         int? overrideHp = null,
-        bool forceDivineShield = false)
+        bool forceDivineShield = false,
+        int entityId = 0,
+        bool? hasTauntOverride = null,
+        bool isFrozen = false,
+        bool canAct = false,
+        bool isHighlightedTarget = false)
     {
-        var root = new Node3D { Name = $"Minion_{card.Id}" };
+        var root = new Node3D { Name = $"Minion_{card.Id}_{entityId}" };
         AddContactShadow(root, new Vector2(1.95f, 1.45f));
 
-        bool hasTaunt = card.Keywords.Contains(Keyword.Taunt);
+        bool hasTaunt = hasTauntOverride ?? card.Keywords.Contains(Keyword.Taunt);
         float baseW = hasTaunt ? 1.72f : 1.56f;
         float baseD = hasTaunt ? 1.06f : 0.96f;
         const float baseH = 0.14f;
 
-        // 哑光墨黑底座 + 高饱和撞色侧边条（嘲讽随从用醒目的波普亮黄护盾外圈）
+        Color rimCol = isHighlightedTarget
+            ? StudioMaterials.PopRed
+            : canAct ? StudioMaterials.PopGreen : (hasTaunt ? StudioMaterials.PopYellow : teamColor);
+
         var pedestal = new MeshInstance3D
         {
             Mesh = AcrylicSlabMesh.Create(baseW, baseD, baseH, cornerRadius: hasTaunt ? 0.10f : 0.20f, bevel: 0.026f),
@@ -181,18 +220,26 @@ public static class AcrylicActors
             Position = new Vector3(0f, baseH * 0.5f, 0f),
         };
         pedestal.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateMatteResin(StudioMaterials.InkBlack, 0.52f));
-        pedestal.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(hasTaunt ? StudioMaterials.PopYellow : teamColor, 0.25f));
+        pedestal.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(rimCol));
         root.AddChild(pedestal);
 
-        // 1:1 正方形亚克力立牌（1.38 × 1.38），后仰 -25° 正迎向镜头
         const float sq = 1.38f, slabT = 0.088f;
         var standee = CreateSquareAcrylicBlock(card.Art, card.Rarity, sq, slabT, enableRefraction);
         standee.Position = new Vector3(0f, baseH + sq * 0.43f, -0.08f);
         standee.RotationDegrees = new Vector3(-25f, 0f, 0f);
         root.AddChild(standee);
 
-        // 圣盾：环绕正方形立牌外圈的电光金透亮边框（中心完全通透，且位于数值徽章后方）
-        if (forceDivineShield || card.Keywords.Contains(Keyword.DivineShield))
+        if (isFrozen)
+        {
+            var iceMesh = AcrylicSlabMesh.Create(sq + 0.10f, sq + 0.10f, slabT + 0.04f, cornerRadius: 0.11f, bevel: 0.02f);
+            var iceMat = StudioMaterials.CreateFrostedAcrylic(new Color("6BE8FF"), alpha: 0.56f, renderPriority: 2);
+            var ice = new MeshInstance3D { Mesh = iceMesh };
+            ice.SetSurfaceOverrideMaterial(0, iceMat);
+            ice.SetSurfaceOverrideMaterial(1, iceMat);
+            standee.AddChild(ice);
+        }
+
+        if (forceDivineShield || (hasTauntOverride == null && card.Keywords.Contains(Keyword.DivineShield)))
         {
             var shieldMesh = AcrylicSlabMesh.Create(sq + 0.16f, sq + 0.16f, slabT + 0.05f, cornerRadius: 0.12f, bevel: 0.024f);
             var (sFace, sRim) = StudioMaterials.CreateDivineShieldMaterials();
@@ -202,7 +249,6 @@ public static class AcrylicActors
             standee.AddChild(shield);
         }
 
-        // 高对比度攻/血珐琅大徽章：位于底座正前缘左右两侧，直接以 -48° 垂直对准镜头视线！
         int atk = overrideAtk ?? card.Attack ?? 0;
         int hp = overrideHp ?? card.Health ?? 0;
         var badgeRigL = new Node3D { Position = new Vector3(-0.49f, baseH + 0.17f, baseD * 0.42f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
@@ -215,16 +261,24 @@ public static class AcrylicActors
         AddPopPillBadge(badgeRigR, hp.ToString(), Vector3.Zero, 0.58f, 0.38f,
             fillColor: StudioMaterials.PopRed, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 6);
 
-        AttachPickArea(root, card, new Vector3(baseW, sq + baseH, baseD + 0.2f), new Vector3(0f, (sq + baseH) * 0.5f, 0f));
+        AttachPickArea(root, card, new Vector3(baseW, sq + baseH, baseD + 0.2f), new Vector3(0f, (sq + baseH) * 0.5f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
         return root;
     }
 
     /// <summary>
     /// 英雄 1:1 大号正方形立牌 + 圆形墨黑撞色底座 + 左右侧翼大号生命/护甲徽章（避开正前方中轴线，彻底杜绝被中心随从遮挡）。
     /// </summary>
-    public static Node3D CreateHeroStandee(HeroDef hero, Color teamColor, bool enableRefraction, int armor = 0, string? fallbackArtPath = null)
+    public static Node3D CreateHeroStandee(
+        HeroDef hero,
+        Color teamColor,
+        bool enableRefraction,
+        int armor = 0,
+        string? fallbackArtPath = null,
+        int entityId = 0,
+        int? currentHp = null,
+        bool isHighlightedTarget = false)
     {
-        var root = new Node3D { Name = $"Hero_{hero.Id}" };
+        var root = new Node3D { Name = $"Hero_{hero.Id}_{entityId}" };
         AddContactShadow(root, new Vector2(2.7f, 2.3f));
 
         const float radius = 1.08f, baseH = 0.16f;
@@ -236,9 +290,9 @@ public static class AcrylicActors
         });
         root.AddChild(new MeshInstance3D
         {
-            Mesh = new TorusMesh { InnerRadius = radius - 0.04f, OuterRadius = radius + 0.025f, Rings = 40, RingSegments = 14 },
+            Mesh = new TorusMesh { InnerRadius = radius - 0.05f, OuterRadius = radius + (isHighlightedTarget ? 0.06f : 0.025f), Rings = 40, RingSegments = 14 },
             Position = new Vector3(0f, baseH * 0.88f, 0f),
-            MaterialOverride = StudioMaterials.CreatePopBadgeFill(teamColor, 0.30f),
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(isHighlightedTarget ? StudioMaterials.PopYellow : teamColor),
         });
 
         const float sq = 1.62f, slabT = 0.10f;
@@ -248,10 +302,10 @@ public static class AcrylicActors
         standee.RotationDegrees = new Vector3(-26f, 0f, 0f);
         root.AddChild(standee);
 
-        // 生命徽章放右侧翼、护甲徽章放左侧翼（一目了然且永不被正前方 2 号槽随从挡住）
+        int hpVal = currentHp ?? hero.Health;
         var hpRig = new Node3D { Position = new Vector3(+1.14f, baseH + 0.28f, 0.26f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
         root.AddChild(hpRig);
-        AddPopDiscBadge(hpRig, hero.Health.ToString(), Vector3.Zero, radius: 0.31f,
+        AddPopDiscBadge(hpRig, hpVal.ToString(), Vector3.Zero, radius: 0.31f,
             fillColor: StudioMaterials.PopRed, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 6);
 
         if (armor > 0)
@@ -271,7 +325,50 @@ public static class AcrylicActors
             Cost = hero.HeroPower.Cost,
             Text = $"{hero.HeroPower.Name}（{hero.HeroPower.Cost}）：{hero.HeroPower.Text}",
         };
-        AttachPickArea(root, pseudoCard, new Vector3(radius * 2.4f, sq + baseH, radius * 2f), new Vector3(0f, (sq + baseH) * 0.5f, 0f));
+        AttachPickArea(root, pseudoCard, new Vector3(radius * 2.4f, sq + baseH, radius * 2f), new Vector3(0f, (sq + baseH) * 0.5f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        return root;
+    }
+
+    /// <summary>英雄技能 3D 亚克力圆章按钮（可用时亮起电光蓝/亮黄环，已使用翻转暗灰）。</summary>
+    public static Node3D CreateHeroPowerToken(HeroDef hero, int seat, bool usable, bool usedThisTurn)
+    {
+        var root = new Node3D { Name = $"HeroPower_{seat}" };
+        AddContactShadow(root, new Vector2(1.25f, 1.25f));
+
+        Color rimCol = usable ? StudioMaterials.PopYellow : new Color("3A4158");
+        Color coreCol = usedThisTurn ? new Color("252A38") : new Color("1D2436");
+
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.50f, BottomRadius = 0.53f, Height = 0.11f, RadialSegments = 32 },
+            Position = new Vector3(0f, 0.055f, 0f),
+            MaterialOverride = StudioMaterials.CreateMatteResin(coreCol, 0.45f),
+        });
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.45f, OuterRadius = 0.52f, Rings = 32, RingSegments = 12 },
+            Position = new Vector3(0f, 0.10f, 0f),
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(rimCol),
+        });
+
+        if (!usedThisTurn)
+        {
+            var rig = new Node3D { Position = new Vector3(0f, 0.16f, 0f), RotationDegrees = new Vector3(-52f, 0f, 0f) };
+            root.AddChild(rig);
+            AddPopDiscBadge(rig, hero.HeroPower.Cost.ToString(), Vector3.Zero, radius: 0.23f,
+                fillColor: StudioMaterials.PopBlue, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 6);
+        }
+
+        var pseudo = new CardDef
+        {
+            Id = $"{hero.Id}_HP",
+            Name = $"英雄技能 · {hero.HeroPower.Name}",
+            Type = CardType.Spell,
+            SpellKind = SpellKind.Normal,
+            Cost = hero.HeroPower.Cost,
+            Text = hero.HeroPower.Text,
+        };
+        AttachPickArea(root, pseudo, new Vector3(1.35f, 0.5f, 1.35f), new Vector3(0f, 0.15f, 0f), entityId: seat, pickKind: PickTargetKind.HeroPower);
         return root;
     }
 
@@ -554,9 +651,23 @@ public static class AcrylicActors
         });
     }
 
-    private static void AttachPickArea(Node3D parent, CardDef card, Vector3 boxSize, Vector3 offset)
+    private static void AttachPickArea(
+        Node3D parent,
+        CardDef? card,
+        Vector3 boxSize,
+        Vector3 offset,
+        int entityId = 0,
+        PickTargetKind pickKind = PickTargetKind.BoardEntity,
+        int slotIndex = -1)
     {
-        var area = new CardPickArea3D { Card = card, InputRayPickable = true };
+        var area = new CardPickArea3D
+        {
+            Card = card,
+            EntityId = entityId,
+            Kind = pickKind,
+            SlotIndex = slotIndex,
+            InputRayPickable = true,
+        };
         area.AddChild(new CollisionShape3D
         {
             Position = offset,
@@ -564,10 +675,28 @@ public static class AcrylicActors
         });
         parent.AddChild(area);
     }
+
+    public static void AttachSlotPickArea(Node3D slotNode, PickTargetKind kind, int slotIndex, Vector3 size)
+    {
+        AttachPickArea(slotNode, null, size, new Vector3(0f, 0.1f, 0f), entityId: 0, pickKind: kind, slotIndex: slotIndex);
+    }
 }
 
-/// <summary>供 Camera3D 射线拾取的碰撞体，携带卡牌定义用于悬停/长按详情浮层。</summary>
+public enum PickTargetKind
+{
+    BoardEntity,
+    HandCard,
+    HeroPower,
+    FriendlyMinionSlot,
+    FriendlySpellSlot,
+    FriendlyDeckTrade,
+}
+
+/// <summary>供 Camera3D 射线拾取的碰撞体，携带实体/槽位元数据与悬停卡牌定义。</summary>
 public sealed partial class CardPickArea3D : Area3D
 {
     public CardDef? Card { get; set; }
+    public int EntityId { get; set; }
+    public PickTargetKind Kind { get; set; }
+    public int SlotIndex { get; set; } = -1;
 }

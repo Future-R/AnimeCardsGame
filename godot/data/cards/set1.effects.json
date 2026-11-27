@@ -1,7 +1,7 @@
 {
   "$tokens": [
     { "id": "S1-T01", "name": "绵羊", "type": "Minion", "rarity": "Common", "cost": 1, "attack": 1, "health": 1,
-      "keywords": ["Taunt"], "text": "嘲讽。", "art": "res://assets/cards/S1-T01.webp" }
+      "keywords": ["Taunt"], "text": "嘲讽。", "art": "res://assets/cards/S1-030.webp" }
   ],
 
   "青眼白龙": { "effects": [

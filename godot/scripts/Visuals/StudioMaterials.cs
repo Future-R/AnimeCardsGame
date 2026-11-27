@@ -142,6 +142,7 @@ public static class StudioMaterials
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             AlbedoColor = art != null ? new Color(0.95f, 0.95f, 0.96f) : fallbackColor,
             AlbedoTexture = art,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
             CullMode = BaseMaterial3D.CullModeEnum.Back,
         };
         if (art != null && art.GetHeight() > 0 && art.GetWidth() != art.GetHeight())
@@ -190,12 +191,14 @@ public static class StudioMaterials
             }
         }
         img.GenerateMipmaps();
+        var backTex = ImageTexture.CreateFromImage(img);
         return new StandardMaterial3D
         {
-            AlbedoTexture = ImageTexture.CreateFromImage(img),
+            AlbedoTexture = backTex,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
             Roughness = 0.35f,
             EmissionEnabled = true,
-            EmissionTexture = ImageTexture.CreateFromImage(img),
+            EmissionTexture = backTex,
             EmissionEnergyMultiplier = 0.12f,
         };
     }
@@ -272,6 +275,7 @@ public static class StudioMaterials
         return new StandardMaterial3D
         {
             AlbedoTexture = ImageTexture.CreateFromImage(img),
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
             Roughness = 0.22f,
             MetallicSpecular = 0.35f,
             ClearcoatEnabled = true,

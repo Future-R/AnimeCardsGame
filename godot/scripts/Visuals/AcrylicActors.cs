@@ -83,8 +83,8 @@ public static class AcrylicActors
             root.AddChild(halo);
         }
 
-        // 1. 内层墨黑拍立得衬底板（正面与背面）
-        var matCardBacking = StudioMaterials.CreateMatteResin(StudioMaterials.InkBlack, 0.42f);
+        // 1. 内层墨黑拍立得衬底板（Unshaded 保持深邃墨黑，高空亮牌动画时也不被顶光冲灰）
+        var matCardBacking = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack);
         var backingMesh = new QuadMesh { Size = new Vector2(w - 0.08f, h - 0.08f) };
         root.AddChild(new MeshInstance3D { Mesh = backingMesh, Position = new Vector3(0f, 0f, 0.001f), MaterialOverride = matCardBacking });
         root.AddChild(new MeshInstance3D

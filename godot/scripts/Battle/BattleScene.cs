@@ -16,8 +16,10 @@ using Godot;
 namespace AnimeCardsGame.Battle;
 
 /// <summary>
-/// M3 完整 3D 波普亚克力对战场景控制器（1v1 对战 AI，通过 IBattleSession 提交命令并消费 GameEvent 播放动效）。
-/// 同时支持【拖拽出牌/拖拽攻击】与【点选-点选】两套输入，严格遵守 AGENTS.md 与 08_美术与UI规范.md。
+/// M3 完整 3D 波普亚克力对战场景控制器：
+/// - 低开销抗锯齿（FXAA + 2x MSAA + 4x 各向异性过滤）
+/// - 高明度反差动态呼吸槽位提示（墨黑底垫 + 霓虹内框 + 悬停弹起锁定）
+/// - 完整法术施放亮牌、陷阱翻转盖伏、陷阱弹起翻开与护符脉冲 3D 动画
 /// </summary>
 public partial class BattleScene : Node3D
 {
@@ -60,9 +62,21 @@ public partial class BattleScene : Node3D
     private Node3D _fxLayer3D = null!;
     private Node3D _arrowRoot = null!;
     private readonly List<MeshInstance3D> _arrowBeads = new();
-    private readonly MeshInstance3D[] _playerMinionSlotTrays = new MeshInstance3D[5];
-    private readonly MeshInstance3D[] _playerSpellSlotTrays = new MeshInstance3D[5];
-    private MeshInstance3D _tradeRing = null!;
+
+    // 高反差动态槽位提示组件（常规静态暗框 + 激活态墨黑反差垫与荧光跳动环）
+    private readonly Node3D[] _minionSlotBeacons = new Node3D[5];
+    private readonly MeshInstance3D[] _minionBeaconRims = new MeshInstance3D[5];
+    private readonly Node3D[] _spellSlotBeacons = new Node3D[5];
+    private readonly MeshInstance3D[] _spellBeaconRims = new MeshInstance3D[5];
+    private Node3D _spellCastZoneBeacon = null!;
+    private Node3D _tradeBeacon = null!;
+
+    private readonly bool[] _minionSlotActive = new bool[5];
+    private readonly bool[] _spellSlotActive = new bool[5];
+    private bool _spellCastZoneActive;
+    private bool _tradeActive;
+    private float _pulseClock;
+
     private readonly Dictionary<int, Node3D> _entityNodes = new();
     private readonly Dictionary<int, Vector3> _lastKnownEntityPos = new();
 
@@ -75,9 +89,6 @@ public partial class BattleScene : Node3D
     private Label _tooltipTitle = null!;
     private Label _tooltipBody = null!;
     private Label _tooltipKeywords = null!;
-    private PanelContainer _opponentToast = null!;
-    private TextureRect _opponentToastArt = null!;
-    private Label _opponentToastName = null!;
 
     private Control _mulliganOverlay = null!;
     private HBoxContainer _mulliganCardsRow = null!;
@@ -132,8 +143,9 @@ public partial class BattleScene : Node3D
         if (!string.IsNullOrEmpty(envCap))
         {
             _capturePath = envCap;
-            FastForwardDemoStateForCapture();
-            _captureFrames = 14;
+            string mode = System.Environment.GetEnvironmentVariable("BATTLE_CAPTURE_MODE") ?? "normal";
+            SetupCaptureScenario(mode);
+            _captureFrames = mode == "spell_fx" ? 10 : 14;
         }
     }
 
@@ -159,8 +171,8 @@ public partial class BattleScene : Node3D
         RebuildAllVisuals();
     }
 
-    /// <summary>自动化截图自评辅助：快进至第 5 回合实战对峙局面，验证满屏攻防信息与槽位无遮挡。</summary>
-    private void FastForwardDemoStateForCapture()
+    /// <summary>支持多种实机截图自评场景：normal / slot_hint（验证动态高反差槽位提示）/ spell_fx（验证法术盖伏与发动特效）。</summary>
+    private void SetupCaptureScenario(string mode)
     {
         int safety = 0;
         while (_session.State.Phase != GamePhase.GameOver && _session.State.TurnNumber < 9 && ++safety < 120)
@@ -173,14 +185,41 @@ public partial class BattleScene : Node3D
             var cmd = _ai.Decide(_session.Engine, st, seat);
             _session.Engine.Apply(st, cmd);
         }
+
         _animBusyTimer = 0f;
         _aiThinkTimer = 999f;
-        RebuildAllVisuals();
+        var s = _session.State;
+        s.Players[0].Mana = 10;
+        s.Players[0].MaxMana = 10;
+
+        if (mode == "slot_hint")
+        {
+            // 手牌加入一张可交易随从（暗黑骑士盖亚）并处于选中态，同时验证随从槽与右侧交易环的高反差高亮
+            var gaia = _session.Engine.CreateCardEntity(s, _db.FindByName("暗黑骑士盖亚")!, 0, Zone.Hand);
+            s.Players[0].Hand.Add(gaia.Id);
+            _selectedHandCardId = gaia.Id;
+            RebuildAllVisuals();
+        }
+        else if (mode == "spell_fx")
+        {
+            RebuildAllVisuals();
+            // 同步触发一次普通法术中央展牌冲击波 + 一次陷阱盖伏翻转入槽动画，抓拍动效中途帧
+            var mirror = _db.FindByName("神圣防护罩-反射镜力-")!;
+            var blast = _db.FindByName("毁灭之爆裂疾风弹")!;
+            PlaySpellCastShowcaseAnim(0, blast, targetId: 0, speed: 0.45f);
+            PlayTrapSetAnim(0, mirror, slotIndex: 3, speed: 0.45f);
+        }
+        else
+        {
+            RebuildAllVisuals();
+        }
     }
 
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        _pulseClock += dt;
+        AnimateSlotBeacons(dt);
 
         if (_captureFrames > 0)
         {
@@ -194,7 +233,6 @@ public partial class BattleScene : Node3D
             return;
         }
 
-        // 轻微摄影视差
         var vp = GetViewport();
         var vpSize = vp.GetVisibleRect().Size;
         if (vpSize.X > 1f && vpSize.Y > 1f)
@@ -217,7 +255,7 @@ public partial class BattleScene : Node3D
         UpdateHoverTooltip();
     }
 
-    // ======================== 3D 舞台构建 ========================
+    // ======================== 3D 舞台与高反差动态槽位信标构建 ========================
 
     private void BuildStage3D()
     {
@@ -266,7 +304,6 @@ public partial class BattleScene : Node3D
         };
         _cameraRig.AddChild(_camera);
 
-        // 展台大外框 + 中央波普网点桌垫
         var outerTable = new MeshInstance3D
         {
             Mesh = AcrylicSlabMesh.Create(18.2f, 11.6f, 0.30f, cornerRadius: 0.38f, bevel: 0.055f),
@@ -287,10 +324,10 @@ public partial class BattleScene : Node3D
         centerBoard.SetSurfaceOverrideMaterial(1, StudioMaterials.CreateAcrylicEdge(Rarity.Rare));
         AddChild(centerBoard);
 
-        // 双方 5 随从槽 + 5 法术槽定位框
-        var minionTrayMesh = AcrylicSlabMesh.CreateSlotTray(1.72f, 1.10f, rimWidth: 0.048f, height: 0.020f, cornerRadius: 0.16f);
-        var spellTrayMesh = AcrylicSlabMesh.CreateSlotTray(1.24f, 1.24f, rimWidth: 0.045f, height: 0.020f, cornerRadius: 0.14f);
-        var idleSlotMat = StudioMaterials.CreateMatteResin(new Color("36405A"), 0.45f);
+        // 常驻槽位细框（深炭墨色，在浅色桌垫上清晰勾勒边界但不抢戏）
+        var minionTrayMesh = AcrylicSlabMesh.CreateSlotTray(1.72f, 1.12f, rimWidth: 0.052f, height: 0.020f, cornerRadius: 0.16f);
+        var spellTrayMesh = AcrylicSlabMesh.CreateSlotTray(1.26f, 1.26f, rimWidth: 0.050f, height: 0.020f, cornerRadius: 0.14f);
+        var idleSlotMat = StudioMaterials.CreateMatteResin(new Color("262E45"), 0.48f);
 
         for (int i = 0; i < 5; i++)
         {
@@ -300,29 +337,53 @@ public partial class BattleScene : Node3D
             AddChild(new MeshInstance3D { Mesh = minionTrayMesh, Position = new Vector3(x, 0.028f, EnemyMinionZ), MaterialOverride = idleSlotMat });
 
             var pMinionTray = new MeshInstance3D { Mesh = minionTrayMesh, Position = new Vector3(x, 0.028f, PlayerMinionZ), MaterialOverride = idleSlotMat };
-            AcrylicActors.AttachSlotPickArea(pMinionTray, PickTargetKind.FriendlyMinionSlot, i, new Vector3(1.80f, 0.35f, 1.25f));
+            AcrylicActors.AttachSlotPickArea(pMinionTray, PickTargetKind.FriendlyMinionSlot, i, new Vector3(1.85f, 0.40f, 1.30f));
             AddChild(pMinionTray);
-            _playerMinionSlotTrays[i] = pMinionTray;
+
+            var (mBeacon, mRim) = CreateHighContrastSlotBeacon(1.66f, 1.06f, StudioMaterials.PopBlue, StudioMaterials.PopYellow);
+            mBeacon.Position = new Vector3(x, 0.055f, PlayerMinionZ);
+            AddChild(mBeacon);
+            _minionSlotBeacons[i] = mBeacon;
+            _minionBeaconRims[i] = mRim;
 
             var pSpellTray = new MeshInstance3D { Mesh = spellTrayMesh, Position = new Vector3(x, 0.028f, PlayerSpellZ), MaterialOverride = idleSlotMat };
-            AcrylicActors.AttachSlotPickArea(pSpellTray, PickTargetKind.FriendlySpellSlot, i, new Vector3(1.40f, 0.35f, 1.35f));
+            AcrylicActors.AttachSlotPickArea(pSpellTray, PickTargetKind.FriendlySpellSlot, i, new Vector3(1.45f, 0.40f, 1.40f));
             AddChild(pSpellTray);
-            _playerSpellSlotTrays[i] = pSpellTray;
+
+            var (sBeacon, sRim) = CreateHighContrastSlotBeacon(1.20f, 1.20f, StudioMaterials.TeamBMagenta, StudioMaterials.PopYellow);
+            sBeacon.Position = new Vector3(x, 0.055f, PlayerSpellZ);
+            AddChild(sBeacon);
+            _spellSlotBeacons[i] = sBeacon;
+            _spellBeaconRims[i] = sRim;
         }
 
-        // 右下我方牌库可交易高亮环 + 拾取区
+        // 普通法术中央释放区动态提示框
+        var (castBeacon, _) = CreateHighContrastSlotBeacon(5.2f, 2.2f, StudioMaterials.PopGreen, StudioMaterials.InkBlack);
+        castBeacon.Position = new Vector3(0f, 0.06f, 0.0f);
+        AddChild(castBeacon);
+        _spellCastZoneBeacon = castBeacon;
+
+        // 右下我方牌库「可交易」高反差双环信标
         var tradeAnchor = new Node3D { Position = PlayerDeckPos };
-        AcrylicActors.AttachSlotPickArea(tradeAnchor, PickTargetKind.FriendlyDeckTrade, 0, new Vector3(1.70f, 0.9f, 1.70f));
+        AcrylicActors.AttachSlotPickArea(tradeAnchor, PickTargetKind.FriendlyDeckTrade, 0, new Vector3(1.80f, 0.9f, 1.80f));
         AddChild(tradeAnchor);
 
-        _tradeRing = new MeshInstance3D
+        _tradeBeacon = new Node3D { Visible = false };
+        tradeAnchor.AddChild(_tradeBeacon);
+        _tradeBeacon.AddChild(new MeshInstance3D
         {
-            Mesh = new TorusMesh { InnerRadius = 0.88f, OuterRadius = 0.98f, Rings = 32, RingSegments = 12 },
-            Position = new Vector3(0f, 0.06f, 0f),
-            Visible = false,
+            Mesh = new TorusMesh { InnerRadius = 0.84f, OuterRadius = 1.12f, Rings = 32, RingSegments = 12 },
+            Position = new Vector3(0f, 0.05f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+        });
+        _tradeBeacon.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.90f, OuterRadius = 1.06f, Rings = 32, RingSegments = 12 },
+            Position = new Vector3(0f, 0.09f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.TeamACyan),
-        };
-        tradeAnchor.AddChild(_tradeRing);
+        });
 
         _probe = new ReflectionProbe
         {
@@ -340,7 +401,6 @@ public partial class BattleScene : Node3D
         _fxLayer3D = new Node3D { Name = "FxLayer3D" };
         AddChild(_fxLayer3D);
 
-        // 3D 抛物线指向箭头节点池
         _arrowRoot = new Node3D { Name = "TargetingArrow", Visible = false };
         AddChild(_arrowRoot);
         var beadMesh = AcrylicSlabMesh.Create(0.24f, 0.24f, 0.06f, cornerRadius: 0.06f, bevel: 0.01f, cornerSegments: 3);
@@ -360,6 +420,122 @@ public partial class BattleScene : Node3D
         }
     }
 
+    /// <summary>
+    /// 构建高明度反差动态槽位信标：
+    /// 深墨黑实心底垫（在 #F3F6FC 浅白桌面上形成 >0.85 的强烈明度差）+ 鲜亮波普内框 + 中心十字靶标。
+    /// </summary>
+    private static (Node3D Root, MeshInstance3D Rim) CreateHighContrastSlotBeacon(float w, float d, Color primaryRimColor, Color centerCrossColor)
+    {
+        var root = new Node3D { Visible = false };
+
+        // 1. 深墨黑高反差槽底垫
+        var darkPad = new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(w, d, 0.018f, cornerRadius: 0.14f, bevel: 0.004f, cornerSegments: 4),
+            RotationDegrees = new Vector3(-90f, 0f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+        };
+        root.AddChild(darkPad);
+
+        // 2. 高饱和波普亮色内环
+        var rim = new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.CreateSlotTray(w - 0.08f, d - 0.08f, rimWidth: 0.085f, height: 0.026f, cornerRadius: 0.12f),
+            Position = new Vector3(0f, 0.006f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(primaryRimColor),
+        };
+        root.AddChild(rim);
+
+        // 3. 中心几何十字准星（一眼识别可落子位置）
+        var crossMat = StudioMaterials.CreatePopBadgeFill(centerCrossColor);
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(0.36f, 0.09f, 0.022f, cornerRadius: 0.03f, bevel: 0.003f, cornerSegments: 3),
+            RotationDegrees = new Vector3(-90f, 0f, 0f),
+            Position = new Vector3(0f, 0.020f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = crossMat,
+        });
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(0.09f, 0.36f, 0.022f, cornerRadius: 0.03f, bevel: 0.003f, cornerSegments: 3),
+            RotationDegrees = new Vector3(-90f, 0f, 0f),
+            Position = new Vector3(0f, 0.020f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = crossMat,
+        });
+
+        return (root, rim);
+    }
+
+    private void AnimateSlotBeacons(float dt)
+    {
+        float wave = 0.5f + 0.5f * Mathf.Sin(_pulseClock * 6.2f);
+        float pulseScale = Mathf.Lerp(0.95f, 1.04f, wave);
+        float pulseY = Mathf.Lerp(0.045f, 0.095f, wave);
+
+        var cursorWorld = _camera != null ? ProjectToTablePlane(GetViewport().GetMousePosition(), 0.1f) : Vector3.Zero;
+        var hoverRimMat = StudioMaterials.CreatePopBadgeFill(StudioMaterials.PopYellow);
+        var minionIdleRim = StudioMaterials.CreatePopBadgeFill(StudioMaterials.PopBlue);
+        var spellIdleRim = StudioMaterials.CreatePopBadgeFill(StudioMaterials.TeamBMagenta);
+
+        for (int i = 0; i < 5; i++)
+        {
+            var mb = _minionSlotBeacons[i];
+            if (mb != null)
+            {
+                mb.Visible = _minionSlotActive[i];
+                if (_minionSlotActive[i])
+                {
+                    bool hovered = Math.Abs(cursorWorld.X - SlotX(i)) < 0.92f && Math.Abs(cursorWorld.Z - PlayerMinionZ) < 0.75f;
+                    float targetS = hovered ? 1.10f : pulseScale;
+                    float targetY = hovered ? 0.135f : pulseY;
+                    mb.Scale = mb.Scale.Lerp(new Vector3(targetS, 1f, targetS), Math.Min(1f, dt * 14f));
+                    mb.Position = new Vector3(SlotX(i), Mathf.Lerp(mb.Position.Y, targetY, Math.Min(1f, dt * 14f)), PlayerMinionZ);
+                    _minionBeaconRims[i].MaterialOverride = hovered ? hoverRimMat : minionIdleRim;
+                }
+            }
+
+            var sb = _spellSlotBeacons[i];
+            if (sb != null)
+            {
+                sb.Visible = _spellSlotActive[i];
+                if (_spellSlotActive[i])
+                {
+                    bool hovered = Math.Abs(cursorWorld.X - SlotX(i)) < 0.80f && Math.Abs(cursorWorld.Z - PlayerSpellZ) < 0.80f;
+                    float targetS = hovered ? 1.10f : pulseScale;
+                    float targetY = hovered ? 0.135f : pulseY;
+                    sb.Scale = sb.Scale.Lerp(new Vector3(targetS, 1f, targetS), Math.Min(1f, dt * 14f));
+                    sb.Position = new Vector3(SlotX(i), Mathf.Lerp(sb.Position.Y, targetY, Math.Min(1f, dt * 14f)), PlayerSpellZ);
+                    _spellBeaconRims[i].MaterialOverride = hovered ? hoverRimMat : spellIdleRim;
+                }
+            }
+        }
+
+        if (_spellCastZoneBeacon != null)
+        {
+            _spellCastZoneBeacon.Visible = _spellCastZoneActive;
+            if (_spellCastZoneActive)
+            {
+                _spellCastZoneBeacon.Scale = new Vector3(pulseScale, 1f, pulseScale);
+                _spellCastZoneBeacon.Position = new Vector3(0f, pulseY, 0f);
+            }
+        }
+
+        if (_tradeBeacon != null)
+        {
+            _tradeBeacon.Visible = _tradeActive;
+            if (_tradeActive)
+            {
+                float ts = Mathf.Lerp(0.96f, 1.08f, wave);
+                _tradeBeacon.Scale = new Vector3(ts, 1f, ts);
+                _tradeBeacon.Position = new Vector3(0f, pulseY * 0.6f, 0f);
+            }
+        }
+    }
+
     private static float SlotX(int slot) => (slot - 2) * SlotSpacingX;
 
     // ======================== 极简波普 2D HUD 与弹窗构建 ========================
@@ -369,7 +545,6 @@ public partial class BattleScene : Node3D
         var hud = new CanvasLayer { Layer = 5 };
         AddChild(hud);
 
-        // 1. 右上角菜单按钮（常驻元素 #1）
         var menuBtn = MainMenu.MakePopActionBtn("≡ 菜单", StudioMaterials.InkBlack, Colors.White, StudioMaterials.TeamACyan, height: 54f, fontSize: 23);
         menuBtn.AnchorLeft = 1f; menuBtn.AnchorRight = 1f;
         menuBtn.OffsetLeft = -156f; menuBtn.OffsetTop = 20f; menuBtn.OffsetRight = -24f; menuBtn.OffsetBottom = 74f;
@@ -381,7 +556,6 @@ public partial class BattleScene : Node3D
         };
         hud.AddChild(menuBtn);
 
-        // 2. 右侧中部：结束回合按钮 + 75s 导火索计时条（常驻元素 #2）
         var endBox = new VBoxContainer
         {
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
@@ -404,7 +578,6 @@ public partial class BattleScene : Node3D
         _timerBar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = StudioMaterials.TeamACyan, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6 });
         endBox.AddChild(_timerBar);
 
-        // 3. 右下角：法力水晶胶囊 + 条件爆裂开关（常驻元素 #3）
         var manaRow = new HBoxContainer
         {
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 1f, AnchorBottom = 1f,
@@ -438,36 +611,6 @@ public partial class BattleScene : Node3D
         _manaLabel.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
         manaPanel.AddChild(_manaLabel);
 
-        // 左侧敌方最近行动 1.2s 自动滑出缩略提示（08 规范 §2.6）
-        _opponentToast = new PanelContainer
-        {
-            Visible = false,
-            OffsetLeft = 24f, OffsetTop = 220f, OffsetRight = 224f, OffsetBottom = 456f,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        _opponentToast.AddThemeStyleboxOverride("panel", MakePopBox(StudioMaterials.InkBlack, StudioMaterials.TeamBMagenta, pad: 10));
-        hud.AddChild(_opponentToast);
-
-        var toastV = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        toastV.AddThemeConstantOverride("separation", 6);
-        _opponentToast.AddChild(toastV);
-
-        _opponentToastArt = new TextureRect
-        {
-            CustomMinimumSize = new Vector2(176f, 176f),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        toastV.AddChild(_opponentToastArt);
-
-        _opponentToastName = new Label { HorizontalAlignment = HorizontalAlignment.Center, ClipText = true };
-        _opponentToastName.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _opponentToastName.AddThemeFontSizeOverride("font_size", 22);
-        _opponentToastName.AddThemeColorOverride("font_color", Colors.White);
-        toastV.AddChild(_opponentToastName);
-
-        // 悬停/长按详情浮层
         _tooltipPanel = new PanelContainer
         {
             Visible = false,
@@ -611,7 +754,6 @@ public partial class BattleScene : Node3D
         };
         rowSettings.AddChild(spdBtn);
 
-        // 战斗日志默认收纳在菜单内（08 规范 §2.6）
         _logScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0f, 220f), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         vbox.AddChild(_logScroll);
         _logListBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -696,7 +838,6 @@ public partial class BattleScene : Node3D
 
         var highlightedTargets = ComputeHighlightedTargetIds();
 
-        // 1. 双方英雄与英雄技能
         var h0Def = _db.GetHero(p0.HeroId);
         var h0Ent = st.GetEntity(p0.HeroEntityId);
         string fallbackArt0 = _db.FindByName("青眼白龙")?.Art ?? _db.All[0].Art;
@@ -725,7 +866,6 @@ public partial class BattleScene : Node3D
         hp1Node.Position = EnemyHeroPowerPos;
         _boardActors.AddChild(hp1Node);
 
-        // 2. 双方 5 随从槽
         for (int slot = 0; slot < 5; slot++)
         {
             int m1Id = p1.MinionSlots[slot];
@@ -763,7 +903,6 @@ public partial class BattleScene : Node3D
             }
         }
 
-        // 3. 双方 5 法术/陷阱/护符槽（敌方陷阱背面盖牌隐藏身份，我方陷阱可悬停查看）
         for (int slot = 0; slot < 5; slot++)
         {
             int s1Id = p1.SpellSlots[slot];
@@ -798,7 +937,6 @@ public partial class BattleScene : Node3D
             }
         }
 
-        // 4. 牌库摞、墓地摞与远端敌方手牌卡背扇形
         if (p1.Deck.Count > 0)
         {
             var d1 = AcrylicActors.CreateCardStack(p1.Deck.Count);
@@ -818,7 +956,6 @@ public partial class BattleScene : Node3D
             _boardActors.AddChild(g0);
         }
 
-        // 远端敌方手牌数（纯 3D 卡背砖排列，不写多余文字）
         int oppHand = p1.Hand.Count;
         if (oppHand > 0)
         {
@@ -839,7 +976,6 @@ public partial class BattleScene : Node3D
             }
         }
 
-        // 5. 前景我方手牌扇形
         int handCount = p0.Hand.Count;
         if (handCount > 0 && st.Phase != GamePhase.Mulligan)
         {
@@ -923,35 +1059,39 @@ public partial class BattleScene : Node3D
 
     private void UpdateSlotHighlights()
     {
-        var idleMat = StudioMaterials.CreateMatteResin(new Color("36405A"), 0.45f);
-        var activeMinionMat = StudioMaterials.CreatePopBadgeFill(StudioMaterials.PopYellow);
-        var activeSpellMat = StudioMaterials.CreatePopBadgeFill(StudioMaterials.TeamACyan);
+        Array.Clear(_minionSlotActive);
+        Array.Clear(_spellSlotActive);
+        _spellCastZoneActive = false;
+        _tradeActive = false;
 
-        bool highlightMinionSlots = false;
-        bool highlightSpellSlots = false;
-        bool highlightTrade = false;
-
+        if (_session == null) return;
         var st = _session.State;
-        if (_selectedHandCardId > 0 && _pendingMinionSlot < 0 && st.Phase == GamePhase.Main)
+        if (_selectedHandCardId <= 0 || _pendingMinionSlot >= 0 || st.Phase != GamePhase.Main)
+            return;
+
+        var ent = st.TryGetEntity(_selectedHandCardId);
+        if (ent == null) return;
+
+        var def = _session.Engine.GetCardDef(ent.CardId);
+        var legal = _session.Engine.GetLegalCommands(st, 0);
+
+        if (def.Type == CardType.Minion)
         {
-            var ent = st.TryGetEntity(_selectedHandCardId);
-            if (ent != null)
-            {
-                var def = _session.Engine.GetCardDef(ent.CardId);
-                var legal = _session.Engine.GetLegalCommands(st, 0);
-                highlightMinionSlots = def.Type == CardType.Minion && legal.Any(c => c is PlayCardCmd pc && pc.EntityId == _selectedHandCardId);
-                highlightSpellSlots = def.Type == CardType.Spell && def.SpellKind is SpellKind.Trap or SpellKind.Amulet
-                    && legal.Any(c => c is PlayCardCmd pc && pc.EntityId == _selectedHandCardId);
-                highlightTrade = legal.Any(c => c is TradeCmd tc && tc.EntityId == _selectedHandCardId);
-            }
+            for (int i = 0; i < 5; i++)
+                _minionSlotActive[i] = legal.Any(c => c is PlayCardCmd pc && pc.EntityId == _selectedHandCardId && pc.SlotIndex == i);
+        }
+        else if (def.SpellKind is SpellKind.Trap or SpellKind.Amulet)
+        {
+            for (int i = 0; i < 5; i++)
+                _spellSlotActive[i] = legal.Any(c => c is PlayCardCmd pc && pc.EntityId == _selectedHandCardId && pc.SlotIndex == i);
+        }
+        else if (def.SpellKind == SpellKind.Normal)
+        {
+            // 非指向性法术激活桌面中央释放大靶框
+            _spellCastZoneActive = legal.Any(c => c is PlayCardCmd pc && pc.EntityId == _selectedHandCardId && pc.TargetId == 0);
         }
 
-        for (int i = 0; i < 5; i++)
-        {
-            _playerMinionSlotTrays[i].MaterialOverride = highlightMinionSlots && st.Players[0].MinionSlots[i] == 0 ? activeMinionMat : idleMat;
-            _playerSpellSlotTrays[i].MaterialOverride = highlightSpellSlots && st.Players[0].SpellSlots[i] == 0 ? activeSpellMat : idleMat;
-        }
-        _tradeRing.Visible = highlightTrade;
+        _tradeActive = legal.Any(c => c is TradeCmd tc && tc.EntityId == _selectedHandCardId);
     }
 
     private void RefreshHudStatus()
@@ -965,7 +1105,6 @@ public partial class BattleScene : Node3D
         _endTurnBtn.Disabled = !myTurn || st.PendingChoice != null;
         _endTurnBtn.Text = myTurn ? "结束回合" : "敌方回合";
 
-        // 爆裂小开关：仅在选中具备爆裂且剩余法力足够的手牌时显示
         bool showBurst = false;
         if (_selectedHandCardId > 0)
         {
@@ -983,7 +1122,6 @@ public partial class BattleScene : Node3D
     {
         var st = _session.State;
 
-        // 1. 开局换牌界面
         if (st.Phase == GamePhase.Mulligan && !st.Players[0].MulliganDone)
         {
             _mulliganOverlay.Visible = true;
@@ -1006,7 +1144,6 @@ public partial class BattleScene : Node3D
             _mulliganOverlay.Visible = false;
         }
 
-        // 2. 发现 / 选牌弃置弹窗
         if (st.PendingChoice is { Seat: 0 } pc)
         {
             _choiceOverlay.Visible = true;
@@ -1034,7 +1171,6 @@ public partial class BattleScene : Node3D
             _choiceOverlay.Visible = false;
         }
 
-        // 3. 胜负结算面板
         if (st.Phase == GamePhase.GameOver)
         {
             _gameOverOverlay.Visible = true;
@@ -1162,10 +1298,8 @@ public partial class BattleScene : Node3D
     {
         var picked = PickAtScreen(screenPos);
 
-        // 若已经处于选目标/选槽位状态，优先尝试把本次点击作为目标提交！
         if (_selectedHandCardId > 0 || _selectedAttackerId > 0 || _selectedHeroPower)
         {
-            // 点击另一张手牌则直接切换选中手牌
             if (picked is { Kind: PickTargetKind.HandCard } hc && hc.EntityId != _selectedHandCardId)
             {
                 ClearSelection();
@@ -1215,7 +1349,6 @@ public partial class BattleScene : Node3D
                 {
                     ClearSelection();
                     _selectedHeroPower = true;
-                    // 若英雄技能无需目标则直接释放
                     if (_session.Engine.Validate(_session.State, new HeroPowerCmd(0, 0)) == null)
                     {
                         ClearSelection();
@@ -1248,7 +1381,6 @@ public partial class BattleScene : Node3D
         var picked = PickAtScreen(screenPos);
         var worldOnTable = ProjectToTablePlane(screenPos, 0.2f);
 
-        // 1. 随从攻击指向
         if (_selectedAttackerId > 0)
         {
             if (picked is { Kind: PickTargetKind.BoardEntity } be)
@@ -1265,7 +1397,6 @@ public partial class BattleScene : Node3D
             return false;
         }
 
-        // 2. 英雄技能指向
         if (_selectedHeroPower)
         {
             if (picked is { Kind: PickTargetKind.BoardEntity } be)
@@ -1282,7 +1413,6 @@ public partial class BattleScene : Node3D
             return false;
         }
 
-        // 3. 手牌出牌或交易
         if (_selectedHandCardId > 0)
         {
             var ent = st.TryGetEntity(_selectedHandCardId);
@@ -1290,7 +1420,6 @@ public partial class BattleScene : Node3D
             var def = eng.GetCardDef(ent.CardId);
             bool burst = def.Burst is { } b && st.Players[0].Mana >= b && _useBurstToggle;
 
-            // 3a. 拖到右侧我方牌库触发「可交易」
             if (picked is { Kind: PickTargetKind.FriendlyDeckTrade })
             {
                 var trCmd = new TradeCmd(0, ent.Id);
@@ -1302,16 +1431,13 @@ public partial class BattleScene : Node3D
                 }
             }
 
-            // 3b. 随从：先选空槽 → 若有抉择弹窗抉择 → 若有登场目标再指目标
             if (def.Type == CardType.Minion)
             {
                 if (_pendingMinionSlot < 0)
                 {
                     int slot = picked is { Kind: PickTargetKind.FriendlyMinionSlot } ms ? ms.SlotIndex : NearestEmptyMinionSlot(worldOnTable, fromDrag);
                     if (slot >= 0 && st.Players[0].MinionSlots[slot] == 0)
-                    {
                         return AdvanceMinionPlacement(ent, def, slot, burst);
-                    }
                 }
                 else if (picked is { Kind: PickTargetKind.BoardEntity } targetArea)
                 {
@@ -1324,7 +1450,6 @@ public partial class BattleScene : Node3D
                     }
                 }
             }
-            // 3c. 陷阱 / 护符：放入空法术槽
             else if (def.SpellKind is SpellKind.Trap or SpellKind.Amulet)
             {
                 int slot = picked is { Kind: PickTargetKind.FriendlySpellSlot } ss ? ss.SlotIndex : NearestEmptySpellSlot(worldOnTable, fromDrag);
@@ -1339,7 +1464,6 @@ public partial class BattleScene : Node3D
                     }
                 }
             }
-            // 3d. 普通法术（指向或非指向）
             else
             {
                 if (picked is { Kind: PickTargetKind.BoardEntity } targetArea)
@@ -1379,7 +1503,6 @@ public partial class BattleScene : Node3D
         var st = _session.State;
         var eng = _session.Engine;
 
-        // 检查是否有抉择（如青眼的贤士）
         var chooseEff = def.Effects.FirstOrDefault(e => e.Trigger.Contains(Trigger.ChooseOne));
         if (chooseEff?.Options is { Count: >= 2 } opts)
         {
@@ -1388,7 +1511,6 @@ public partial class BattleScene : Node3D
             return true;
         }
 
-        // 检查无需目标即可直接打出
         var direct = new PlayCardCmd(0, ent.Id, SlotIndex: slot, TargetId: 0, UseBurst: burst);
         if (eng.Validate(st, direct) == null)
         {
@@ -1397,7 +1519,6 @@ public partial class BattleScene : Node3D
             return true;
         }
 
-        // 需要选择登场目标：进入拉箭头瞄准阶段
         bool anyTargetedValid = eng.GetLegalCommands(st, 0)
             .Any(c => c is PlayCardCmd pc && pc.EntityId == ent.Id && pc.SlotIndex == slot && pc.UseBurst == burst && pc.TargetId > 0);
         if (anyTargetedValid)
@@ -1496,6 +1617,7 @@ public partial class BattleScene : Node3D
         _selectedHeroPower = false;
         _arrowRoot.Visible = false;
         DestroyDragGhost();
+        UpdateSlotHighlights();
     }
 
     private void UpdateAimingArrowAndDrag()
@@ -1549,14 +1671,19 @@ public partial class BattleScene : Node3D
         }
     }
 
-    // ======================== EventAnimator 动效与日志消费 ========================
+    // ======================== EventAnimator：法术盖伏 / 发动 / 翻转与战斗动效 ========================
 
     private void OnCommandApplied(GameCommand cmd, IReadOnlyList<GameEvent> events)
     {
         float speed = Math.Max(0.5f, GameApp.Save.AnimSpeed);
         float batchDuration = 0.08f;
+        int cmdTargetId = cmd is PlayCardCmd pCmd ? pCmd.TargetId : 0;
 
         AppendCommandLog(cmd);
+
+        int finalAttackTargetId = 0;
+        int attackSourceId = 0;
+        bool hadTrapFlip = false;
 
         foreach (var evt in events)
         {
@@ -1567,22 +1694,69 @@ public partial class BattleScene : Node3D
                     AppendLog($"—— 第 {ts.TurnNumber} 回合（{(ts.Team == 0 ? "我方" : "敌方")}） ——");
                     break;
 
-                case CardPlayedEvt cp when cp.Seat == 1:
-                    ShowOpponentCardToast(cp.CardId);
-                    batchDuration = Math.Max(batchDuration, 0.42f / speed);
+                case CardPlayedEvt cp:
+                {
+                    var cDef = _session.Engine.GetCardDef(cp.CardId);
+                    // 普通法术（我方与敌方均播放醒目 3D 中央亮牌 + 波普能量扩散环 + 指向光束！）
+                    if (cDef.Type == CardType.Spell && cDef.SpellKind == SpellKind.Normal)
+                    {
+                        PlaySpellCastShowcaseAnim(cp.Seat, cDef, cmdTargetId, speed);
+                        batchDuration = Math.Max(batchDuration, 0.62f / speed);
+                    }
                     break;
+                }
+
+                case SpellPlacedEvt sp:
+                {
+                    var sDef = _session.Engine.GetCardDef(sp.CardId);
+                    if (sp.Kind == SpellKind.Trap)
+                    {
+                        // 陷阱盖伏：腾空 180° 翻面朝下重拍入槽 + 品红波普冲击环！
+                        PlayTrapSetAnim(sp.Seat, sDef, sp.SlotIndex, speed);
+                        batchDuration = Math.Max(batchDuration, 0.56f / speed);
+                    }
+                    else
+                    {
+                        // 护符入槽：立牌跃起落座 + 电光青脉冲环！
+                        PlayAmuletPlaceAnim(sp.Seat, sDef, sp.SlotIndex, speed);
+                        batchDuration = Math.Max(batchDuration, 0.50f / speed);
+                    }
+                    break;
+                }
+
+                case AmuletTickedEvt at:
+                {
+                    PlayAmuletTickAnim(at.EntityId, speed);
+                    batchDuration = Math.Max(batchDuration, 0.45f / speed);
+                    break;
+                }
+
+                case MinionSummonedEvt ms:
+                {
+                    var slotPos = new Vector3(SlotX(ms.SlotIndex), 0.06f, ms.Seat == 0 ? PlayerMinionZ : EnemyMinionZ);
+                    SpawnShockwaveRing(slotPos, ms.Seat == 0 ? StudioMaterials.TeamACyan : StudioMaterials.TeamBMagenta, 1.35f, 0.30f / speed);
+                    batchDuration = Math.Max(batchDuration, 0.26f / speed);
+                    break;
+                }
 
                 case AttackDeclaredEvt ad:
-                    PlayLungeAnimation(ad.AttackerId, ad.TargetId, speed);
-                    batchDuration = Math.Max(batchDuration, 0.34f / speed);
+                    attackSourceId = ad.AttackerId;
+                    finalAttackTargetId = ad.TargetId;
+                    break;
+
+                case AttackRedirectedEvt ar:
+                    finalAttackTargetId = ar.NewTargetId;
                     break;
 
                 case TrapTriggeredEvt tr:
+                {
+                    hadTrapFlip = true;
                     var trapDef = _session.Engine.GetCardDef(tr.CardId);
-                    AppendLog($"⚡ 陷阱触发：{trapDef.Name}！");
-                    ShowOpponentCardToast(tr.CardId);
-                    batchDuration = Math.Max(batchDuration, 0.50f / speed);
+                    AppendLog($"⚡ 陷阱发动：{trapDef.Name}！");
+                    PlayTrapFlipRevealAnim(tr.Seat, trapDef, tr.SlotIndex, speed);
+                    batchDuration = Math.Max(batchDuration, 0.72f / speed);
                     break;
+                }
 
                 case DamagedEvt dm when dm.Amount > 0:
                     SpawnFloatingChip(dm.EntityId, $"-{dm.Amount}", StudioMaterials.PopRed, Colors.White, speed);
@@ -1602,16 +1776,248 @@ public partial class BattleScene : Node3D
             }
         }
 
-        _animBusyTimer = batchDuration;
-        _aiThinkTimer = 0.32f / speed;
+        if (attackSourceId > 0 && finalAttackTargetId > 0)
+        {
+            PlayLungeAnimation(attackSourceId, finalAttackTargetId, speed, delay: hadTrapFlip ? 0.25f / speed : 0f);
+            batchDuration = Math.Max(batchDuration, (hadTrapFlip ? 0.62f : 0.36f) / speed);
+        }
 
-        // 动效预约完成后刷新最新确定性视图
+        _animBusyTimer = batchDuration;
+        _aiThinkTimer = 0.34f / speed;
+
         var tween = CreateTween();
-        tween.TweenInterval(Math.Max(0.02f, batchDuration * 0.85f));
+        tween.TweenInterval(Math.Max(0.02f, batchDuration * 0.88f));
         tween.TweenCallback(Callable.From(RebuildAllVisuals));
     }
 
-    private void PlayLungeAnimation(int attackerId, int targetId, float speed)
+    /// <summary>普通法术发动演出：桌面中空弹出放大版 3D 亚克力卡砖正面亮牌 + 脚下波普双圈能量波扩散 + 指向光束。</summary>
+    private void PlaySpellCastShowcaseAnim(int seat, CardDef spellDef, int targetId, float speed)
+    {
+        var startPos = new Vector3(0f, 1.0f, seat == 0 ? 4.6f : -4.4f);
+        var showPos = new Vector3(seat == 0 ? -1.8f : +1.8f, 2.35f, seat == 0 ? 0.55f : -0.55f);
+
+        var cardActor = AcrylicActors.CreateHandSlab(spellDef, false);
+        cardActor.Position = startPos;
+        cardActor.RotationDegrees = new Vector3(-52f, 0f, 0f);
+        cardActor.Scale = Vector3.One * 0.35f;
+        _fxLayer3D.AddChild(cardActor);
+
+        Color ringCol = seat == 0 ? StudioMaterials.PopGreen : StudioMaterials.TeamBMagenta;
+        SpawnShockwaveRing(new Vector3(showPos.X, 0.08f, showPos.Z), StudioMaterials.InkBlack, 3.2f, 0.52f / speed);
+        SpawnShockwaveRing(new Vector3(showPos.X, 0.11f, showPos.Z), ringCol, 2.8f, 0.48f / speed);
+        SpawnBannerChip3D(showPos + new Vector3(0f, 1.52f, -0.18f), $"✦ {spellDef.Name}", ringCol, seat == 0 ? StudioMaterials.InkBlack : Colors.White, 0.58f / speed);
+
+        if (targetId > 0 && _lastKnownEntityPos.TryGetValue(targetId, out var tgtPos))
+        {
+            SpawnSpellBeamToTarget(showPos, tgtPos + new Vector3(0f, 0.7f, 0f), ringCol, speed);
+        }
+
+        var tw = CreateTween();
+        tw.SetParallel(true);
+        tw.TweenProperty(cardActor, "position", showPos, 0.18f / speed).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(cardActor, "scale", Vector3.One * 1.18f, 0.18f / speed).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tw.SetParallel(false);
+        tw.TweenInterval(0.28f / speed);
+        tw.TweenProperty(cardActor, "scale", Vector3.One * 0.05f, 0.12f / speed).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.In);
+        tw.TweenCallback(Callable.From(() => cardActor.QueueFree()));
+    }
+
+    /// <summary>陷阱盖伏动画：卡砖从手牌跃起 → 悬停目标法术槽上方空中 180° 翻面朝下 → 咔哒重拍入槽 + 双圈冲击环！</summary>
+    private void PlayTrapSetAnim(int seat, CardDef trapDef, int slotIndex, float speed)
+    {
+        float slotZ = seat == 0 ? PlayerSpellZ : EnemySpellZ;
+        var slotPos = new Vector3(SlotX(slotIndex), 0.08f, slotZ);
+        var startPos = new Vector3(0f, 1.1f, seat == 0 ? 4.8f : -4.6f);
+        var apexPos = slotPos + new Vector3(0f, 2.0f, 0f);
+
+        // 我方盖牌先看到正面再翻成卡背；敌方盖牌全程只露波普卡背避免泄密
+        Node3D actor;
+        if (seat == 0)
+        {
+            actor = AcrylicActors.CreateHandSlab(trapDef, false);
+            actor.RotationDegrees = new Vector3(-45f, 0f, 0f);
+        }
+        else
+        {
+            var hidden = new CardDef { Id = "SET", Name = "盖伏陷阱", Type = CardType.Spell, SpellKind = SpellKind.Trap };
+            actor = AcrylicActors.CreateTrapTile(hidden, StudioMaterials.TeamBMagenta);
+            actor.RotationDegrees = new Vector3(0f, 0f, 0f);
+        }
+        actor.Position = startPos;
+        actor.Scale = Vector3.One * 0.85f;
+        _fxLayer3D.AddChild(actor);
+
+        var tw = CreateTween();
+        // 第 1 段：跃至槽位正上方并翻转背面朝上
+        tw.SetParallel(true);
+        tw.TweenProperty(actor, "position", apexPos, 0.22f / speed).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        if (seat == 0)
+            tw.TweenProperty(actor, "rotation_degrees", new Vector3(-90f, 180f, 0f), 0.22f / speed);
+        tw.SetParallel(false);
+
+        // 第 2 段：重重拍入凹槽并激起品红+亮黄双圈盖伏波纹
+        tw.TweenProperty(actor, "position", slotPos, 0.14f / speed).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.In);
+        tw.TweenCallback(Callable.From(() =>
+        {
+            SpawnShockwaveRing(slotPos, StudioMaterials.InkBlack, 2.1f, 0.34f / speed);
+            SpawnShockwaveRing(slotPos + new Vector3(0f, 0.02f, 0f), StudioMaterials.TeamBMagenta, 1.85f, 0.32f / speed);
+            SpawnBannerChip3D(slotPos + new Vector3(0f, 0.95f, 0f), "盖伏 SET", StudioMaterials.TeamBMagenta, Colors.White, 0.38f / speed);
+        }));
+        tw.TweenInterval(0.16f / speed);
+        tw.TweenCallback(Callable.From(() => actor.QueueFree()));
+    }
+
+    /// <summary>护符放置动画：1:1 立牌弧线飞入法术槽回弹落座 + 电光青扩散环。</summary>
+    private void PlayAmuletPlaceAnim(int seat, CardDef amuletDef, int slotIndex, float speed)
+    {
+        float slotZ = seat == 0 ? PlayerSpellZ : EnemySpellZ;
+        var slotPos = new Vector3(SlotX(slotIndex), 0.05f, slotZ);
+        var actor = AcrylicActors.CreateAmuletStandee(amuletDef, seat == 0 ? StudioMaterials.TeamACyan : StudioMaterials.TeamBMagenta, false);
+        actor.Position = slotPos + new Vector3(0f, 2.2f, seat == 0 ? 1.2f : -1.2f);
+        actor.Scale = Vector3.One * 0.6f;
+        _fxLayer3D.AddChild(actor);
+
+        var tw = CreateTween();
+        tw.SetParallel(true);
+        tw.TweenProperty(actor, "position", slotPos, 0.24f / speed).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(actor, "scale", Vector3.One * 1.05f, 0.24f / speed).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tw.SetParallel(false);
+        tw.TweenCallback(Callable.From(() =>
+        {
+            SpawnShockwaveRing(slotPos + new Vector3(0f, 0.05f, 0f), StudioMaterials.TeamACyan, 2.2f, 0.36f / speed);
+            SpawnBannerChip3D(slotPos + new Vector3(0f, 1.3f, 0f), $"✦ {amuletDef.Name}", StudioMaterials.TeamACyan, StudioMaterials.InkBlack, 0.40f / speed);
+        }));
+        tw.TweenInterval(0.20f / speed);
+        tw.TweenCallback(Callable.From(() => actor.QueueFree()));
+    }
+
+    /// <summary>护符跳耐久触发效果动画（如光之护封剑全体冰冻脉冲）。</summary>
+    private void PlayAmuletTickAnim(int entityId, float speed)
+    {
+        if (!_lastKnownEntityPos.TryGetValue(entityId, out var pos)) return;
+        SpawnShockwaveRing(pos + new Vector3(0f, 0.08f, 0f), StudioMaterials.TeamACyan, 4.2f, 0.45f / speed);
+        SpawnShockwaveRing(pos + new Vector3(0f, 0.11f, 0f), StudioMaterials.PopYellow, 3.0f, 0.40f / speed);
+        if (_entityNodes.TryGetValue(entityId, out var node) && GodotObject.IsInstanceValid(node))
+        {
+            var basePos = node.Position;
+            var tw = CreateTween();
+            tw.TweenProperty(node, "position", basePos + new Vector3(0f, 0.55f, 0f), 0.14f / speed).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+            tw.TweenProperty(node, "position", basePos, 0.18f / speed).SetTrans(Tween.TransitionType.Bounce).SetEase(Tween.EaseType.Out);
+        }
+    }
+
+    /// <summary>陷阱触发翻开动画：从法术凹槽猛然弹起并 180° 翻转亮出正面原画 + 大范围品红/亮黄警示波纹！</summary>
+    private void PlayTrapFlipRevealAnim(int seat, CardDef trapDef, int slotIndex, float speed)
+    {
+        float slotZ = seat == 0 ? PlayerSpellZ : EnemySpellZ;
+        var slotPos = new Vector3(SlotX(slotIndex), 0.08f, slotZ);
+        var showPos = new Vector3(SlotX(slotIndex) * 0.6f, 2.45f, seat == 0 ? 1.4f : -1.4f);
+
+        // 隐藏槽内原静态盖牌
+        var revealCard = AcrylicActors.CreateHandSlab(trapDef, false);
+        revealCard.Position = slotPos;
+        revealCard.RotationDegrees = new Vector3(-90f, 180f, 0f); // 初始背面朝上
+        revealCard.Scale = Vector3.One * 0.75f;
+        _fxLayer3D.AddChild(revealCard);
+
+        SpawnShockwaveRing(slotPos, StudioMaterials.PopYellow, 3.4f, 0.50f / speed);
+        SpawnShockwaveRing(slotPos + new Vector3(0f, 0.03f, 0f), StudioMaterials.TeamBMagenta, 2.8f, 0.46f / speed);
+        SpawnBannerChip3D(showPos + new Vector3(0f, 1.32f, 0f), $"⚡ 陷阱发动：{trapDef.Name}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, 0.66f / speed);
+
+        var tw = CreateTween();
+        tw.SetParallel(true);
+        tw.TweenProperty(revealCard, "position", showPos, 0.22f / speed).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(revealCard, "rotation_degrees", new Vector3(-52f, 0f, 0f), 0.22f / speed).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(revealCard, "scale", Vector3.One * 1.22f, 0.22f / speed);
+        tw.SetParallel(false);
+        tw.TweenInterval(0.36f / speed);
+        tw.TweenProperty(revealCard, "scale", Vector3.One * 0.05f, 0.12f / speed);
+        tw.TweenCallback(Callable.From(() => revealCard.QueueFree()));
+    }
+
+    private void SpawnShockwaveRing(Vector3 center, Color color, float maxScale, float duration)
+    {
+        var ring = new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.52f, OuterRadius = 0.68f, Rings = 32, RingSegments = 10 },
+            Position = center,
+            Scale = new Vector3(0.25f, 1f, 0.25f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(color),
+        };
+        _fxLayer3D.AddChild(ring);
+
+        var tw = CreateTween();
+        tw.TweenProperty(ring, "scale", new Vector3(maxScale, 0.2f, maxScale), duration)
+            .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        tw.TweenCallback(Callable.From(() => ring.QueueFree()));
+    }
+
+    private void SpawnSpellBeamToTarget(Vector3 from, Vector3 to, Color color, float speed)
+    {
+        var bolt = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.26f, Height = 0.52f },
+            Position = from,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(color),
+        };
+        _fxLayer3D.AddChild(bolt);
+
+        var tw = CreateTween();
+        tw.TweenProperty(bolt, "position", to, 0.20f / speed).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+        tw.TweenCallback(Callable.From(() =>
+        {
+            SpawnShockwaveRing(new Vector3(to.X, 0.10f, to.Z), color, 1.9f, 0.28f / speed);
+            bolt.QueueFree();
+        }));
+    }
+
+    private void SpawnBannerChip3D(Vector3 pos, string text, Color bg, Color fg, float duration)
+    {
+        float width = Math.Max(1.8f, text.Length * 0.26f + 0.5f);
+        var chip = new Node3D { Position = pos, RotationDegrees = new Vector3(-52f, 0f, 0f), Scale = Vector3.One * 0.3f };
+        _fxLayer3D.AddChild(chip);
+
+        var bezel = new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(width + 0.10f, 0.52f, 0.036f, cornerRadius: 0.16f, bevel: 0.006f, cornerSegments: 4),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+        };
+        chip.AddChild(bezel);
+
+        var core = new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(width, 0.42f, 0.042f, cornerRadius: 0.13f, bevel: 0.005f, cornerSegments: 4),
+            Position = new Vector3(0f, 0f, 0.006f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(bg),
+        };
+        chip.AddChild(core);
+
+        chip.AddChild(new Label3D
+        {
+            Font = AcrylicActors.HeavyFont,
+            Text = text,
+            FontSize = 96,
+            PixelSize = 0.0026f,
+            Modulate = fg,
+            OutlineSize = fg == Colors.White ? 6 : 0,
+            OutlineModulate = StudioMaterials.InkBlack,
+            Shaded = false,
+            RenderPriority = 25,
+            Position = new Vector3(0f, 0f, 0.032f),
+        });
+
+        var tw = CreateTween();
+        tw.TweenProperty(chip, "scale", Vector3.One, duration * 0.25f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tw.TweenInterval(duration * 0.55f);
+        tw.TweenProperty(chip, "scale", Vector3.One * 0.1f, duration * 0.20f);
+        tw.TweenCallback(Callable.From(() => chip.QueueFree()));
+    }
+
+    private void PlayLungeAnimation(int attackerId, int targetId, float speed, float delay = 0f)
     {
         if (!_entityNodes.TryGetValue(attackerId, out var atkNode) || !GodotObject.IsInstanceValid(atkNode)) return;
         if (!_lastKnownEntityPos.TryGetValue(targetId, out var targetPos)) return;
@@ -1619,6 +2025,7 @@ public partial class BattleScene : Node3D
         var startPos = atkNode.Position;
         var hitPos = startPos.Lerp(targetPos, 0.72f) + new Vector3(0f, 0.35f, 0f);
         var tw = CreateTween();
+        if (delay > 0f) tw.TweenInterval(delay);
         tw.TweenProperty(atkNode, "position", hitPos, 0.14f / speed).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.In);
         tw.TweenProperty(atkNode, "position", startPos, 0.16f / speed).SetTrans(Tween.TransitionType.Spring).SetEase(Tween.EaseType.Out);
     }
@@ -1634,46 +2041,41 @@ public partial class BattleScene : Node3D
         };
         _fxLayer3D.AddChild(chip);
 
+        var bezel = new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(0.84f, 0.50f, 0.036f, cornerRadius: 0.16f, bevel: 0.005f, cornerSegments: 4),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+        };
+        chip.AddChild(bezel);
+
         var plate = new MeshInstance3D
         {
-            Mesh = AcrylicSlabMesh.Create(0.76f, 0.44f, 0.04f, cornerRadius: 0.14f, bevel: 0.006f, cornerSegments: 4),
+            Mesh = AcrylicSlabMesh.Create(0.74f, 0.40f, 0.042f, cornerRadius: 0.13f, bevel: 0.005f, cornerSegments: 4),
+            Position = new Vector3(0f, 0f, 0.006f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride = StudioMaterials.CreatePopBadgeFill(bg),
         };
         chip.AddChild(plate);
 
-        var lbl = new Label3D
+        chip.AddChild(new Label3D
         {
             Font = AcrylicActors.HeavyFont,
             Text = text,
             FontSize = 96,
-            PixelSize = 0.0032f,
+            PixelSize = 0.0030f,
             Modulate = fg,
-            OutlineSize = fg == Colors.White ? 8 : 0,
+            OutlineSize = fg == Colors.White ? 6 : 0,
             OutlineModulate = StudioMaterials.InkBlack,
             Shaded = false,
-            RenderPriority = 20,
-            Position = new Vector3(0f, 0f, 0.03f),
-        };
-        chip.AddChild(lbl);
+            RenderPriority = 24,
+            Position = new Vector3(0f, 0f, 0.032f),
+        });
 
         var tw = CreateTween();
         tw.TweenProperty(chip, "position", chip.Position + new Vector3(0f, 0.85f, 0f), 0.55f / speed)
             .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         tw.TweenCallback(Callable.From(() => chip.QueueFree()));
-    }
-
-    private void ShowOpponentCardToast(string cardId)
-    {
-        var def = _session.Engine.GetCardDef(cardId);
-        _opponentToastArt.Texture = AcrylicActors.LoadCardArt(def.Art);
-        _opponentToastName.Text = def.Name;
-        _opponentToast.Visible = true;
-        _opponentToast.Modulate = Colors.White;
-
-        var tw = CreateTween();
-        tw.TweenInterval(1.1f / Math.Max(0.5f, GameApp.Save.AnimSpeed));
-        tw.TweenProperty(_opponentToast, "modulate:a", 0f, 0.25f);
-        tw.TweenCallback(Callable.From(() => _opponentToast.Visible = false));
     }
 
     private void AppendCommandLog(GameCommand cmd)
@@ -1744,6 +2146,7 @@ public partial class BattleScene : Node3D
 
     private void UpdateTurnTimer(float dt)
     {
+        if (_session == null) return;
         var st = _session.State;
         if (st.Phase != GamePhase.Main || st.CurrentTeam != 0 || st.Players[0].TurnEnded)
         {
@@ -1755,7 +2158,6 @@ public partial class BattleScene : Node3D
         float ratio = _turnTimerRemaining / st.Config.TurnDurationSeconds;
         _timerBar.Value = ratio * 100f;
 
-        // 最后 15 秒导火索变亮红警示
         var fillColor = _turnTimerRemaining <= 15f ? StudioMaterials.PopRed : StudioMaterials.TeamACyan;
         _timerBar.AddThemeStyleboxOverride("fill", new StyleBoxFlat
         {
@@ -1778,7 +2180,7 @@ public partial class BattleScene : Node3D
         _session.Submit(new EndTurnCmd(0));
     }
 
-    // ======================== 射线拾取与画质配置 ========================
+    // ======================== 射线拾取与低开销抗锯齿配置 ========================
 
     private CardPickArea3D? PickAtScreen(Vector2 screenPos)
     {
@@ -1840,9 +2242,13 @@ public partial class BattleScene : Node3D
         _camera.Attributes = tier == QualityTier.High
             ? new CameraAttributesPractical { DofBlurFarEnabled = true, DofBlurFarDistance = 26f, DofBlurFarTransition = 9f, DofBlurAmount = 0.025f }
             : null;
-        GetViewport().Msaa3D = tier switch
+
+        // 低开销抗锯齿组合：全档位启用屏幕空间 FXAA（约 0.15ms 消除几何与波普纹理锯齿），高中档叠加轻量 2x MSAA
+        var vp = GetViewport();
+        vp.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa;
+        vp.Msaa3D = tier switch
         {
-            QualityTier.High => Viewport.Msaa.Msaa4X,
+            QualityTier.High => Viewport.Msaa.Msaa2X,
             QualityTier.Medium => Viewport.Msaa.Msaa2X,
             _ => Viewport.Msaa.Disabled,
         };

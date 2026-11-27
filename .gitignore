@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+godot/.godot/
+godot/export_presets.cfg
+godot/data/net_config.json
+*.apk
+*.aab
+/build/

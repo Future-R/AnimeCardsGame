@@ -8,8 +8,8 @@ using Godot;
 namespace AnimeCardsGame.Visuals;
 
 /// <summary>
-/// M0.5 LookDev 样张场景：验证 3D 模玩亚克力材质、摄影棚柔光反射、画质分级与极简浮层交互。
-/// 规范见 docs/08_美术与UI规范.md。
+/// M0.5 LookDev 样张场景（3D 波普亚克力模玩风格 + 1:1 正方形卡图 + 高对比珐琅数值徽章）。
+/// 支持环境变量 LOOKDEV_CAPTURE / LOOKDEV_QUALITY 自动导出多档画质实机截图供可读性自检。
 /// </summary>
 public partial class LookDevScene : Node3D
 {
@@ -38,32 +38,59 @@ public partial class LookDevScene : Node3D
     private Label _tooltipKeywords = null!;
 
     private QualityTier _quality = OS.HasFeature("mobile") ? QualityTier.Medium : QualityTier.High;
-    private Vector3 _baseRigRotationDeg = new(-50f, 0f, 0f);
+    private readonly Vector3 _baseRigRotationDeg = new(-48f, 0f, 0f);
     private readonly List<Button> _qualityButtons = new();
+    private string? _capturePath;
+    private int _captureFramesLeft = -1;
 
     public override void _Ready()
     {
         _db = MainMenu.LoadDatabase();
         BuildStudioStage();
         BuildMinimalHud();
+
+        string? envQual = System.Environment.GetEnvironmentVariable("LOOKDEV_QUALITY");
+        if (!string.IsNullOrEmpty(envQual) && Enum.TryParse<QualityTier>(envQual, true, out var eq))
+            _quality = eq;
+
         ApplyQuality(_quality);
+
+        string? envCap = System.Environment.GetEnvironmentVariable("LOOKDEV_CAPTURE");
+        if (!string.IsNullOrEmpty(envCap))
+        {
+            _capturePath = envCap;
+            _captureFramesLeft = 12;
+        }
     }
 
     public override void _Process(double delta)
     {
-        // 轻微呼吸视差（±1°），营造微缩模型摄影感
-        var vp = GetViewport();
-        var size = vp.GetVisibleRect().Size;
-        if (size.X > 1f && size.Y > 1f)
+        if (string.IsNullOrEmpty(_capturePath))
         {
-            var mp = vp.GetMousePosition();
-            float nx = Mathf.Clamp((mp.X / size.X - 0.5f) * 2f, -1f, 1f);
-            float ny = Mathf.Clamp((mp.Y / size.Y - 0.5f) * 2f, -1f, 1f);
-            var targetRot = _baseRigRotationDeg + new Vector3(-ny * 0.9f, -nx * 1.1f, 0f);
-            _cameraRig.RotationDegrees = _cameraRig.RotationDegrees.Lerp(targetRot, (float)Math.Min(1.0, delta * 6.0));
+            var vp = GetViewport();
+            var size = vp.GetVisibleRect().Size;
+            if (size.X > 1f && size.Y > 1f)
+            {
+                var mp = vp.GetMousePosition();
+                float nx = Mathf.Clamp((mp.X / size.X - 0.5f) * 2f, -1f, 1f);
+                float ny = Mathf.Clamp((mp.Y / size.Y - 0.5f) * 2f, -1f, 1f);
+                var targetRot = _baseRigRotationDeg + new Vector3(-ny * 0.8f, -nx * 1.0f, 0f);
+                _cameraRig.RotationDegrees = _cameraRig.RotationDegrees.Lerp(targetRot, (float)Math.Min(1.0, delta * 6.0));
+            }
+            UpdateHoverTooltip();
         }
 
-        UpdateHoverTooltip();
+        if (_captureFramesLeft > 0)
+        {
+            _captureFramesLeft--;
+            if (_captureFramesLeft == 0 && !string.IsNullOrEmpty(_capturePath))
+            {
+                var img = GetViewport().GetTexture().GetImage();
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_capturePath)!);
+                img.SavePng(_capturePath);
+                GetTree().Quit(0);
+            }
+        }
     }
 
     private void BuildStudioStage()
@@ -71,113 +98,103 @@ public partial class LookDevScene : Node3D
         _worldEnv = new WorldEnvironment();
         AddChild(_worldEnv);
 
-        // 三点布光：主柔光 + 冷补光 + 轮廓高光（让亚克力倒角边缘出亮线）
+        // 三点布光：主柔光 + 电青冷补光 + 波普暖粉轮廓光
         _keyLight = new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-56f, -28f, 0f),
-            LightColor = new Color(1.0f, 0.98f, 0.94f),
-            LightEnergy = 1.15f,
+            RotationDegrees = new Vector3(-58f, -24f, 0f),
+            LightColor = new Color(1.0f, 0.99f, 0.96f),
+            LightEnergy = 1.05f,
             ShadowEnabled = true,
-            ShadowBlur = 1.8f,
-            DirectionalShadowMaxDistance = 28f,
+            ShadowBlur = 1.6f,
+            DirectionalShadowMaxDistance = 34f,
         };
         AddChild(_keyLight);
 
         AddChild(new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-38f, 52f, 0f),
-            LightColor = new Color(0.88f, 0.94f, 1.0f),
+            RotationDegrees = new Vector3(-36f, 54f, 0f),
+            LightColor = new Color(0.82f, 0.95f, 1.0f),
             LightEnergy = 0.42f,
             ShadowEnabled = false,
         });
 
         AddChild(new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-32f, 162f, 0f),
-            LightColor = new Color(1.0f, 0.92f, 0.80f),
-            LightEnergy = 0.65f,
+            RotationDegrees = new Vector3(-34f, 160f, 0f),
+            LightColor = new Color(1.0f, 0.86f, 0.92f),
+            LightEnergy = 0.55f,
             ShadowEnabled = false,
         });
 
-        // 固定俯角 50° + 长焦 FOV 32°（模玩摄影感）
-        _cameraRig = new Node3D { RotationDegrees = _baseRigRotationDeg };
+        // 镜头机位：俯角 -48°、长焦 FOV 30°，对准桌面几何中心 Z=+0.55f，留出宽裕纵深间距防止行间遮挡
+        _cameraRig = new Node3D
+        {
+            Position = new Vector3(0f, 0f, 0.55f),
+            RotationDegrees = _baseRigRotationDeg,
+        };
         AddChild(_cameraRig);
         _camera = new Camera3D
         {
-            Position = new Vector3(0f, 0f, 13.4f),
-            Fov = 32f,
+            Position = new Vector3(0f, 0f, 16.6f),
+            Fov = 30f,
             Near = 0.2f,
-            Far = 50f,
+            Far = 60f,
             Current = true,
         };
         _cameraRig.AddChild(_camera);
 
-        // 桌面：哑光暖灰外台面 + 中央薄亚克力反射面板
+        // 展台外框：深墨黑哑光树脂底座 + 亮黄波普内倒角边（四边完整收在取景框内）
         var outerTable = new MeshInstance3D
         {
-            Mesh = AcrylicSlabMesh.Create(16.0f, 10.2f, 0.28f, cornerRadius: 0.35f, bevel: 0.04f),
+            Mesh = AcrylicSlabMesh.Create(15.6f, 9.8f, 0.30f, cornerRadius: 0.36f, bevel: 0.055f),
             RotationDegrees = new Vector3(-90f, 0f, 0f),
-            Position = new Vector3(0f, -0.15f, 0f),
+            Position = new Vector3(0f, -0.15f, -0.60f),
         };
-        var matteTableMat = StudioMaterials.CreateMatteResin(new Color("DCD8D0"), roughness: 0.64f);
-        outerTable.SetSurfaceOverrideMaterial(0, matteTableMat);
-        outerTable.SetSurfaceOverrideMaterial(1, matteTableMat);
+        outerTable.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateMatteResin(StudioMaterials.InkBlack, roughness: 0.55f));
+        outerTable.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(StudioMaterials.PopYellow));
         AddChild(outerTable);
 
+        // 中央清漆波普网点桌垫板（夹印半调圆点与对角撞色斜纹）
         var centerBoard = new MeshInstance3D
         {
-            Mesh = AcrylicSlabMesh.Create(10.8f, 6.2f, 0.036f, cornerRadius: 0.22f, bevel: 0.010f),
+            Mesh = AcrylicSlabMesh.Create(14.5f, 8.9f, 0.042f, cornerRadius: 0.24f, bevel: 0.012f),
             RotationDegrees = new Vector3(-90f, 0f, 0f),
-            Position = new Vector3(0f, 0.008f, -0.35f),
+            Position = new Vector3(0f, 0.010f, -0.60f),
         };
-        var boardPanelMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color("E5E2DC"),
-            Roughness = 0.11f,
-            Metallic = 0.02f,
-            ClearcoatEnabled = true,
-            Clearcoat = 0.85f,
-            ClearcoatRoughness = 0.06f,
-        };
-        centerBoard.SetSurfaceOverrideMaterial(0, boardPanelMat);
-        centerBoard.SetSurfaceOverrideMaterial(1, StudioMaterials.CreateAcrylicEdge(Rarity.Common));
+        centerBoard.SetSurfaceOverrideMaterial(0, StudioMaterials.CreatePopPlaymatMaterial());
+        centerBoard.SetSurfaceOverrideMaterial(1, StudioMaterials.CreateAcrylicEdge(Rarity.Rare));
         AddChild(centerBoard);
 
-        // 5 个随从槽定位垫 + 5 个法术凹槽
-        var slotPadMesh = AcrylicSlabMesh.Create(1.48f, 0.86f, 0.016f, cornerRadius: 0.16f, bevel: 0.005f);
-        var slotPadMat = StudioMaterials.CreateMatteResin(new Color("D2CEC6"), 0.52f);
-        var spellTrayMesh = AcrylicSlabMesh.CreateSlotTray(1.16f, 0.84f);
-        var spellTrayMat = StudioMaterials.CreateFrostedAcrylic(new Color("CFD5DF"), alpha: 0.45f);
+        // 5 个随从槽定位框 (Z = -0.85f) + 5 个法术凹槽框 (Z = +1.45f)，清晰勾勒 5+5 战术格
+        var minionTrayMesh = AcrylicSlabMesh.CreateSlotTray(1.74f, 1.12f, rimWidth: 0.050f, height: 0.020f, cornerRadius: 0.16f);
+        var minionTrayMat = StudioMaterials.CreateMatteResin(new Color("323A52"), 0.45f);
+        var spellTrayMesh = AcrylicSlabMesh.CreateSlotTray(1.26f, 1.26f, rimWidth: 0.048f, height: 0.022f, cornerRadius: 0.14f);
+        var spellTrayMat = StudioMaterials.CreateMatteResin(new Color("3E4A68"), 0.45f);
 
         for (int i = 0; i < 5; i++)
         {
-            float x = (i - 2) * 1.72f;
-            var pad = new MeshInstance3D
+            float x = (i - 2) * 2.05f;
+            AddChild(new MeshInstance3D
             {
-                Mesh = slotPadMesh,
-                RotationDegrees = new Vector3(-90f, 0f, 0f),
-                Position = new Vector3(x, 0.028f, -0.15f),
-            };
-            pad.SetSurfaceOverrideMaterial(0, slotPadMat);
-            pad.SetSurfaceOverrideMaterial(1, slotPadMat);
-            AddChild(pad);
+                Mesh = minionTrayMesh,
+                Position = new Vector3(x, 0.030f, -0.85f),
+                MaterialOverride = minionTrayMat,
+            });
 
-            var tray = new MeshInstance3D
+            AddChild(new MeshInstance3D
             {
                 Mesh = spellTrayMesh,
-                Position = new Vector3(x, 0.026f, 1.32f),
+                Position = new Vector3(x, 0.030f, 1.45f),
                 MaterialOverride = spellTrayMat,
-            };
-            AddChild(tray);
+            });
         }
 
-        // ReflectionProbe 覆盖整个桌面
         _probe = new ReflectionProbe
         {
-            Position = new Vector3(0f, 2.2f, 0f),
-            Size = new Vector3(16f, 8f, 12f),
+            Position = new Vector3(0f, 2.5f, -0.2f),
+            Size = new Vector3(18f, 9f, 14f),
             UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
-            Intensity = 0.85f,
+            Intensity = 0.78f,
             BoxProjection = true,
         };
         AddChild(_probe);
@@ -199,47 +216,47 @@ public partial class LookDevScene : Node3D
         var potOfGreed = _db.FindByName("强欲之壶") ?? _db.All[0];
         var kaiba = _db.Heroes.First();
 
-        // 1. 远侧英雄立牌（圆形底座 + 30 血 + 3 护甲灰色亚克力片）
-        var heroActor = AcrylicActors.CreateHeroStandee(kaiba, StudioMaterials.TeamBCoral, enableRefraction, armor: 3, fallbackArtPath: blueEyes.Art);
-        heroActor.Position = new Vector3(0f, 0.026f, -2.35f);
+        // 1. 远侧敌方英雄立牌（Z = -3.58f，左右侧翼展示 30 血与 3 护甲，绝不被中路随从挡住）
+        var heroActor = AcrylicActors.CreateHeroStandee(kaiba, StudioMaterials.TeamBMagenta, enableRefraction, armor: 3, fallbackArtPath: blueEyes.Art);
+        heroActor.Position = new Vector3(0f, 0.030f, -3.58f);
         _actorsRoot.AddChild(heroActor);
 
-        // 2. 三个随从立牌（传说金边/爆裂圣盾、嘲讽加厚底座、普通圣盾薄壳）
-        var m0 = AcrylicActors.CreateMinionStandee(kuriboh, StudioMaterials.TeamABlue, enableRefraction);
-        m0.Position = new Vector3(-1.72f, 0.026f, -0.15f);
+        // 2. 三个随从 1:1 正方形立牌（Z = -0.85f：嘲讽黑黄护盾栗子球、爆裂 12/12 圣盾青眼白龙、传说金边黑魔术师）
+        var m0 = AcrylicActors.CreateMinionStandee(kuriboh, StudioMaterials.TeamACyan, enableRefraction);
+        m0.Position = new Vector3(-2.05f, 0.030f, -0.85f);
         _actorsRoot.AddChild(m0);
 
-        var m1 = AcrylicActors.CreateMinionStandee(blueEyes, StudioMaterials.TeamABlue, enableRefraction, overrideAtk: 12, overrideHp: 12, forceDivineShield: true);
-        m1.Position = new Vector3(0f, 0.026f, -0.15f);
+        var m1 = AcrylicActors.CreateMinionStandee(blueEyes, StudioMaterials.TeamACyan, enableRefraction, overrideAtk: 12, overrideHp: 12, forceDivineShield: true);
+        m1.Position = new Vector3(0f, 0.030f, -0.85f);
         _actorsRoot.AddChild(m1);
 
-        var m2 = AcrylicActors.CreateMinionStandee(darkMagician, StudioMaterials.TeamABlue, enableRefraction);
-        m2.Position = new Vector3(+1.72f, 0.026f, -0.15f);
+        var m2 = AcrylicActors.CreateMinionStandee(darkMagician, StudioMaterials.TeamACyan, enableRefraction);
+        m2.Position = new Vector3(+2.05f, 0.030f, -0.85f);
         _actorsRoot.AddChild(m2);
 
-        // 3. 法术凹槽：1 张背面朝上的磨砂陷阱 + 1 个带 3 点耐久的护符立牌
-        var trap = AcrylicActors.CreateTrapTile(mirrorForce, StudioMaterials.TeamABlue);
-        trap.Position = new Vector3(-1.72f, 0.028f, 1.32f);
+        // 3. 法术凹槽（Z = +1.45f：左槽波普斜纹盖牌陷阱、中槽 3 耐久护符立牌——验证正前方护符也不挡后排青眼白龙的 12/12！）
+        var trap = AcrylicActors.CreateTrapTile(mirrorForce, StudioMaterials.TeamACyan);
+        trap.Position = new Vector3(-2.05f, 0.032f, 1.45f);
         _actorsRoot.AddChild(trap);
 
-        var amulet = AcrylicActors.CreateAmuletStandee(swordsOfLight, StudioMaterials.TeamABlue, enableRefraction, currentDurability: 3);
-        amulet.Position = new Vector3(0f, 0.028f, 1.32f);
+        var amulet = AcrylicActors.CreateAmuletStandee(swordsOfLight, StudioMaterials.TeamACyan, enableRefraction, currentDurability: 3);
+        amulet.Position = new Vector3(0f, 0.032f, 1.45f);
         _actorsRoot.AddChild(amulet);
 
-        // 4. 右侧牌库亚克力卡砖摞（纯高度表达剩余张数，无文字数字）
-        var deck = AcrylicActors.CreateCardStack(24, new Color(0.86f, 0.90f, 0.96f));
-        deck.Position = new Vector3(4.55f, 0.026f, 0.85f);
+        // 4. 右侧牌库：波普墨黑斜纹 1:1 亚克力砖摞
+        var deck = AcrylicActors.CreateCardStack(24);
+        deck.Position = new Vector3(5.65f, 0.030f, 1.15f);
         _actorsRoot.AddChild(deck);
 
-        // 5. 前景手牌亚克力卡砖（迎向镜头微倾）
+        // 5. 前景手牌拍立得方图亚克力砖（Z = +3.85f，直接迎向镜头 -46° 展开，费用与攻防一眼读清）
         var handCard1 = AcrylicActors.CreateHandSlab(potOfGreed, enableRefraction);
-        handCard1.Position = new Vector3(-0.78f, 1.15f, 3.35f);
-        handCard1.RotationDegrees = new Vector3(-42f, 6f, 4f);
+        handCard1.Position = new Vector3(-1.05f, 0.72f, 3.85f);
+        handCard1.RotationDegrees = new Vector3(-46f, 5f, 4f);
         _actorsRoot.AddChild(handCard1);
 
         var handCard2 = AcrylicActors.CreateHandSlab(swordsman, enableRefraction);
-        handCard2.Position = new Vector3(+0.78f, 1.15f, 3.35f);
-        handCard2.RotationDegrees = new Vector3(-42f, -6f, -4f);
+        handCard2.Position = new Vector3(+1.05f, 0.72f, 3.85f);
+        handCard2.RotationDegrees = new Vector3(-46f, -5f, -4f);
         _actorsRoot.AddChild(handCard2);
     }
 
@@ -248,15 +265,14 @@ public partial class LookDevScene : Node3D
         _quality = tier;
         _worldEnv.Environment = StudioMaterials.CreateStudioEnvironment(tier);
 
-        // 景深：仅高画质开启远端微虚化，增强微缩摄影质感
         if (tier == QualityTier.High)
         {
             _camera.Attributes = new CameraAttributesPractical
             {
                 DofBlurFarEnabled = true,
-                DofBlurFarDistance = 16.5f,
-                DofBlurFarTransition = 6.0f,
-                DofBlurAmount = 0.04f,
+                DofBlurFarDistance = 22.0f,
+                DofBlurFarTransition = 8.0f,
+                DofBlurAmount = 0.03f,
             };
         }
         else
@@ -275,8 +291,7 @@ public partial class LookDevScene : Node3D
         RebuildActors(enableRefraction: tier == QualityTier.High);
         _probe.UpdateMode = ReflectionProbe.UpdateModeEnum.Once;
 
-        for (int i = 0; i < _qualityButtons.Count; i++)
-            _qualityButtons[i].Modulate = (QualityTier)i == tier ? new Color(1f, 1f, 1f, 1f) : new Color(1f, 1f, 1f, 0.55f);
+        UpdateQualityButtonStyles();
     }
 
     private void BuildMinimalHud()
@@ -284,41 +299,61 @@ public partial class LookDevScene : Node3D
         var hud = new CanvasLayer { Layer = 5 };
         AddChild(hud);
 
-        // 右上角极简画质切换与返回条（无引导废话，字号 ≥ 24px，16px 圆角半透明磨砂底）
+        // 右上角波普墨黑高对比控制胶囊
         var bar = new PanelContainer
         {
             AnchorLeft = 1f, AnchorRight = 1f,
-            OffsetLeft = -460f, OffsetTop = 24f, OffsetRight = -24f, OffsetBottom = 84f,
+            OffsetLeft = -440f, OffsetTop = 24f, OffsetRight = -24f, OffsetBottom = 88f,
         };
-        bar.AddThemeStyleboxOverride("panel", MakeGlassStyle(new Color(0.14f, 0.15f, 0.17f, 0.76f)));
+        bar.AddThemeStyleboxOverride("panel", MakePopPanelStyle(StudioMaterials.InkBlack, StudioMaterials.TeamACyan));
         hud.AddChild(bar);
 
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        row.AddThemeConstantOverride("separation", 12);
+        row.AddThemeConstantOverride("separation", 10);
         bar.AddChild(row);
 
-        string[] names = { "高", "中", "低" };
+        string[] names = { "高画质", "中画质", "低画质" };
         for (int i = 0; i < 3; i++)
         {
             var tier = (QualityTier)i;
-            var btn = MakeFlatButton(names[i]);
+            var btn = MakePopButton(names[i]);
             btn.Pressed += () => ApplyQuality(tier);
             _qualityButtons.Add(btn);
             row.AddChild(btn);
         }
 
-        var backBtn = MakeFlatButton("返回");
+        var backBtn = MakePopButton("返回");
         backBtn.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
         row.AddChild(backBtn);
 
-        // 悬停/长按详情浮层（仅指向实体时显示）
+        // 右下角极简波普法力胶囊预览（展示高对比战斗常驻 HUD 的可读性）
+        var manaBar = new PanelContainer
+        {
+            AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 1f, AnchorBottom = 1f,
+            OffsetLeft = -220f, OffsetTop = -92f, OffsetRight = -24f, OffsetBottom = -24f,
+        };
+        manaBar.AddThemeStyleboxOverride("panel", MakePopPanelStyle(StudioMaterials.InkBlack, StudioMaterials.PopBlue));
+        hud.AddChild(manaBar);
+
+        var manaLabel = new Label
+        {
+            Text = "◆ 10 / 10",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        manaLabel.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+        manaLabel.AddThemeFontSizeOverride("font_size", 28);
+        manaLabel.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
+        manaBar.AddChild(manaLabel);
+
+        // 悬停/长按详情浮层
         _tooltipPanel = new PanelContainer
         {
             Visible = false,
-            CustomMinimumSize = new Vector2(360f, 0f),
+            CustomMinimumSize = new Vector2(380f, 0f),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _tooltipPanel.AddThemeStyleboxOverride("panel", MakeGlassStyle(new Color(0.12f, 0.13f, 0.15f, 0.86f)));
+        _tooltipPanel.AddThemeStyleboxOverride("panel", MakePopPanelStyle(StudioMaterials.InkBlack, StudioMaterials.PopYellow));
         hud.AddChild(_tooltipPanel);
 
         var vbox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -327,28 +362,54 @@ public partial class LookDevScene : Node3D
 
         _tooltipTitle = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
         _tooltipTitle.AddThemeFontSizeOverride("font_size", 28);
-        _tooltipTitle.AddThemeColorOverride("font_color", new Color("F2F0EC"));
+        _tooltipTitle.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
         vbox.AddChild(_tooltipTitle);
 
         _tooltipBody = new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            CustomMinimumSize = new Vector2(340f, 0f),
+            CustomMinimumSize = new Vector2(348f, 0f),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         _tooltipBody.AddThemeFontSizeOverride("font_size", 24);
-        _tooltipBody.AddThemeColorOverride("font_color", new Color("DFDDD8"));
+        _tooltipBody.AddThemeColorOverride("font_color", Colors.White);
         vbox.AddChild(_tooltipBody);
 
         _tooltipKeywords = new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            CustomMinimumSize = new Vector2(340f, 0f),
+            CustomMinimumSize = new Vector2(348f, 0f),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         _tooltipKeywords.AddThemeFontSizeOverride("font_size", 22);
-        _tooltipKeywords.AddThemeColorOverride("font_color", new Color("9CC4FF"));
+        _tooltipKeywords.AddThemeColorOverride("font_color", StudioMaterials.TeamACyan);
         vbox.AddChild(_tooltipKeywords);
+    }
+
+    private void UpdateQualityButtonStyles()
+    {
+        var activeStyle = new StyleBoxFlat
+        {
+            BgColor = StudioMaterials.PopYellow,
+            CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10,
+            CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10,
+            ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 4, ContentMarginBottom = 4,
+        };
+        var idleStyle = new StyleBoxEmpty
+        {
+            ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 4, ContentMarginBottom = 4,
+        };
+
+        for (int i = 0; i < _qualityButtons.Count; i++)
+        {
+            bool active = (QualityTier)i == _quality;
+            var btn = _qualityButtons[i];
+            btn.AddThemeStyleboxOverride("normal", active ? activeStyle : idleStyle);
+            btn.AddThemeStyleboxOverride("hover", active ? activeStyle : idleStyle);
+            btn.AddThemeStyleboxOverride("pressed", active ? activeStyle : idleStyle);
+            btn.AddThemeColorOverride("font_color", active ? StudioMaterials.InkBlack : Colors.White);
+            btn.AddThemeColorOverride("font_hover_color", active ? StudioMaterials.InkBlack : StudioMaterials.PopYellow);
+        }
     }
 
     private void UpdateHoverTooltip()
@@ -356,7 +417,7 @@ public partial class LookDevScene : Node3D
         var vp = GetViewport();
         var mousePos = vp.GetMousePosition();
         var from = _camera.ProjectRayOrigin(mousePos);
-        var to = from + _camera.ProjectRayNormal(mousePos) * 35f;
+        var to = from + _camera.ProjectRayNormal(mousePos) * 40f;
 
         var query = PhysicsRayQueryParameters3D.Create(from, to);
         query.CollideWithAreas = true;
@@ -389,24 +450,25 @@ public partial class LookDevScene : Node3D
         }
     }
 
-    private static StyleBoxFlat MakeGlassStyle(Color bg) => new()
+    private static StyleBoxFlat MakePopPanelStyle(Color bg, Color borderColor) => new()
     {
         BgColor = bg,
-        CornerRadiusTopLeft = 16,
-        CornerRadiusTopRight = 16,
-        CornerRadiusBottomLeft = 16,
-        CornerRadiusBottomRight = 16,
-        ContentMarginLeft = 20,
-        ContentMarginRight = 20,
-        ContentMarginTop = 12,
-        ContentMarginBottom = 12,
+        BorderColor = borderColor,
+        BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 3,
+        CornerRadiusTopLeft = 16, CornerRadiusTopRight = 16,
+        CornerRadiusBottomLeft = 16, CornerRadiusBottomRight = 16,
+        ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 8, ContentMarginBottom = 8,
     };
 
-    private static Button MakeFlatButton(string text)
+    private static Button MakePopButton(string text)
     {
-        var btn = new Button { Text = text, Flat = true, FocusMode = Control.FocusModeEnum.None };
-        btn.AddThemeFontSizeOverride("font_size", 24);
-        btn.AddThemeColorOverride("font_color", new Color("F2F0EC"));
+        var btn = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
+        btn.AddThemeFontSizeOverride("font_size", 22);
+        btn.AddThemeColorOverride("font_color", Colors.White);
+        var empty = new StyleBoxEmpty { ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 4, ContentMarginBottom = 4 };
+        btn.AddThemeStyleboxOverride("normal", empty);
+        btn.AddThemeStyleboxOverride("hover", empty);
+        btn.AddThemeStyleboxOverride("pressed", empty);
         return btn;
     }
 }

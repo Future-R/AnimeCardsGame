@@ -76,6 +76,7 @@ public partial class BattleScene : Node3D
     private readonly MeshInstance3D[] _spellBeaconRims = new MeshInstance3D[5];
     private Node3D _spellCastZoneBeacon = null!;
     private Node3D _tradeBeacon = null!;
+    private CardPickArea3D? _tradePickArea;
 
     private readonly bool[] _minionSlotActive = new bool[5];
     private readonly bool[] _spellSlotActive = new bool[5];
@@ -137,6 +138,12 @@ public partial class BattleScene : Node3D
     private bool _isDragging;
     private Vector2 _pointerPressPos;
     private Node3D? _dragGhost;
+
+    // 移动端长按悬停查看卡牌详情
+    private bool _touchHoldCandidate;
+    private bool _touchHoldShowing;
+    private float _touchHoldTimer;
+    private Vector2 _touchHoldScreenPos;
 
     private float _animBusyTimer;
     private float _aiThinkTimer;
@@ -232,19 +239,33 @@ public partial class BattleScene : Node3D
 
             RebuildAllVisuals();
         }
-        else if (mode == "graveyard")
+        else if (mode == "graveyard" || mode == "graveyard_opp")
         {
-            // 在我方墓地放入强化过的青眼白龙(11/11)与已施放法术，打开墓地查看器验证展示
+            // 在我方墓地放入强化过的青眼白龙(11/11)，打开墓地查看器验证我方/敌方页签切换高亮
             var deadBewd = _session.Engine.CreateCardEntity(s, _db.FindByName("青眼白龙")!, 0, Zone.Graveyard);
             deadBewd.Enchantments.Add(new Enchantment { Id = s.NextEnchantmentId++, AtkDelta = 2, HpDelta = 2 });
             s.Players[0].Graveyard.Insert(0, deadBewd.Id);
             RebuildAllVisuals();
-            OpenGraveyardInspector(0);
+            OpenGraveyardInspector(mode == "graveyard_opp" ? 1 : 0);
         }
         else
         {
             RebuildAllVisuals();
         }
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMGoBackRequest) return;
+        if (_graveyardOverlay.Visible) { _graveyardOverlay.Visible = false; return; }
+        if (_menuOverlay.Visible) { _menuOverlay.Visible = false; return; }
+        if (_selectedHandCardId > 0 || _selectedAttackerId > 0 || _selectedHeroPower)
+        {
+            ClearSelection();
+            RebuildAllVisuals();
+            return;
+        }
+        _menuOverlay.Visible = true;
     }
 
     public override void _Process(double delta)
@@ -267,12 +288,19 @@ public partial class BattleScene : Node3D
 
         var vp = GetViewport();
         var vpSize = vp.GetVisibleRect().Size;
-        if (vpSize.X > 1f && vpSize.Y > 1f)
+        if (!OS.HasFeature("mobile") && vpSize.X > 1f && vpSize.Y > 1f)
         {
             var mp = vp.GetMousePosition();
             float nx = Mathf.Clamp((mp.X / vpSize.X - 0.5f) * 2f, -1f, 1f);
             float ny = Mathf.Clamp((mp.Y / vpSize.Y - 0.5f) * 2f, -1f, 1f);
             _cameraRig.RotationDegrees = _cameraRig.RotationDegrees.Lerp(_baseRigRot + new Vector3(-ny * 0.5f, -nx * 0.7f, 0f), Math.Min(1f, dt * 6f));
+        }
+
+        if (_touchHoldCandidate && !_isDragging)
+        {
+            _touchHoldTimer += dt;
+            if (_touchHoldTimer >= 0.36f)
+                _touchHoldShowing = true;
         }
 
         if (_animBusyTimer > 0f)
@@ -397,7 +425,8 @@ public partial class BattleScene : Node3D
         _spellCastZoneBeacon = castBeacon;
 
         var tradeAnchor = new Node3D { Position = PlayerDeckPos };
-        AcrylicActors.AttachSlotPickArea(tradeAnchor, PickTargetKind.FriendlyDeckTrade, 0, new Vector3(1.80f, 0.9f, 1.80f));
+        AcrylicActors.AttachSlotPickArea(tradeAnchor, PickTargetKind.FriendlyDeckTrade, 0, new Vector3(1.80f, 0.95f, 1.80f));
+        _tradePickArea = tradeAnchor.GetChildren().OfType<CardPickArea3D>().FirstOrDefault();
         AddChild(tradeAnchor);
 
         _tradeBeacon = new Node3D { Visible = false };
@@ -572,9 +601,11 @@ public partial class BattleScene : Node3D
         var hud = new CanvasLayer { Layer = 5 };
         AddChild(hud);
 
+        float safeX = GameApp.GetHorizontalSafeInset(GetViewport());
+
         var menuBtn = MainMenu.MakePopActionBtn("≡ 菜单", StudioMaterials.InkBlack, Colors.White, StudioMaterials.TeamACyan, height: 54f, fontSize: 23);
         menuBtn.AnchorLeft = 1f; menuBtn.AnchorRight = 1f;
-        menuBtn.OffsetLeft = -156f; menuBtn.OffsetTop = 20f; menuBtn.OffsetRight = -24f; menuBtn.OffsetBottom = 74f;
+        menuBtn.OffsetLeft = -(156f + safeX); menuBtn.OffsetTop = 20f; menuBtn.OffsetRight = -(24f + safeX); menuBtn.OffsetBottom = 74f;
         menuBtn.Pressed += () =>
         {
             SoundManager.Play(this, SfxId.UiClick);
@@ -588,7 +619,7 @@ public partial class BattleScene : Node3D
         var endBox = new VBoxContainer
         {
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -202f, OffsetTop = -48f, OffsetRight = -24f, OffsetBottom = 42f,
+            OffsetLeft = -(202f + safeX), OffsetTop = -48f, OffsetRight = -(24f + safeX), OffsetBottom = 42f,
         };
         endBox.AddThemeConstantOverride("separation", 6);
         hud.AddChild(endBox);
@@ -611,7 +642,7 @@ public partial class BattleScene : Node3D
         var manaRow = new HBoxContainer
         {
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 1f, AnchorBottom = 1f,
-            OffsetLeft = -450f, OffsetTop = -86f, OffsetRight = -24f, OffsetBottom = -22f,
+            OffsetLeft = -(450f + safeX), OffsetTop = -86f, OffsetRight = -(24f + safeX), OffsetBottom = -22f,
             Alignment = BoxContainer.AlignmentMode.End,
         };
         manaRow.AddThemeConstantOverride("separation", 12);
@@ -749,6 +780,8 @@ public partial class BattleScene : Node3D
         int c1 = st.Players[1].Graveyard.Count;
         _myGraveTabBtn.Text = $"我方墓地 ({c0})";
         _oppGraveTabBtn.Text = $"敌方墓地 ({c1})";
+        ApplyGraveTabStyle(_myGraveTabBtn, active: seat == 0);
+        ApplyGraveTabStyle(_oppGraveTabBtn, active: seat == 1);
 
         var list = st.Players[seat].Graveyard;
         if (list.Count == 0)
@@ -769,6 +802,29 @@ public partial class BattleScene : Node3D
             if (i == list.Count - 1)
                 UpdateGraveDetailText(card, curAtk, curMaxHp);
         }
+    }
+
+    private static void ApplyGraveTabStyle(Button btn, bool active)
+    {
+        Color bg = active ? StudioMaterials.PopYellow : new Color("E8EEF8");
+        Color fg = active ? StudioMaterials.InkBlack : new Color("475569");
+        Color border = active ? StudioMaterials.InkBlack : new Color("94A3B8");
+        var normal = new StyleBoxFlat
+        {
+            BgColor = bg,
+            BorderColor = border,
+            BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = active ? 5 : 3,
+            CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
+            ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 8, ContentMarginBottom = 8,
+        };
+        var hover = (StyleBoxFlat)normal.Duplicate();
+        hover.BgColor = bg.Lightened(0.05f);
+        btn.AddThemeStyleboxOverride("normal", normal);
+        btn.AddThemeStyleboxOverride("hover", hover);
+        btn.AddThemeStyleboxOverride("pressed", normal);
+        btn.AddThemeColorOverride("font_color", fg);
+        btn.AddThemeColorOverride("font_hover_color", fg);
+        btn.AddThemeColorOverride("font_pressed_color", fg);
     }
 
     private Control CreateGraveyardCardTile(CardDef card, int? curAtk, int? curMaxHp)
@@ -1165,18 +1221,24 @@ public partial class BattleScene : Node3D
             }
         }
 
-        // 右侧双牌库 + 双可点击墓地托盘（带实时张数）
-        if (p1.Deck.Count > 0)
+        // 右侧双牌库（常驻显示直观余牌数徽章）+ 双可点击墓地托盘（外部不显示文字角标）
+        var d1 = AcrylicActors.CreateCardStack(p1.Deck.Count, seat: 1, attachPickArea: true);
+        d1.Position = EnemyDeckPos;
+        _boardActors.AddChild(d1);
+
+        var d0 = AcrylicActors.CreateCardStack(p0.Deck.Count, seat: 0, attachPickArea: false);
+        d0.Position = PlayerDeckPos;
+        _boardActors.AddChild(d0);
+
+        if (_tradePickArea != null)
         {
-            var d1 = AcrylicActors.CreateCardStack(p1.Deck.Count);
-            d1.Position = EnemyDeckPos;
-            _boardActors.AddChild(d1);
-        }
-        if (p0.Deck.Count > 0)
-        {
-            var d0 = AcrylicActors.CreateCardStack(p0.Deck.Count);
-            d0.Position = PlayerDeckPos;
-            _boardActors.AddChild(d0);
+            _tradePickArea.Card = new CardDef
+            {
+                Id = "DECK_0",
+                Name = $"我方牌库（剩余 {p0.Deck.Count} 张）",
+                Type = CardType.Spell,
+                Text = p0.Deck.Count > 0 ? "每回合开始抽一张牌；可将带「可交易」的手牌拖至此处洗回并抽牌。" : "牌库已空！每次抽牌将受到递增的疲劳伤害。",
+            };
         }
 
         string? topArt1 = p1.Graveyard.Count > 0 ? eng.GetCardDef(st.GetEntity(p1.Graveyard[^1]).CardId).Art : null;
@@ -1494,6 +1556,38 @@ public partial class BattleScene : Node3D
 
         if (_mulliganOverlay.Visible || _choiceOverlay.Visible || _graveyardOverlay.Visible || _menuOverlay.Visible || _gameOverOverlay.Visible)
             return;
+
+        // 移动端触控长按查看详情跟踪（任何时刻包括敌方回合均可长按卡牌/墓地/牌库查看详情）
+        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left } holdMb)
+        {
+            if (holdMb.Pressed)
+            {
+                _touchHoldCandidate = true;
+                _touchHoldShowing = false;
+                _touchHoldTimer = 0f;
+                _touchHoldScreenPos = holdMb.Position;
+            }
+            else
+            {
+                bool wasHoldShowing = _touchHoldShowing;
+                _touchHoldCandidate = false;
+                _touchHoldShowing = false;
+                _touchHoldTimer = 0f;
+                if (wasHoldShowing)
+                {
+                    _pointerDown = false;
+                    return;
+                }
+            }
+        }
+        else if (@event is InputEventMouseMotion holdMm && _touchHoldCandidate)
+        {
+            if (holdMm.Position.DistanceTo(_touchHoldScreenPos) > 18f)
+            {
+                _touchHoldCandidate = false;
+                _touchHoldShowing = false;
+            }
+        }
 
         // 任何时刻（包括敌方思考间隙）点击墓地托盘均可打开墓地查看器
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } graveCheckMb
@@ -1948,6 +2042,15 @@ public partial class BattleScene : Node3D
         int cmdTargetId = cmd is PlayCardCmd pCmd ? pCmd.TargetId : 0;
 
         AppendCommandLog(cmd);
+
+        if (cmd is HeroPowerCmd hpCmd && hpCmd.TargetId > 0 && _lastKnownEntityPos.TryGetValue(hpCmd.TargetId, out var hpTgtPos))
+        {
+            var hpOrigin = (hpCmd.Seat == 0 ? PlayerHeroPowerPos : EnemyHeroPowerPos) + new Vector3(0f, 0.35f, 0f);
+            Color beamCol = hpCmd.Seat == 0 ? StudioMaterials.PopYellow : StudioMaterials.TeamBMagenta;
+            SpawnShockwaveRing(new Vector3(hpOrigin.X, 0.08f, hpOrigin.Z), beamCol, 1.35f, 0.28f / speed);
+            SpawnSpellBeamToTarget(hpOrigin, hpTgtPos + new Vector3(0f, 0.65f, 0f), beamCol, speed);
+            batchDuration = Math.Max(batchDuration, 0.36f / speed);
+        }
 
         int finalAttackTargetId = 0;
         int attackSourceId = 0;
@@ -2498,7 +2601,15 @@ public partial class BattleScene : Node3D
             return;
         }
 
-        var mp = GetViewport().GetMousePosition();
+        // 移动端仅在手指长按时弹出详情，避免触控抬手后残留虚拟鼠标坐标常驻遮挡画面；PC 端保留即时悬停
+        bool isMobile = OS.HasFeature("mobile");
+        if (isMobile && !_touchHoldShowing)
+        {
+            _tooltipPanel.Visible = false;
+            return;
+        }
+
+        var mp = _touchHoldShowing ? _touchHoldScreenPos : GetViewport().GetMousePosition();
         var picked = PickAtScreen(mp);
         if (picked?.Card is { } card)
         {
@@ -2513,8 +2624,10 @@ public partial class BattleScene : Node3D
 
             _tooltipPanel.Visible = true;
             var vpSize = GetViewport().GetVisibleRect().Size;
-            float px = Mathf.Clamp(mp.X + 22f, 20f, Math.Max(20f, vpSize.X - _tooltipPanel.Size.X - 20f));
-            float py = Mathf.Clamp(mp.Y - 24f, 20f, Math.Max(20f, vpSize.Y - _tooltipPanel.Size.Y - 20f));
+            float px = Mathf.Clamp(mp.X + (_touchHoldShowing ? -_tooltipPanel.Size.X * 0.5f : 22f), 20f, Math.Max(20f, vpSize.X - _tooltipPanel.Size.X - 20f));
+            float py = _touchHoldShowing
+                ? Mathf.Clamp(mp.Y - _tooltipPanel.Size.Y - 46f, 20f, Math.Max(20f, vpSize.Y - _tooltipPanel.Size.Y - 20f))
+                : Mathf.Clamp(mp.Y - 24f, 20f, Math.Max(20f, vpSize.Y - _tooltipPanel.Size.Y - 20f));
             _tooltipPanel.Position = new Vector2(px, py);
         }
         else

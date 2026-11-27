@@ -65,7 +65,7 @@ public static class GameApp
     {
         const string cardsDir = "res://data/cards";
         var texts = new List<string>();
-        var files = DirAccess.GetFilesAt(cardsDir);
+        var files = DirAccess.GetFilesAt(cardsDir) ?? Array.Empty<string>();
         Array.Sort(files, StringComparer.Ordinal);
         foreach (var f in files)
         {
@@ -73,7 +73,25 @@ public static class GameApp
                 continue;
             texts.Add(FileAccess.GetFileAsString($"{cardsDir}/{f}"));
         }
+        // 安卓 APK 封包兜底：若目录枚举为空则直接读取 set1.json
+        if (texts.Count == 0 && FileAccess.FileExists("res://data/cards/set1.json"))
+            texts.Add(FileAccess.GetFileAsString("res://data/cards/set1.json"));
+
         return CardDatabase.Load(texts, FileAccess.GetFileAsString("res://data/heroes.json"));
+    }
+
+    /// <summary>计算异形全面屏（刘海/挖孔）在 1920x1080 画布坐标系下的左右安全边距。</summary>
+    public static float GetHorizontalSafeInset(Viewport? viewport)
+    {
+        if (!OS.HasFeature("mobile") || viewport == null) return 0f;
+        var winSize = DisplayServer.WindowGetSize();
+        if (winSize.X <= 0) return 0f;
+        var safe = DisplayServer.GetDisplaySafeArea();
+        int leftInsetPx = Math.Max(0, safe.Position.X);
+        int rightInsetPx = Math.Max(0, winSize.X - (safe.Position.X + safe.Size.X));
+        int maxPx = Math.Max(leftInsetPx, rightInsetPx);
+        float canvasW = viewport.GetVisibleRect().Size.X;
+        return Math.Clamp(maxPx * (canvasW / winSize.X), 0f, 96f);
     }
 
     private static UserSaveData LoadOrCreateSave()

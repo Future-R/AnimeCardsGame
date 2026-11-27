@@ -510,45 +510,99 @@ public static class AcrylicActors
         return root;
     }
 
-    public static Node3D CreateCardStack(int cardCount)
+    public static Node3D CreateCardStack(int cardCount, int seat = 0, bool attachPickArea = false)
     {
-        var root = new Node3D { Name = "CardStack" };
+        var root = new Node3D { Name = $"CardStack_{seat}" };
         AddContactShadow(root, new Vector2(1.75f, 1.75f));
-        int visibleSlices = Math.Clamp((cardCount + 2) / 3, 1, 9);
+        Color teamAccent = seat == 0 ? StudioMaterials.TeamACyan : StudioMaterials.TeamBMagenta;
 
-        var slabMesh = AcrylicSlabMesh.Create(1.34f, 1.34f, 0.055f, cornerRadius: 0.09f, bevel: 0.012f);
-        var clearFace = StudioMaterials.CreateClearAcrylicFace(false);
-        var cyanEdge = StudioMaterials.CreateAcrylicEdge(Rarity.Rare);
-        var popBackMat = StudioMaterials.CreatePopCardBackMaterial(StudioMaterials.TeamACyan, StudioMaterials.PopYellow);
-        var innerQuad = new QuadMesh { Size = new Vector2(1.22f, 1.22f) };
-
-        for (int i = 0; i < visibleSlices; i++)
+        // 牌库常驻底座托盘（即使抽空疲劳为 0 张也清晰标示牌库区与剩余数量）
+        root.AddChild(new MeshInstance3D
         {
-            float y = 0.032f + i * 0.062f;
-            float yaw = (i % 2 == 0) ? 0.8f : -0.7f;
+            Mesh = AcrylicSlabMesh.CreateSlotTray(1.48f, 1.48f, rimWidth: 0.060f, height: 0.028f, cornerRadius: 0.15f),
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(cardCount == 0 ? StudioMaterials.PopRed : teamAccent),
+        });
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(1.34f, 1.34f, 0.016f, cornerRadius: 0.12f, bevel: 0.003f, cornerSegments: 4),
+            RotationDegrees = new Vector3(-90f, 0f, 0f),
+            Position = new Vector3(0f, 0.008f, 0f),
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+        });
 
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = innerQuad,
-                RotationDegrees = new Vector3(-90f, yaw, 0f),
-                Position = new Vector3(0f, y + 0.008f, 0f),
-                MaterialOverride = popBackMat,
-            });
+        float topY = 0.036f;
+        if (cardCount > 0)
+        {
+            int visibleSlices = Math.Clamp((cardCount + 2) / 3, 1, 10);
+            var slabMesh = AcrylicSlabMesh.Create(1.34f, 1.34f, 0.054f, cornerRadius: 0.09f, bevel: 0.012f);
+            var clearFace = StudioMaterials.CreateClearAcrylicFace(false);
+            var edgeMat = StudioMaterials.CreateAcrylicEdge(seat == 0 ? Rarity.Rare : Rarity.Epic);
+            var popBackMat = StudioMaterials.CreatePopCardBackMaterial(teamAccent, StudioMaterials.PopYellow);
+            var innerQuad = new QuadMesh { Size = new Vector2(1.22f, 1.22f) };
 
-            var slice = new MeshInstance3D
+            for (int i = 0; i < visibleSlices; i++)
             {
-                Mesh = slabMesh,
-                RotationDegrees = new Vector3(-90f, yaw, 0f),
-                Position = new Vector3(0f, y, 0f),
-            };
-            slice.SetSurfaceOverrideMaterial(0, clearFace);
-            slice.SetSurfaceOverrideMaterial(1, cyanEdge);
-            root.AddChild(slice);
+                float y = 0.034f + i * 0.060f;
+                float yaw = (i % 2 == 0) ? 0.8f : -0.7f;
+                topY = y + 0.042f;
+
+                root.AddChild(new MeshInstance3D
+                {
+                    Mesh = innerQuad,
+                    RotationDegrees = new Vector3(-90f, yaw, 0f),
+                    Position = new Vector3(0f, y + 0.008f, 0f),
+                    MaterialOverride = popBackMat,
+                });
+
+                var slice = new MeshInstance3D
+                {
+                    Mesh = slabMesh,
+                    RotationDegrees = new Vector3(-90f, yaw, 0f),
+                    Position = new Vector3(0f, y, 0f),
+                };
+                slice.SetSurfaceOverrideMaterial(0, clearFace);
+                slice.SetSurfaceOverrideMaterial(1, edgeMat);
+                root.AddChild(slice);
+            }
         }
+
+        // 直观醒目的迎镜头余牌数大号胶囊徽章（0 张红底疲劳警示、≤5 张亮黄预警、常规阵营色高反差）
+        Color badgeFill = cardCount == 0
+            ? StudioMaterials.PopRed
+            : cardCount <= 5
+                ? StudioMaterials.PopYellow
+                : teamAccent;
+        Color badgeText = (cardCount == 0 || (cardCount > 5 && seat != 0))
+            ? Colors.White
+            : StudioMaterials.InkBlack;
+        int outlineSz = badgeText == Colors.White ? 6 : 0;
+
+        var countRig = new Node3D
+        {
+            Position = new Vector3(0f, topY + 0.16f, 0.34f),
+            RotationDegrees = new Vector3(-52f, 0f, 0f),
+        };
+        root.AddChild(countRig);
+        AddPopPillBadge(countRig, cardCount.ToString(), Vector3.Zero, 0.88f, 0.44f,
+            fillColor: badgeFill, textColor: badgeText, outlineColor: StudioMaterials.InkBlack, outlineSize: outlineSz);
+
+        if (attachPickArea)
+        {
+            string who = seat == 0 ? "我方牌库" : "敌方牌库";
+            var pseudo = new CardDef
+            {
+                Id = $"DECK_{seat}",
+                Name = $"{who}（剩余 {cardCount} 张）",
+                Type = CardType.Spell,
+                Text = cardCount > 0 ? "每回合开始抽一张牌。" : "牌库已空！每次抽牌将受到递增的疲劳伤害。",
+            };
+            AttachPickArea(root, pseudo, new Vector3(1.65f, 0.95f, 1.65f), new Vector3(0f, 0.35f, 0f), entityId: seat, pickKind: PickTargetKind.DeckInfo);
+        }
+
         return root;
     }
 
-    /// <summary>可点击查看的墓地底座与卡砖叠放（显示张数角标，空墓地同样清晰可识别可点击）。</summary>
+    /// <summary>可点击查看的墓地底座与阵亡卡砖叠放（外部不挂文字角标，保持桌面极简清爽）。</summary>
     public static Node3D CreateGraveyardActor(int seat, int cardCount, string? topCardArt = null)
     {
         var root = new Node3D { Name = $"Graveyard_{seat}" };
@@ -570,8 +624,20 @@ public static class AcrylicActors
             MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
         });
 
-        float topY = 0.04f;
-        if (cardCount > 0)
+        if (cardCount == 0)
+        {
+            // 空墓地内嵌极简暗紫菱形刻纹，不显示任何文字角标
+            var emblemMat = StudioMaterials.CreatePopBadgeFill(new Color("4C3378"));
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = AcrylicSlabMesh.Create(0.46f, 0.46f, 0.014f, cornerRadius: 0.08f, bevel: 0.003f, cornerSegments: 4),
+                RotationDegrees = new Vector3(-90f, 45f, 0f),
+                Position = new Vector3(0f, 0.020f, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = emblemMat,
+            });
+        }
+        else
         {
             int slices = Math.Clamp((cardCount + 1) / 2, 1, 6);
             var slabMesh = AcrylicSlabMesh.Create(1.24f, 1.24f, 0.048f, cornerRadius: 0.08f, bevel: 0.010f);
@@ -583,7 +649,6 @@ public static class AcrylicActors
             for (int i = 0; i < slices; i++)
             {
                 float y = 0.036f + i * 0.054f;
-                topY = y + 0.04f;
                 if (i == slices - 1 && tex != null)
                 {
                     root.AddChild(new MeshInstance3D
@@ -605,12 +670,6 @@ public static class AcrylicActors
                 root.AddChild(slice);
             }
         }
-
-        // 迎向镜头的「墓 N」紫底纯白无糊边角标
-        var badgeRig = new Node3D { Position = new Vector3(0f, topY + 0.16f, 0.42f), RotationDegrees = new Vector3(-52f, 0f, 0f) };
-        root.AddChild(badgeRig);
-        AddPopPillBadge(badgeRig, $"墓 {cardCount}", Vector3.Zero, 1.04f, 0.42f,
-            fillColor: new Color("6D28D9"), textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 0);
 
         string title = seat == 0 ? "我方墓地" : "敌方墓地";
         var pseudo = new CardDef
@@ -826,6 +885,7 @@ public enum PickTargetKind
     FriendlyMinionSlot,
     FriendlySpellSlot,
     FriendlyDeckTrade,
+    DeckInfo,
     GraveyardZone,
 }
 

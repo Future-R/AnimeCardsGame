@@ -63,6 +63,12 @@ public partial class LookDevScene : Node3D
         }
     }
 
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMGoBackRequest)
+            GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
+    }
+
     public override void _Process(double delta)
     {
         if (string.IsNullOrEmpty(_capturePath))

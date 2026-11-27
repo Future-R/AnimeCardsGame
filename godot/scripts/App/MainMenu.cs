@@ -33,6 +33,12 @@ public partial class MainMenu : Control
         }
     }
 
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMGoBackRequest)
+            GetTree().Quit();
+    }
+
     public override void _Process(double delta)
     {
         if (_captureFrames > 0 && --_captureFrames == 0 && !string.IsNullOrEmpty(_capturePath))

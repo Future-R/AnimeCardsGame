@@ -24,6 +24,7 @@ public partial class DeckBuilderScene : Control
     private Label _detailTitle = null!;
     private Label _detailText = null!;
 
+    private readonly List<(string Key, Button Btn)> _filterBtns = new();
     private string? _capturePath;
     private int _captureFrames = -1;
 
@@ -39,6 +40,12 @@ public partial class DeckBuilderScene : Control
             _capturePath = envCap;
             _captureFrames = 10;
         }
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMGoBackRequest)
+            GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
     }
 
     public override void _Process(double delta)
@@ -70,10 +77,11 @@ public partial class DeckBuilderScene : Control
     {
         AddChild(new ColorRect { Color = StudioMaterials.StudioBackdrop, AnchorRight = 1f, AnchorBottom = 1f });
 
+        float safeX = GameApp.GetHorizontalSafeInset(GetViewport());
         var rootMargin = new MarginContainer
         {
             AnchorRight = 1f, AnchorBottom = 1f,
-            OffsetLeft = 24f, OffsetTop = 20f, OffsetRight = -24f, OffsetBottom = -20f,
+            OffsetLeft = 24f + safeX, OffsetTop = 20f, OffsetRight = -(24f + safeX), OffsetBottom = -20f,
         };
         AddChild(rootMargin);
 
@@ -94,10 +102,13 @@ public partial class DeckBuilderScene : Control
         {
             ("ALL", "全部"), ("Minion", "随从"), ("Spell", "法术"), ("Dragon", "龙"), ("Spellcaster", "魔法使"),
         };
+        _filterBtns.Clear();
         foreach (var (key, text) in filters)
         {
+            string k = key;
             var fb = MainMenu.MakePopActionBtn(text, Colors.White, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 22);
-            fb.Pressed += () => { _activeFilter = key; RefreshCollectionGrid(); };
+            fb.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); _activeFilter = k; RefreshCollectionGrid(); };
+            _filterBtns.Add((k, fb));
             filterBar.AddChild(fb);
         }
 
@@ -226,6 +237,22 @@ public partial class DeckBuilderScene : Control
 
     private void RefreshCollectionGrid()
     {
+        foreach (var (key, btn) in _filterBtns)
+        {
+            bool active = key == _activeFilter;
+            Color bg = active ? StudioMaterials.PopYellow : Colors.White;
+            var st = new StyleBoxFlat
+            {
+                BgColor = bg,
+                BorderColor = StudioMaterials.InkBlack,
+                BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = active ? 5 : 3,
+                CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
+                ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 8, ContentMarginBottom = 8,
+            };
+            btn.AddThemeStyleboxOverride("normal", st);
+            btn.AddThemeStyleboxOverride("hover", st);
+            btn.AddThemeStyleboxOverride("pressed", st);
+        }
         foreach (var child in _cardGrid.GetChildren()) child.QueueFree();
 
         var counts = _working.CardIds.GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);

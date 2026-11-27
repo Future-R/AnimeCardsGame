@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using CardGame.Core.Data;
+using CardGame.Core.Util;
+
+namespace CardGame.Core.Model;
+
+public enum Zone { Deck, Hand, Board, SpellZone, Graveyard, Removed, HeroZone }
+public enum GamePhase { Mulligan, Main, GameOver }
+
+[Flags]
+public enum KeywordFlags
+{
+    None         = 0,
+    Taunt        = 1 << 0,
+    DivineShield = 1 << 1,
+    Rush         = 1 << 2,
+    Charge       = 1 << 3,
+    Windfury     = 1 << 4,
+    Tradeable    = 1 << 5,
+    Echo         = 1 << 6,
+    Immune       = 1 << 7,
+}
+
+public static class KeywordFlagsExt
+{
+    public static KeywordFlags ToFlag(this Keyword kw) => kw switch
+    {
+        Keyword.Taunt => KeywordFlags.Taunt,
+        Keyword.DivineShield => KeywordFlags.DivineShield,
+        Keyword.Rush => KeywordFlags.Rush,
+        Keyword.Charge => KeywordFlags.Charge,
+        Keyword.Windfury => KeywordFlags.Windfury,
+        Keyword.Tradeable => KeywordFlags.Tradeable,
+        Keyword.Echo => KeywordFlags.Echo,
+        Keyword.Immune => KeywordFlags.Immune,
+        _ => KeywordFlags.None,
+    };
+
+    public static KeywordFlags ToFlags(this IEnumerable<Keyword> keywords)
+    {
+        var flags = KeywordFlags.None;
+        foreach (var k in keywords) flags |= k.ToFlag();
+        return flags;
+    }
+}
+
+public sealed class Enchantment
+{
+    public int Id { get; init; }
+    public string SourceCardId { get; init; } = "";
+    public int AtkDelta { get; set; }
+    public int HpDelta { get; set; }
+    public int CostDelta { get; set; }
+    public KeywordFlags GrantedKeywords { get; set; }
+    public bool TemporaryThisTurn { get; init; }
+
+    public Enchantment Clone() => (Enchantment)MemberwiseClone();
+}
+
+/// <summary>对局中的任意实体（英雄、随从、手牌/牌库中的卡、场上的陷阱/护符）。</summary>
+public sealed class Entity
+{
+    public int Id { get; init; }
+    public required string CardId { get; init; }
+    public int OwnerSeat { get; set; }
+    public Zone Zone { get; set; }
+    public int SlotIndex { get; set; } = -1;
+
+    public int BaseCost { get; set; }
+    public int BaseAtk { get; set; }
+    public int BaseHp { get; set; }
+    public int Damage { get; set; }
+    public int Armor { get; set; }
+    public int Durability { get; set; }
+
+    public KeywordFlags Keywords { get; set; }
+    public bool IsFrozen { get; set; }
+    /// <summary>本回合已耗尽攻击次数后才被冻结，需留到下回合结束才解冻。</summary>
+    public bool FrozenAfterExhausted { get; set; }
+    public bool SummonedThisTurn { get; set; }
+    public int AttacksThisTurn { get; set; }
+    public bool IsEchoCopy { get; set; }
+    public bool PaidBurst { get; set; }
+    public int PlayOrder { get; set; }
+
+    public List<Enchantment> Enchantments { get; private set; } = new();
+
+    public Entity Clone()
+    {
+        var copy = (Entity)MemberwiseClone();
+        copy.Enchantments = new List<Enchantment>(Enchantments.Count);
+        for (int i = 0; i < Enchantments.Count; i++)
+            copy.Enchantments.Add(Enchantments[i].Clone());
+        return copy;
+    }
+}
+
+public sealed class PlayerState
+{
+    public int Seat { get; init; }
+    public int Team { get; init; }
+    public required string HeroId { get; init; }
+    public int HeroEntityId { get; set; }
+
+    public bool IsAlive { get; set; } = true;
+    public bool MulliganDone { get; set; }
+    public bool TurnEnded { get; set; }
+
+    public int Mana { get; set; }
+    public int MaxMana { get; set; }
+    public int OverloadLocked { get; set; }
+    public int OverloadNext { get; set; }
+    public int FatigueCounter { get; set; }
+    public bool HeroPowerUsedThisTurn { get; set; }
+
+    public List<int> Deck { get; private set; } = new();
+    public List<int> Hand { get; private set; } = new();
+    public int[] MinionSlots { get; private set; } = new int[5];
+    public int[] SpellSlots { get; private set; } = new int[5];
+    public List<int> Graveyard { get; private set; } = new();
+    public List<string> SpellsCastHistory { get; private set; } = new();
+
+    public PlayerState(int minionSlots = 5, int spellSlots = 5)
+    {
+        MinionSlots = new int[minionSlots];
+        SpellSlots = new int[spellSlots];
+    }
+
+    public PlayerState Clone()
+    {
+        var copy = (PlayerState)MemberwiseClone();
+        copy.Deck = new List<int>(Deck);
+        copy.Hand = new List<int>(Hand);
+        copy.MinionSlots = (int[])MinionSlots.Clone();
+        copy.SpellSlots = (int[])SpellSlots.Clone();
+        copy.Graveyard = new List<int>(Graveyard);
+        copy.SpellsCastHistory = new List<string>(SpellsCastHistory);
+        return copy;
+    }
+}
+
+/// <summary>需要玩家决策的挂起选择（发现/抉择/弃牌选择，M2 效果队列消费）。</summary>
+public sealed class PendingChoice
+{
+    public int Seat { get; init; }
+    public int SourceEntityId { get; init; }
+    public List<string> OptionLabels { get; init; } = new();
+    public List<string> OptionCardIds { get; init; } = new();
+    public List<int> OptionEntityIds { get; init; } = new();
+
+    public PendingChoice Clone() => new()
+    {
+        Seat = Seat,
+        SourceEntityId = SourceEntityId,
+        OptionLabels = new List<string>(OptionLabels),
+        OptionCardIds = new List<string>(OptionCardIds),
+        OptionEntityIds = new List<int>(OptionEntityIds),
+    };
+}
+
+/// <summary>
+/// 完整确定性对局状态。所有实体按递增 Id 存于紧凑列表（下标 = Id - 1），
+/// 彻底杜绝 Dictionary 遍历顺序不确定性，并使 AI 模拟所需的 Clone() 极低开销。
+/// </summary>
+public sealed class GameState
+{
+    private List<Entity> _entities = new();
+
+    public RulesConfig Config { get; private set; }
+    public GamePhase Phase { get; set; } = GamePhase.Mulligan;
+    public int CurrentTeam { get; set; }
+    public int TurnNumber { get; set; }
+    /// <summary>null = 进行中；-1 = 平局；0/1 = 获胜队伍。</summary>
+    public int? WinningTeam { get; set; }
+
+    public DeterministicRng Rng { get; private set; }
+    public int NextPlayOrder { get; set; } = 1;
+    public int NextEnchantmentId { get; set; } = 1;
+
+    public PlayerState[] Players { get; private set; }
+    public PendingChoice? PendingChoice { get; set; }
+    public List<string> DeadMinionCardIds { get; private set; } = new();
+
+    public IReadOnlyList<Entity> Entities => _entities;
+
+    public GameState(RulesConfig config, ulong seed, PlayerState[] players)
+    {
+        Config = config;
+        Rng = new DeterministicRng(seed);
+        Players = players;
+    }
+
+    private GameState(RulesConfig config, DeterministicRng rng, PlayerState[] players)
+    {
+        Config = config;
+        Rng = rng;
+        Players = players;
+    }
+
+    public Entity CreateEntity(string cardId, int ownerSeat, Zone zone)
+    {
+        int id = _entities.Count + 1;
+        var entity = new Entity { Id = id, CardId = cardId, OwnerSeat = ownerSeat, Zone = zone };
+        _entities.Add(entity);
+        return entity;
+    }
+
+    public Entity GetEntity(int id)
+    {
+        if (id <= 0 || id > _entities.Count)
+            throw new ArgumentOutOfRangeException(nameof(id), $"无效实体 ID：{id}");
+        return _entities[id - 1];
+    }
+
+    public Entity? TryGetEntity(int id) => id > 0 && id <= _entities.Count ? _entities[id - 1] : null;
+
+    public GameState Clone()
+    {
+        var clonedPlayers = new PlayerState[Players.Length];
+        for (int i = 0; i < Players.Length; i++)
+            clonedPlayers[i] = Players[i].Clone();
+
+        var clone = new GameState(Config.Clone(), Rng.Clone(), clonedPlayers)
+        {
+            Phase = Phase,
+            CurrentTeam = CurrentTeam,
+            TurnNumber = TurnNumber,
+            WinningTeam = WinningTeam,
+            NextPlayOrder = NextPlayOrder,
+            NextEnchantmentId = NextEnchantmentId,
+            PendingChoice = PendingChoice?.Clone(),
+            DeadMinionCardIds = new List<string>(DeadMinionCardIds),
+            _entities = new List<Entity>(_entities.Count),
+        };
+        for (int i = 0; i < _entities.Count; i++)
+            clone._entities.Add(_entities[i].Clone());
+        return clone;
+    }
+}

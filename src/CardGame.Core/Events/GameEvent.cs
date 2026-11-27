@@ -1,0 +1,33 @@
+using CardGame.Core.Data;
+
+namespace CardGame.Core.Events;
+
+/// <summary>
+/// 规则引擎结算产出的表现事件流。UI 的 EventAnimator 按顺序消费播放动画，禁止反向修改状态。
+/// </summary>
+public abstract record GameEvent;
+
+public sealed record MulliganCompletedEvt(int Seat, int ReplacedCount) : GameEvent;
+public sealed record TurnStartedEvt(int Team, int TurnNumber) : GameEvent;
+public sealed record ManaUpdatedEvt(int Seat, int Mana, int MaxMana, int OverloadLocked, int OverloadNext) : GameEvent;
+public sealed record CardDrawnEvt(int Seat, int EntityId, string CardId) : GameEvent;
+public sealed record CardBurnedEvt(int Seat, int EntityId, string CardId) : GameEvent;
+public sealed record FatigueEvt(int Seat, int Damage) : GameEvent;
+public sealed record CardPlayedEvt(int Seat, int EntityId, string CardId, int ManaPaid, bool UsedBurst) : GameEvent;
+public sealed record MinionSummonedEvt(int Seat, int EntityId, string CardId, int SlotIndex) : GameEvent;
+public sealed record SpellPlacedEvt(int Seat, int EntityId, string CardId, SpellKind Kind, int SlotIndex) : GameEvent;
+public sealed record AmuletTickedEvt(int Seat, int EntityId, int RemainingDurability) : GameEvent;
+public sealed record AmuletExpiredEvt(int Seat, int EntityId, int SlotIndex) : GameEvent;
+public sealed record EchoCreatedEvt(int Seat, int CopyEntityId, string CardId) : GameEvent;
+public sealed record EchoExpiredEvt(int Seat, int EntityId) : GameEvent;
+public sealed record CardTradedEvt(int Seat, int TradedEntityId, int? DrawnEntityId) : GameEvent;
+public sealed record HeroPowerUsedEvt(int Seat, int TargetId) : GameEvent;
+public sealed record AttackDeclaredEvt(int AttackerId, int TargetId) : GameEvent;
+public sealed record DivineShieldPoppedEvt(int EntityId) : GameEvent;
+public sealed record DamagedEvt(int EntityId, int Amount, int ArmorAbsorbed, int HealthDamage) : GameEvent;
+public sealed record FrozenEvt(int EntityId) : GameEvent;
+public sealed record UnfrozenEvt(int EntityId) : GameEvent;
+public sealed record EntityDiedEvt(int EntityId, string CardId, int OwnerSeat, int SlotIndex) : GameEvent;
+public sealed record HeroEliminatedEvt(int Seat) : GameEvent;
+public sealed record TurnEndedEvt(int Seat) : GameEvent;
+public sealed record GameOverEvt(int WinningTeam) : GameEvent;

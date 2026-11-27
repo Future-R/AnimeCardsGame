@@ -1,0 +1,149 @@
+using CardGame.Core.Model;
+
+namespace CardGame.Core.Net;
+
+/// <summary>
+/// 确定性 FNV-1a 64 位状态哈希器（绝不使用 string.GetHashCode / Object.GetHashCode）。
+/// 用于联机每回合末 desync 校验与测试验证。
+/// </summary>
+public static class StateHasher
+{
+    private const ulong OffsetBasis = 14695981039346656037UL;
+    private const ulong Prime = 1099511628211UL;
+
+    public static ulong Hash(GameState s)
+    {
+        ulong h = OffsetBasis;
+        Mix(ref h, (int)s.Phase);
+        Mix(ref h, s.CurrentTeam);
+        Mix(ref h, s.TurnNumber);
+        Mix(ref h, s.WinningTeam ?? -99);
+        Mix(ref h, (int)s.Rng.S0);
+        Mix(ref h, (int)s.Rng.S1);
+        Mix(ref h, (int)s.Rng.S2);
+        Mix(ref h, (int)s.Rng.S3);
+        Mix(ref h, s.NextPlayOrder);
+        Mix(ref h, s.NextEnchantmentId);
+
+        Mix(ref h, s.Players.Length);
+        for (int i = 0; i < s.Players.Length; i++)
+        {
+            var p = s.Players[i];
+            Mix(ref h, p.Seat);
+            Mix(ref h, p.Team);
+            MixStr(ref h, p.HeroId);
+            Mix(ref h, p.HeroEntityId);
+            MixBool(ref h, p.IsAlive);
+            MixBool(ref h, p.MulliganDone);
+            MixBool(ref h, p.TurnEnded);
+            Mix(ref h, p.Mana);
+            Mix(ref h, p.MaxMana);
+            Mix(ref h, p.OverloadLocked);
+            Mix(ref h, p.OverloadNext);
+            Mix(ref h, p.FatigueCounter);
+            MixBool(ref h, p.HeroPowerUsedThisTurn);
+
+            MixList(ref h, p.Deck);
+            MixList(ref h, p.Hand);
+            MixArray(ref h, p.MinionSlots);
+            MixArray(ref h, p.SpellSlots);
+            MixList(ref h, p.Graveyard);
+            Mix(ref h, p.SpellsCastHistory.Count);
+            for (int j = 0; j < p.SpellsCastHistory.Count; j++)
+                MixStr(ref h, p.SpellsCastHistory[j]);
+        }
+
+        Mix(ref h, s.Entities.Count);
+        for (int i = 0; i < s.Entities.Count; i++)
+        {
+            var e = s.Entities[i];
+            Mix(ref h, e.Id);
+            MixStr(ref h, e.CardId);
+            Mix(ref h, e.OwnerSeat);
+            Mix(ref h, (int)e.Zone);
+            Mix(ref h, e.SlotIndex);
+            Mix(ref h, e.BaseCost);
+            Mix(ref h, e.BaseAtk);
+            Mix(ref h, e.BaseHp);
+            Mix(ref h, e.Damage);
+            Mix(ref h, e.Armor);
+            Mix(ref h, e.Durability);
+            Mix(ref h, (int)e.Keywords);
+            MixBool(ref h, e.IsFrozen);
+            MixBool(ref h, e.FrozenAfterExhausted);
+            MixBool(ref h, e.SummonedThisTurn);
+            Mix(ref h, e.AttacksThisTurn);
+            MixBool(ref h, e.IsEchoCopy);
+            MixBool(ref h, e.PaidBurst);
+            Mix(ref h, e.PlayOrder);
+
+            Mix(ref h, e.Enchantments.Count);
+            for (int j = 0; j < e.Enchantments.Count; j++)
+            {
+                var enc = e.Enchantments[j];
+                Mix(ref h, enc.Id);
+                MixStr(ref h, enc.SourceCardId);
+                Mix(ref h, enc.AtkDelta);
+                Mix(ref h, enc.HpDelta);
+                Mix(ref h, enc.CostDelta);
+                Mix(ref h, (int)enc.GrantedKeywords);
+                MixBool(ref h, enc.TemporaryThisTurn);
+            }
+        }
+
+        if (s.PendingChoice != null)
+        {
+            Mix(ref h, s.PendingChoice.Seat);
+            Mix(ref h, s.PendingChoice.SourceEntityId);
+            MixList(ref h, s.PendingChoice.OptionEntityIds);
+            for (int i = 0; i < s.PendingChoice.OptionCardIds.Count; i++)
+                MixStr(ref h, s.PendingChoice.OptionCardIds[i]);
+        }
+
+        Mix(ref h, s.DeadMinionCardIds.Count);
+        for (int i = 0; i < s.DeadMinionCardIds.Count; i++)
+            MixStr(ref h, s.DeadMinionCardIds[i]);
+
+        return h;
+    }
+
+    private static void MixByte(ref ulong h, byte b)
+    {
+        h ^= b;
+        h *= Prime;
+    }
+
+    private static void Mix(ref ulong h, int v)
+    {
+        uint u = (uint)v;
+        MixByte(ref h, (byte)(u & 0xFF));
+        MixByte(ref h, (byte)((u >> 8) & 0xFF));
+        MixByte(ref h, (byte)((u >> 16) & 0xFF));
+        MixByte(ref h, (byte)((u >> 24) & 0xFF));
+    }
+
+    private static void MixBool(ref ulong h, bool b) => MixByte(ref h, b ? (byte)1 : (byte)0);
+
+    private static void MixStr(ref ulong h, string s)
+    {
+        Mix(ref h, s.Length);
+        for (int i = 0; i < s.Length; i++)
+        {
+            ushort c = s[i];
+            MixByte(ref h, (byte)(c & 0xFF));
+            MixByte(ref h, (byte)(c >> 8));
+        }
+    }
+
+    private static void MixList(ref ulong h, IReadOnlyList<int> list)
+    {
+        Mix(ref h, list.Count);
+        for (int i = 0; i < list.Count; i++) Mix(ref h, list[i]);
+    }
+
+    private static void MixArray(ref ulong h, int[] arr)
+    {
+        Mix(ref h, arr.Length);
+        for (int i = 0; i < arr.Length; i++) Mix(ref h, arr[i]);
+    }
+}

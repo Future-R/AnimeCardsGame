@@ -1,0 +1,150 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using CardGame.Core.Data;
+
+namespace CardGame.Core.Effects;
+
+// 效果 DSL 的数据模型，规范见 docs/03_卡牌数据规范.md。
+// 这些类型只描述"做什么"，执行逻辑在 Rules/Effects 的解释器中实现（M2）。
+
+public enum Trigger
+{
+    Battlecry, Deathrattle, OnDiscard, Burst, ChooseOne, OnSpellCastFriendly, AfterSelfAttack,
+    TurnStartSelf, TurnEndSelf, OnAmuletTick, OnAmuletExpire, Aura,
+    TrapEnemyMinionAttacks, TrapHeroAttacked, OnPlaySpell, HeroPower,
+}
+
+public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }
+public enum Side { Friendly, Enemy, Any, Teammate }
+public enum TargetKind { Minion, Hero, Character, Card }
+public enum ZoneFilter { Board, Hand, Deck, Graveyard, SpellZone, Anywhere }
+public enum Pool { SpellsCastThisGame, DeadMinionsThisGame }
+public enum Pick { Random, LowestCost, Chosen, HandOrder }
+public enum Scope { Friendly, Enemy, Both }
+public enum DiscoverThen { AddCopyToHand, AddToHand, Summon }
+
+public enum ActionOp
+{
+    Damage, SplitDamage, Destroy, Heal, Buff, GiveKeyword, Freeze, Draw, Discover, Summon,
+    AddToHand, Discard, GainArmor, GainControl, CostModifier, ReturnToHand, Prevent,
+    RedirectAttack, EchoCopy, Script,
+}
+
+public sealed class EffectDef
+{
+    [JsonConverter(typeof(TriggerListConverter))]
+    public List<Trigger> Trigger { get; init; } = new();
+    public ConditionDef? Condition { get; init; }
+    public SelectorDef? Target { get; init; }
+    public List<ActionDef> Actions { get; init; } = new();
+    public List<ChooseOptionDef>? Options { get; init; }
+}
+
+public sealed class ChooseOptionDef
+{
+    public string Text { get; init; } = "";
+    public List<ActionDef> Actions { get; init; } = new();
+}
+
+public sealed class SelectorDef
+{
+    public Who Who { get; init; } = Who.All;
+    public int? Count { get; init; }
+    public Side? Side { get; init; }
+    public TargetKind? Kind { get; init; }
+    public ZoneFilter? Zone { get; init; }
+    public Pool? Pool { get; init; }
+    public string? Tribe { get; init; }
+    public Keyword? Keyword { get; init; }
+    public string? CardName { get; init; }
+    public string? NameContains { get; init; }
+    public int? CostGte { get; init; }
+    public int? CostLte { get; init; }
+    public CardType? Type { get; init; }
+    public bool ExcludeSelf { get; init; }
+}
+
+public sealed class ConditionDef
+{
+    public SelectorDef? Has { get; init; }
+    public ConditionDef? Not { get; init; }
+    public List<ConditionDef>? All { get; init; }
+}
+
+public sealed class ActionDef
+{
+    public ActionOp Op { get; init; }
+    public ConditionDef? If { get; init; }
+    public ValueDef? Amount { get; init; }
+    public SelectorDef? Target { get; init; }
+    public SelectorDef? Filter { get; init; }
+    public SelectorDef? From { get; init; }
+    public SelectorDef? To { get; init; }
+    public Keyword? Keyword { get; init; }
+    public List<Keyword>? GiveKeywords { get; init; }
+    public int? Atk { get; init; }
+    public int? Hp { get; init; }
+    public int? Count { get; init; }
+    public string? CardId { get; init; }
+    public DiscoverThen? Then { get; init; }
+    public List<ActionDef>? ThenActions { get; init; }
+    public Pick? Pick { get; init; }
+    public Scope? Scope { get; init; }
+    public bool Spell { get; init; }
+    /// <summary>Script 动作的脚本名。</summary>
+    public string? Name { get; init; }
+}
+
+/// <summary>数值：JSON 中可写整数，或 {base, bonusIf, bonus} / {var}。</summary>
+[JsonConverter(typeof(ValueDefConverter))]
+public sealed class ValueDef
+{
+    public int Base { get; init; }
+    public ConditionDef? BonusIf { get; init; }
+    public int Bonus { get; init; }
+    /// <summary>运行时变量名，如 AttackerAttack。</summary>
+    public string? Var { get; init; }
+
+    public static implicit operator ValueDef(int v) => new() { Base = v };
+}
+
+internal sealed class ValueDefConverter : JsonConverter<ValueDef>
+{
+    internal sealed class Dto
+    {
+        public int Base { get; init; }
+        public ConditionDef? BonusIf { get; init; }
+        public int Bonus { get; init; }
+        public string? Var { get; init; }
+    }
+
+    public override ValueDef Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number) return new ValueDef { Base = reader.GetInt32() };
+        var dto = JsonSerializer.Deserialize<Dto>(ref reader, options) ?? throw new JsonException("数值为空");
+        return new ValueDef { Base = dto.Base, BonusIf = dto.BonusIf, Bonus = dto.Bonus, Var = dto.Var };
+    }
+
+    public override void Write(Utf8JsonWriter writer, ValueDef value, JsonSerializerOptions options)
+    {
+        if (value.BonusIf == null && value.Var == null && value.Bonus == 0) { writer.WriteNumberValue(value.Base); return; }
+        JsonSerializer.Serialize(writer, new Dto { Base = value.Base, BonusIf = value.BonusIf, Bonus = value.Bonus, Var = value.Var }, options);
+    }
+}
+
+/// <summary>trigger 可写成单个字符串或字符串数组。</summary>
+internal sealed class TriggerListConverter : JsonConverter<List<Trigger>>
+{
+    public override List<Trigger> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+            return new List<Trigger> { JsonSerializer.Deserialize<Trigger>(ref reader, options) };
+        return JsonSerializer.Deserialize<List<Trigger>>(ref reader, options) ?? new();
+    }
+
+    public override void Write(Utf8JsonWriter writer, List<Trigger> value, JsonSerializerOptions options)
+    {
+        if (value.Count == 1) JsonSerializer.Serialize(writer, value[0], options);
+        else JsonSerializer.Serialize(writer, value, options);
+    }
+}

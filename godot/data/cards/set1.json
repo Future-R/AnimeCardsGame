@@ -1,0 +1,1221 @@
+[
+  {
+    "id": "S1-001",
+    "name": "青眼白龙",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Legendary",
+    "cost": 8,
+    "attack": 9,
+    "health": 9,
+    "tribes": [
+      "Dragon"
+    ],
+    "keywords": [
+      "Rush"
+    ],
+    "burst": 10,
+    "text": "突袭；爆裂10：获得圣盾，+3/+3。",
+    "art": "res://assets/cards/S1-001.webp",
+    "artSource": "http://www.ygotoken.com/images/altered/webp/4007-11.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Burst",
+        "actions": [
+          {
+            "op": "GiveKeyword",
+            "keyword": "DivineShield",
+            "target": {
+              "who": "Self"
+            }
+          },
+          {
+            "op": "Buff",
+            "atk": 3,
+            "hp": 3,
+            "target": {
+              "who": "Self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-002",
+    "name": "青眼亚白龙",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Epic",
+    "cost": 7,
+    "attack": 7,
+    "health": 7,
+    "tribes": [
+      "Dragon"
+    ],
+    "keywords": [],
+    "text": "登场：如果你手牌中有龙，获得突袭和圣盾。",
+    "art": "res://assets/cards/S1-002.webp",
+    "artSource": "http://www.ygotoken.com/images/altered/webp/4007-11.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "has": {
+            "side": "Friendly",
+            "zone": "Hand",
+            "tribe": "Dragon"
+          }
+        },
+        "actions": [
+          {
+            "op": "GiveKeyword",
+            "keyword": "Rush",
+            "target": {
+              "who": "Self"
+            }
+          },
+          {
+            "op": "GiveKeyword",
+            "keyword": "DivineShield",
+            "target": {
+              "who": "Self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-003",
+    "name": "传说的白石",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 1,
+    "attack": 0,
+    "health": 2,
+    "tribes": [],
+    "keywords": [],
+    "text": "弃置或亡语：发现牌库中一张龙牌，获得其复制。",
+    "art": "res://assets/cards/S1-003.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/7850.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": [
+          "OnDiscard",
+          "Deathrattle"
+        ],
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "side": "Friendly",
+              "zone": "Deck",
+              "tribe": "Dragon"
+            },
+            "then": "AddCopyToHand"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-004",
+    "name": "太古的白石",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 2,
+    "attack": 0,
+    "health": 3,
+    "tribes": [],
+    "keywords": [],
+    "text": "弃置或亡语：抽一张龙牌，如果是「青眼」牌，使其获得+2生命和嘲讽。",
+    "art": "res://assets/cards/S1-004.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/12294.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": [
+          "OnDiscard",
+          "Deathrattle"
+        ],
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "filter": {
+              "tribe": "Dragon"
+            },
+            "thenActions": [
+              {
+                "if": {
+                  "has": {
+                    "who": "Drawn",
+                    "nameContains": "青眼"
+                  }
+                },
+                "op": "Buff",
+                "atk": 0,
+                "hp": 2,
+                "target": {
+                  "who": "Drawn"
+                }
+              },
+              {
+                "if": {
+                  "has": {
+                    "who": "Drawn",
+                    "nameContains": "青眼"
+                  }
+                },
+                "op": "GiveKeyword",
+                "keyword": "Taunt",
+                "target": {
+                  "who": "Drawn"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-005",
+    "name": "青眼的贤士",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 2,
+    "attack": 1,
+    "health": 1,
+    "tribes": [],
+    "keywords": [],
+    "text": "抉择：抽一张法力消耗大于6的龙牌；或使「青眼白龙」获得+2/+2，无论它们在哪。",
+    "art": "res://assets/cards/S1-005.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/12292.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "options": [
+          {
+            "text": "抽一张法力消耗大于6的龙牌",
+            "actions": [
+              {
+                "op": "Draw",
+                "count": 1,
+                "filter": {
+                  "tribe": "Dragon",
+                  "costGte": 7
+                }
+              }
+            ]
+          },
+          {
+            "text": "使「青眼白龙」+2/+2，无论它们在哪",
+            "actions": [
+              {
+                "op": "Buff",
+                "atk": 2,
+                "hp": 2,
+                "target": {
+                  "who": "All",
+                  "side": "Friendly",
+                  "zone": "Anywhere",
+                  "cardName": "青眼白龙"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-006",
+    "name": "青眼的少女",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Epic",
+    "cost": 4,
+    "attack": 2,
+    "health": 5,
+    "tribes": [],
+    "keywords": [],
+    "text": "亡语：从手牌召唤一张龙牌。",
+    "art": "res://assets/cards/S1-006.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/10588.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Summon",
+            "from": {
+              "side": "Friendly",
+              "zone": "Hand",
+              "type": "Minion",
+              "tribe": "Dragon"
+            },
+            "count": 1,
+            "pick": "Random"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-007",
+    "name": "调和的宝牌",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 3,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "弃置你手牌中法力消耗最低的牌，抽两张牌。",
+    "art": "res://assets/cards/S1-007.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/8656.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discard",
+            "count": 1,
+            "pick": "LowestCost"
+          },
+          {
+            "op": "Draw",
+            "count": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-008",
+    "name": "强欲之壶",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Epic",
+    "cost": 2,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "overload": 1,
+    "text": "抽两张牌，过载1。",
+    "art": "res://assets/cards/S1-008.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4844.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-009",
+    "name": "天使的施舍",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Epic",
+    "cost": 3,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "抽三张牌，弃两张牌。",
+    "art": "res://assets/cards/S1-009.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4812.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 3
+          },
+          {
+            "op": "Discard",
+            "count": 2,
+            "pick": "Chosen"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-010",
+    "name": "诅咒之龙",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 5,
+    "attack": 5,
+    "health": 4,
+    "tribes": [
+      "Dragon"
+    ],
+    "keywords": [],
+    "text": "登场：如果你手牌中有龙，获得+1/+1。",
+    "art": "res://assets/cards/S1-010.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4045.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "has": {
+            "side": "Friendly",
+            "zone": "Hand",
+            "tribe": "Dragon"
+          }
+        },
+        "actions": [
+          {
+            "op": "Buff",
+            "atk": 1,
+            "hp": 1,
+            "target": {
+              "who": "Self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-011",
+    "name": "电气尾龙",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 6,
+    "attack": 7,
+    "health": 6,
+    "tribes": [
+      "Dragon"
+    ],
+    "keywords": [],
+    "text": "",
+    "art": "res://assets/cards/S1-011.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/10024.webp",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S1-012",
+    "name": "真红眼黑龙",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 7,
+    "attack": 7,
+    "health": 6,
+    "tribes": [
+      "Dragon"
+    ],
+    "keywords": [],
+    "text": "登场：造成3点伤害。",
+    "art": "res://assets/cards/S1-012.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4088.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Character"
+        },
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 3,
+            "target": {
+              "who": "Chosen"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-013",
+    "name": "毁灭之爆裂疾风弹",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 3,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "对所有敌人造成1点伤害。如果你控制龙随从，伤害+2。",
+    "art": "res://assets/cards/S1-013.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5979.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Damage",
+            "spell": true,
+            "amount": {
+              "base": 1,
+              "bonusIf": {
+                "has": {
+                  "side": "Friendly",
+                  "zone": "Board",
+                  "tribe": "Dragon"
+                }
+              },
+              "bonus": 2
+            },
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Character"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-014",
+    "name": "海马侠",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 3,
+    "health": 3,
+    "tribes": [],
+    "keywords": [],
+    "text": "该随从攻击后，抽一张龙牌。",
+    "art": "res://assets/cards/S1-014.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/6298.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "AfterSelfAttack",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "filter": {
+              "tribe": "Dragon"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-015",
+    "name": "骷髅骑士",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Epic",
+    "cost": 6,
+    "attack": 7,
+    "health": 4,
+    "tribes": [
+      "Undead"
+    ],
+    "keywords": [],
+    "text": "亡语：揭示双方牌库里的一张随从牌。如果你的牌法力值消耗较大，则将该随从移回你的手牌。",
+    "art": "res://assets/cards/S1-015.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5306.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "SkullKnight"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-016",
+    "name": "暗黑骑士盖亚",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Legendary",
+    "cost": 4,
+    "attack": 4,
+    "health": 4,
+    "tribes": [
+      "Undead"
+    ],
+    "keywords": [
+      "Tradeable"
+    ],
+    "text": "可交易。登场：消灭一个具有嘲讽的随从。",
+    "art": "res://assets/cards/S1-016.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4044.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "keyword": "Taunt"
+        },
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "Chosen"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-017",
+    "name": "闪电风暴",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Rare",
+    "cost": 3,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "overload": 1,
+    "text": "对所有敌方随从造成3点伤害，过载1。",
+    "art": "res://assets/cards/S1-017.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/14876.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Damage",
+            "spell": true,
+            "amount": 3,
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Minion"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-018",
+    "name": "古之规则",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Epic",
+    "cost": 5,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "召唤手牌中法力消耗大于4的随从。",
+    "art": "res://assets/cards/S1-018.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/6995.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Summon",
+            "from": {
+              "side": "Friendly",
+              "zone": "Hand",
+              "type": "Minion",
+              "costGte": 5
+            },
+            "count": 5,
+            "pick": "HandOrder"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-019",
+    "name": "心变",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Epic",
+    "cost": 10,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "获得一个敌方随从的控制权。",
+    "art": "res://assets/cards/S1-019.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4860.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Enemy",
+          "kind": "Minion"
+        },
+        "actions": [
+          {
+            "op": "GainControl",
+            "target": {
+              "who": "Chosen"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-020",
+    "name": "黑魔术师",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Legendary",
+    "cost": 7,
+    "attack": 7,
+    "health": 7,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [],
+    "spellDamage": 3,
+    "text": "法术伤害+3。",
+    "art": "res://assets/cards/S1-020.webp",
+    "artSource": "http://www.ygotoken.com/images/altered/webp/4041-11.webp",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S1-021",
+    "name": "黑魔术少女",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Legendary",
+    "cost": 6,
+    "attack": 4,
+    "health": 4,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [],
+    "text": "你的法术消耗-2。",
+    "art": "res://assets/cards/S1-021.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4766.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "CostModifier",
+            "amount": -2,
+            "filter": {
+              "type": "Spell"
+            },
+            "scope": "Friendly"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-022",
+    "name": "熟练的黑魔术师",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 3,
+    "attack": 2,
+    "health": 3,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [],
+    "text": "每当你施放法术，该随从获得+1/+1。",
+    "art": "res://assets/cards/S1-022.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5649.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnSpellCastFriendly",
+        "actions": [
+          {
+            "op": "Buff",
+            "atk": 1,
+            "hp": 1,
+            "target": {
+              "who": "Self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-023",
+    "name": "见习魔术师",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 2,
+    "attack": 1,
+    "health": 1,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [],
+    "text": "登场：发现一张你施放过的法术牌。",
+    "art": "res://assets/cards/S1-023.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5650.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "pool": "SpellsCastThisGame"
+            },
+            "then": "AddCopyToHand"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-024",
+    "name": "栗子球",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 1,
+    "attack": 1,
+    "health": 1,
+    "tribes": [
+      "Demon"
+    ],
+    "keywords": [
+      "Taunt"
+    ],
+    "text": "嘲讽。亡语：获得3点护甲。",
+    "art": "res://assets/cards/S1-024.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4064.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "GainArmor",
+            "amount": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-025",
+    "name": "精灵剑士",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 2,
+    "attack": 2,
+    "health": 3,
+    "tribes": [
+      "Warrior"
+    ],
+    "keywords": [
+      "DivineShield"
+    ],
+    "text": "圣盾。",
+    "art": "res://assets/cards/S1-025.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4047.webp",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S1-026",
+    "name": "千把刀",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Rare",
+    "cost": 2,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "造成5点伤害，随机分配到敌人的随从身上。如果你控制魔法使随从，这张牌获得回响。",
+    "art": "res://assets/cards/S1-026.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5166.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "SplitDamage",
+            "spell": true,
+            "amount": 5,
+            "target": {
+              "who": "Random",
+              "side": "Enemy",
+              "kind": "Minion"
+            }
+          },
+          {
+            "if": {
+              "has": {
+                "side": "Friendly",
+                "zone": "Board",
+                "tribe": "Spellcaster"
+              }
+            },
+            "op": "EchoCopy"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-027",
+    "name": "光之护封剑",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Epic",
+    "cost": 5,
+    "spellKind": "Amulet",
+    "durability": 3,
+    "tribes": [],
+    "keywords": [],
+    "text": "护符3：失去耐久时，冻结所有敌方随从。",
+    "art": "res://assets/cards/S1-027.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4354.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnAmuletTick",
+        "actions": [
+          {
+            "op": "Freeze",
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Minion"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-028",
+    "name": "死者苏生",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Legendary",
+    "cost": 5,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "发现一个本局对战中死亡的随从，召唤它并使其获得突袭。",
+    "art": "res://assets/cards/S1-028.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4842.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "pool": "DeadMinionsThisGame"
+            },
+            "then": "Summon",
+            "giveKeywords": [
+              "Rush"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-029",
+    "name": "人造人-念力震慑者",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Legendary",
+    "cost": 6,
+    "attack": 5,
+    "health": 6,
+    "tribes": [
+      "Mech"
+    ],
+    "keywords": [
+      "Taunt"
+    ],
+    "text": "嘲讽。双方法术法力消耗增加（3）点。",
+    "art": "res://assets/cards/S1-029.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4758.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "CostModifier",
+            "amount": 3,
+            "filter": {
+              "type": "Spell"
+            },
+            "scope": "Both"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-030",
+    "name": "替罪羊",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 4,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "召唤四个1/1并具有嘲讽的「绵羊」。",
+    "art": "res://assets/cards/S1-030.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4818.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Summon",
+            "cardId": "S1-T01",
+            "count": 4
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-031",
+    "name": "血腥魔兽人",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 4,
+    "health": 3,
+    "tribes": [
+      "Demon"
+    ],
+    "keywords": [],
+    "text": "登场：消灭一个友方随从，获得+2/+2。",
+    "art": "res://assets/cards/S1-031.webp",
+    "artSource": "http://www.ygotoken.com/images/altered/webp/5004-1.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Friendly",
+          "kind": "Minion",
+          "excludeSelf": true
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "name": "BloodyOrc"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-032",
+    "name": "巨斧袭击者",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 4,
+    "health": 4,
+    "tribes": [
+      "Warrior"
+    ],
+    "keywords": [],
+    "text": "",
+    "art": "res://assets/cards/S1-032.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4084.webp",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S1-033",
+    "name": "岩石巨兵",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 1,
+    "health": 6,
+    "tribes": [
+      "Rock"
+    ],
+    "keywords": [
+      "Taunt"
+    ],
+    "text": "嘲讽。",
+    "art": "res://assets/cards/S1-033.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4080.webp",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S1-034",
+    "name": "魔法筒",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Rare",
+    "cost": 3,
+    "spellKind": "Trap",
+    "tribes": [],
+    "keywords": [],
+    "text": "陷阱：敌方随从攻击时，目标变为另外的随机敌人。",
+    "art": "res://assets/cards/S1-034.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5124.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionAttacks",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "MagicCylinder"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-035",
+    "name": "神圣防护罩-反射镜力-",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Epic",
+    "cost": 3,
+    "spellKind": "Trap",
+    "tribes": [],
+    "keywords": [],
+    "text": "陷阱：你的英雄受到攻击时，免疫伤害，并对所有敌方随从造成等量的伤害。",
+    "art": "res://assets/cards/S1-035.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4887.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TrapHeroAttacked",
+        "actions": [
+          {
+            "op": "Prevent"
+          },
+          {
+            "op": "Damage",
+            "amount": {
+              "var": "AttackerAttack"
+            },
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Minion"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-036",
+    "name": "毁灭咒文-死亡终极咒",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 5,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "对随从造成10点伤害。如果你控制魔法使随从，超出的伤害由敌方英雄承受。",
+    "art": "res://assets/cards/S1-036.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/12898.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion"
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "name": "DeathFinalSpell"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-T01",
+    "name": "绵羊",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 1,
+    "attack": 1,
+    "health": 1,
+    "keywords": [
+      "Taunt"
+    ],
+    "text": "嘲讽。",
+    "art": "res://assets/cards/S1-T01.webp",
+    "set": "S1",
+    "collectible": false,
+    "tribes": [],
+    "effects": []
+  }
+]

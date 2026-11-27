@@ -1,0 +1,227 @@
+// 卡牌导入器：设计稿 md + setN.effects.json → godot/data/cards/setN.json（生成物，勿手改）
+// 用法：dotnet run --project tools/CardImporter -- --md "<设计稿.md>" [--set S1] [--download-art]
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+var opts = ParseArgs(args);
+string mdPath = opts.GetValueOrDefault("--md") ?? @"C:\Users\Administrator\OneDrive\炉石游戏王.md";
+string set = (opts.GetValueOrDefault("--set") ?? "S1").ToUpperInvariant();
+bool downloadArt = opts.ContainsKey("--download-art");
+
+string root = FindRepoRoot();
+string cardsDir = Path.Combine(root, "godot", "data", "cards");
+string artDir = Path.Combine(root, "godot", "assets", "cards");
+Directory.CreateDirectory(cardsDir);
+Directory.CreateDirectory(artDir);
+string fileStem = Regex.Replace(set.ToLowerInvariant(), @"^s(\d+)$", "set$1");
+string outPath = Path.Combine(cardsDir, $"{fileStem}.json");
+string effectsPath = Path.Combine(cardsDir, $"{fileStem}.effects.json");
+var warnings = new List<string>();
+
+// 1. 沿用旧 ID，保证稳定
+var idByName = new Dictionary<string, string>(StringComparer.Ordinal);
+int maxNum = 0;
+if (File.Exists(outPath))
+{
+    foreach (var n in JsonNode.Parse(File.ReadAllText(outPath))!.AsArray())
+    {
+        string id = n!["id"]!.GetValue<string>();
+        idByName[n["name"]!.GetValue<string>()] = id;
+        if (int.TryParse(id[(id.LastIndexOf('-') + 1)..], out int num)) maxNum = Math.Max(maxNum, num);
+    }
+}
+
+// 2. 效果覆盖文件
+var overlay = File.Exists(effectsPath)
+    ? JsonNode.Parse(File.ReadAllText(effectsPath))!.AsObject()
+    : new JsonObject();
+var usedOverlay = new HashSet<string>(StringComparer.Ordinal) { "$tokens" };
+
+// 3. 解析 md
+string md = File.ReadAllText(mdPath).Replace("\r\n", "\n");
+md = Regex.Replace(md, "<!--.*?-->", "", RegexOptions.Singleline);
+var cards = new JsonArray();
+var seenNames = new HashSet<string>(StringComparer.Ordinal);
+
+foreach (var block in Regex.Split(md, @"\n\s*\n"))
+{
+    var kv = new Dictionary<string, string>(StringComparer.Ordinal);
+    foreach (var raw in block.Split('\n'))
+    {
+        var m = Regex.Match(raw.Trim(), @"^([^：:]+)[：:](.*)$");
+        if (m.Success) kv[m.Groups[1].Value.Trim()] = m.Groups[2].Value.Trim();
+    }
+    if (!kv.TryGetValue("名称", out var name) || name.Length == 0) continue;
+    if (!seenNames.Add(name)) { warnings.Add($"重复卡名：{name}（已跳过）"); continue; }
+
+    if (!idByName.TryGetValue(name, out var cardId))
+        cardId = $"{set}-{++maxNum:D3}";
+
+    string type = kv.GetValueOrDefault("类型") switch
+    {
+        "随从" => "Minion",
+        "法术" => "Spell",
+        var t => Warn($"{name}: 未知类型 '{t}'，按随从处理", "Minion"),
+    };
+    string rarity = kv.GetValueOrDefault("稀有") switch
+    {
+        "普通" => "Common",
+        "稀有" => "Rare",
+        "史诗" => "Epic",
+        "传说" => "Legendary",
+        var r => Warn($"{name}: 未知稀有度 '{r}'", "Common"),
+    };
+    string text = kv.GetValueOrDefault("效果") ?? "";
+    if (text == "无") text = "";
+
+    var card = new JsonObject
+    {
+        ["id"] = cardId,
+        ["name"] = name,
+        ["set"] = set,
+        ["type"] = type,
+        ["rarity"] = rarity,
+        ["cost"] = ParseInt(kv, "费用", name),
+    };
+    if (type == "Minion")
+    {
+        card["attack"] = ParseInt(kv, "攻击", name);
+        card["health"] = ParseInt(kv, "生命", name);
+    }
+    else
+    {
+        var amulet = Regex.Match(text, @"护符(\d+)");
+        if (text.StartsWith("陷阱")) card["spellKind"] = "Trap";
+        else if (amulet.Success) { card["spellKind"] = "Amulet"; card["durability"] = int.Parse(amulet.Groups[1].Value); }
+        else card["spellKind"] = "Normal";
+    }
+
+    // 标签
+    var tribes = new JsonArray();
+    foreach (var t in Regex.Split(kv.GetValueOrDefault("标签") ?? "", @"[、,，/\s]+"))
+    {
+        if (t.Length == 0 || t == "无") continue;
+        tribes.Add(TribeMap.TryGetValue(t, out var en) ? en : Warn($"{name}: 未知标签 '{t}'", t));
+    }
+    card["tribes"] = tribes;
+
+    // 静态关键词（只识别单独成句的关键词，避免把"获得突袭"之类误判为静态）
+    var keywords = new JsonArray();
+    foreach (var seg in Regex.Split(text, "[。；;，,]"))
+    {
+        if (KeywordMap.TryGetValue(seg.Trim(), out var kw) && !keywords.Any(k => k!.GetValue<string>() == kw))
+            keywords.Add(kw);
+    }
+    card["keywords"] = keywords;
+    if (Regex.Match(text, @"爆裂(\d+)") is { Success: true } b) card["burst"] = int.Parse(b.Groups[1].Value);
+    if (Regex.Match(text, @"过载(\d+)") is { Success: true } o) card["overload"] = int.Parse(o.Groups[1].Value);
+    if (Regex.Match(text, @"法术伤害\+(\d+)") is { Success: true } sd) card["spellDamage"] = int.Parse(sd.Groups[1].Value);
+
+    card["text"] = text;
+    card["art"] = $"res://assets/cards/{cardId}.webp";
+    card["artSource"] = kv.GetValueOrDefault("卡图") ?? "";
+    card["collectible"] = true;
+    card["effects"] = new JsonArray();
+
+    if (overlay[name] is JsonObject ov)
+    {
+        usedOverlay.Add(name);
+        foreach (var (key, value) in ov) card[key] = value?.DeepClone();
+    }
+    cards.Add(card);
+}
+
+// 4. 衍生物
+if (overlay["$tokens"] is JsonArray tokens)
+{
+    foreach (var t in tokens)
+    {
+        var token = t!.DeepClone().AsObject();
+        token["set"] ??= set;
+        token["collectible"] = false;
+        token["tribes"] ??= new JsonArray();
+        token["keywords"] ??= new JsonArray();
+        token["effects"] ??= new JsonArray();
+        token["text"] ??= "";
+        cards.Add(token);
+    }
+}
+
+foreach (var (key, _) in overlay)
+    if (!usedOverlay.Contains(key)) warnings.Add($"effects 文件中的 '{key}' 在设计稿中找不到");
+
+// 5. 下载卡图
+if (downloadArt)
+{
+    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (AnimeCardsGame CardImporter)");
+    foreach (var c in cards)
+    {
+        string url = c!["artSource"]?.GetValue<string>() ?? "";
+        string id = c["id"]!.GetValue<string>();
+        string path = Path.Combine(artDir, $"{id}.webp");
+        if (url.Length == 0 || File.Exists(path)) continue;
+        try
+        {
+            var bytes = await http.GetByteArrayAsync(url);
+            await File.WriteAllBytesAsync(path, bytes);
+            Console.WriteLine($"  下载 {id} ({bytes.Length / 1024} KB)");
+        }
+        catch (Exception e) { warnings.Add($"{id} 卡图下载失败：{e.Message}"); }
+    }
+}
+
+var jsonOpts = new JsonSerializerOptions
+{
+    WriteIndented = true,
+    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver(),
+};
+File.WriteAllText(outPath, cards.ToJsonString(jsonOpts) + "\n");
+Console.WriteLine($"已生成 {outPath}：{cards.Count} 张卡");
+foreach (var w in warnings) Console.WriteLine($"[警告] {w}");
+return warnings.Count == 0 ? 0 : 2;
+
+// ---------- 辅助 ----------
+T Warn<T>(string msg, T fallback) { warnings.Add(msg); return fallback; }
+
+int ParseInt(Dictionary<string, string> kv, string key, string name) =>
+    kv.TryGetValue(key, out var v) && int.TryParse(v, out var n) ? n : Warn($"{name}: 缺少或无效的 {key}", 0);
+
+static Dictionary<string, string> ParseArgs(string[] a)
+{
+    var d = new Dictionary<string, string>();
+    for (int i = 0; i < a.Length; i++)
+    {
+        if (!a[i].StartsWith("--")) continue;
+        d[a[i]] = i + 1 < a.Length && !a[i + 1].StartsWith("--") ? a[++i] : "true";
+    }
+    return d;
+}
+
+static string FindRepoRoot()
+{
+    foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+    {
+        for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "AnimeCardsGame.sln"))) return dir.FullName;
+    }
+    throw new InvalidOperationException("找不到仓库根目录（AnimeCardsGame.sln）");
+}
+
+partial class Program
+{
+    static readonly Dictionary<string, string> TribeMap = new()
+    {
+        ["龙"] = "Dragon", ["亡灵"] = "Undead", ["魔法使"] = "Spellcaster", ["恶魔"] = "Demon",
+        ["战士"] = "Warrior", ["机械"] = "Mech", ["岩石"] = "Rock",
+    };
+
+    static readonly Dictionary<string, string> KeywordMap = new()
+    {
+        ["嘲讽"] = "Taunt", ["圣盾"] = "DivineShield", ["突袭"] = "Rush", ["冲锋"] = "Charge",
+        ["风怒"] = "Windfury", ["可交易"] = "Tradeable", ["回响"] = "Echo", ["免疫"] = "Immune",
+    };
+}

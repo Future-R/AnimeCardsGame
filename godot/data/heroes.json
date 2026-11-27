@@ -1,0 +1,32 @@
+[
+  {
+    "id": "H-KAIBA",
+    "name": "海马濑人",
+    "health": 30,
+    "art": "res://assets/heroes/H-KAIBA.webp",
+    "heroPower": {
+      "name": "压倒性力量",
+      "cost": 2,
+      "text": "使一个友方龙随从获得+1攻击力。",
+      "effects": [
+        { "trigger": "HeroPower", "target": { "who": "Chosen", "side": "Friendly", "kind": "Minion", "tribe": "Dragon" }, "actions": [
+          { "op": "Buff", "atk": 1, "hp": 0, "target": { "who": "Chosen" } } ] }
+      ]
+    }
+  },
+  {
+    "id": "H-YUGI",
+    "name": "武藤游戏",
+    "health": 30,
+    "art": "res://assets/heroes/H-YUGI.webp",
+    "heroPower": {
+      "name": "结束的信念",
+      "cost": 2,
+      "text": "使一个友方随从获得+1/+1。",
+      "effects": [
+        { "trigger": "HeroPower", "target": { "who": "Chosen", "side": "Friendly", "kind": "Minion" }, "actions": [
+          { "op": "Buff", "atk": 1, "hp": 1, "target": { "who": "Chosen" } } ] }
+      ]
+    }
+  }
+]

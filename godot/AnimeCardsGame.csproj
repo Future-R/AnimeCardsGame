@@ -5,7 +5,31 @@
     <RootNamespace>AnimeCardsGame</RootNamespace>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <!-- 安卓 Release 导出瘦身：裁剪未使用的 .NET 基础类库，同时完整保留游戏程序集与 JSON 反射序列化能力 -->
+  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <DebuggerSupport>false</DebuggerSupport>
+    <EnableUnsafeBinaryFormatterSerialization>false</EnableUnsafeBinaryFormatterSerialization>
+    <EventSourceSupport>false</EventSourceSupport>
+    <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\src\CardGame.Core\CardGame.Core.csproj" />
+    <TrimmerRootAssembly Include="CardGame.Core" />
+    <TrimmerRootAssembly Include="AnimeCardsGame" />
   </ItemGroup>
+
+  <!-- 剥离 .NET Android 运行时包中仅供静态链接使用的庞大 .a 归档文件（约 55 MB）与调试符号 -->
+  <Target Name="RemoveStaticArchivesFromAndroidPublish" AfterTargets="ComputeFilesToPublish"
+          Condition="'$(RuntimeIdentifier)' == 'android-arm64' Or '$(RuntimeIdentifier)' == 'linux-bionic-arm64'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Extension)' == '.a' Or '%(Extension)' == '.dbg' Or '%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 </Project>

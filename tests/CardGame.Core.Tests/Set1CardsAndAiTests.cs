@@ -364,12 +364,12 @@ public class Set1CardsAndAiTests
         GiveDeck(engine, state, 0, "巨斧袭击者");
         GiveDeck(engine, state, 1, "巨斧袭击者");
 
-        // 1. 海马英雄技能：使一个随从获得 +2 攻击力（不限种族，不能指英雄）；武藤游戏英雄技能：造成 1 点伤害（不受法术伤害加成）
+        // 1. 海马英雄技能：使一个随从获得 +1 攻击力（不限种族，不能指英雄）；武藤游戏英雄技能：造成 1 点伤害（不受法术伤害加成）
         var myDragon = PutBoard(engine, state, 0, "电气尾龙", 0); // 7/6 龙
         var myWarrior = PutBoard(engine, state, 0, "巨斧袭击者", 1); // 4/4 战士（验证非龙随从同样可被海马技能指定）
         Assert.NotNull(engine.Validate(state, new HeroPowerCmd(0, state.Players[1].HeroEntityId))); // 不能对英雄使用
         engine.Apply(state, new HeroPowerCmd(0, myWarrior.Id));
-        Assert.Equal(6, engine.GetAttack(state, myWarrior));
+        Assert.Equal(5, engine.GetAttack(state, myWarrior));
         Assert.Equal(4, engine.GetHealth(state, myWarrior));
         // 清回测试场面，仅保留电气尾龙继续后续陷阱/护符联测
         state.Players[0].MinionSlots[1] = 0;

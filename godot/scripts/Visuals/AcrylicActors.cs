@@ -61,7 +61,8 @@ public static class AcrylicActors
         int? overrideAtk = null,
         int? overrideHp = null,
         bool isPlayable = false,
-        bool isSelected = false)
+        bool isSelected = false,
+        bool isEchoCopy = false)
     {
         const float w = 1.50f, h = 1.84f, t = 0.096f;
         const float artSize = 1.32f;
@@ -71,7 +72,9 @@ public static class AcrylicActors
 
         if (isSelected || isPlayable)
         {
-            var glowCol = isSelected ? StudioMaterials.PopYellow : StudioMaterials.TeamACyan;
+            var glowCol = isSelected
+                ? StudioMaterials.PopYellow
+                : (isEchoCopy ? new Color("38BDF8") : StudioMaterials.TeamACyan);
             var halo = new MeshInstance3D
             {
                 Mesh = AcrylicSlabMesh.Create(w + (isSelected ? 0.14f : 0.08f), h + (isSelected ? 0.14f : 0.08f), 0.024f, cornerRadius: 0.12f, bevel: 0.006f),
@@ -84,8 +87,8 @@ public static class AcrylicActors
             root.AddChild(halo);
         }
 
-        // 各内层平面间隔 10mm，彻底避免远距深度缓冲闪烁
-        var matCardBacking = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack);
+        // 各内层平面间隔 10mm，彻底避免远距深度缓冲闪烁；回响复制牌整体转为鲜明灵体蓝
+        var matCardBacking = StudioMaterials.CreatePopBadgeFill(isEchoCopy ? new Color("1346A8") : StudioMaterials.InkBlack);
         var backingMesh = new QuadMesh { Size = new Vector2(w - 0.08f, h - 0.08f) };
         root.AddChild(new MeshInstance3D { Mesh = backingMesh, Position = new Vector3(0f, 0f, -0.008f), MaterialOverride = matCardBacking });
         root.AddChild(new MeshInstance3D
@@ -93,30 +96,55 @@ public static class AcrylicActors
             Mesh = backingMesh,
             Position = new Vector3(0f, 0f, -0.018f),
             RotationDegrees = new Vector3(0f, 180f, 0f),
-            MaterialOverride = StudioMaterials.CreatePopCardBackMaterial(StudioMaterials.TeamACyan, StudioMaterials.TeamBMagenta),
+            MaterialOverride = isEchoCopy
+                ? StudioMaterials.CreatePopCardBackMaterial(new Color("38BDF8"), new Color("2563EB"))
+                : StudioMaterials.CreatePopCardBackMaterial(StudioMaterials.TeamACyan, StudioMaterials.TeamBMagenta),
         });
 
+        Color rarityFrameCol = isEchoCopy
+            ? new Color("60A5FA")
+            : card.Rarity switch
+            {
+                Rarity.Rare => StudioMaterials.RarityRare,
+                Rarity.Epic => StudioMaterials.RarityEpic,
+                Rarity.Legendary => StudioMaterials.RarityLegendary,
+                _ => new Color("CBD5E1"),
+            };
+        float framePad = (card.Rarity == Rarity.Common && !isEchoCopy) ? 0.036f : 0.068f;
         root.AddChild(new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(artSize + 0.032f, artSize + 0.032f) },
+            Mesh = new QuadMesh { Size = new Vector2(artSize + framePad, artSize + framePad) },
             Position = new Vector3(0f, artCenterY, +0.003f),
-            MaterialOverride = StudioMaterials.CreatePopBadgeFill(new Color("F4F6FB")),
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(rarityFrameCol),
         });
         var tex = LoadCardArt(card.Art);
         root.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(artSize, artSize) },
             Position = new Vector3(0f, artCenterY, +0.014f),
-            MaterialOverride = StudioMaterials.CreateSquareArtMaterial(tex, new Color("2B3245")),
+            MaterialOverride = isEchoCopy
+                ? StudioMaterials.CreateSquareArtMaterial(tex, new Color("1D4ED8"), tint: new Color(0.28f, 0.66f, 1.0f))
+                : StudioMaterials.CreateSquareArtMaterial(tex, new Color("2B3245")),
         });
+        if (isEchoCopy)
+        {
+            // 叠加全卡面通透幽蓝灵体光膜，使任何暖色插画的回响复制牌都能一眼识别“整体变蓝”
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new QuadMesh { Size = new Vector2(w - 0.06f, h - 0.06f) },
+                Position = new Vector3(0f, 0f, +0.024f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = StudioMaterials.CreateEchoBlueFace(enableRefraction),
+            });
+        }
 
         var shell = new MeshInstance3D
         {
             Mesh = AcrylicSlabMesh.Create(w, h, t, cornerRadius: 0.095f, bevel: 0.016f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
-        shell.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateClearAcrylicFace(enableRefraction));
-        shell.SetSurfaceOverrideMaterial(1, StudioMaterials.CreateAcrylicEdge(card.Rarity));
+        shell.SetSurfaceOverrideMaterial(0, isEchoCopy ? StudioMaterials.CreateEchoBlueFace(enableRefraction) : StudioMaterials.CreateClearAcrylicFace(enableRefraction));
+        shell.SetSurfaceOverrideMaterial(1, isEchoCopy ? StudioMaterials.CreateEchoBlueEdge() : StudioMaterials.CreateAcrylicEdge(card.Rarity));
         root.AddChild(shell);
 
         float badgeZ = t * 0.5f + 0.025f;
@@ -175,6 +203,9 @@ public static class AcrylicActors
             });
         }
 
+        // 手牌正下方中央镶嵌醒目立体稀有度宝石（银灰圆晶 / 电光蓝菱晶 / 霓虹紫菱晶 / 璀璨金双层王冠晶）
+        AddRarityGem3D(root, card.Rarity, new Vector3(0f, -h * 0.365f, badgeZ + 0.012f), scale: 1.0f);
+
         AttachPickArea(root, card, new Vector3(w + 0.1f, h + 0.1f, t + 0.1f), Vector3.Zero, entityId: entityId, pickKind: PickTargetKind.HandCard);
         return root;
     }
@@ -217,14 +248,23 @@ public static class AcrylicActors
             Mesh = AcrylicSlabMesh.Create(baseW, baseD, baseH, cornerRadius: hasTaunt ? 0.10f : 0.20f, bevel: 0.026f),
             RotationDegrees = new Vector3(-90f, 0f, 0f),
             Position = new Vector3(0f, baseH * 0.5f, 0f),
+            CastShadow = isStealth ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
         };
-        pedestal.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateMatteResin(StudioMaterials.InkBlack, 0.52f));
-        pedestal.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(rimCol));
+        pedestal.SetSurfaceOverrideMaterial(0, isStealth
+            ? StudioMaterials.CreateTranslucentPopFill(StudioMaterials.InkBlack, 0.44f)
+            : StudioMaterials.CreateMatteResin(StudioMaterials.InkBlack, 0.52f));
+        pedestal.SetSurfaceOverrideMaterial(1, isStealth
+            ? StudioMaterials.CreateTranslucentPopFill(rimCol, 0.62f)
+            : StudioMaterials.CreatePopBadgeFill(rimCol));
         root.AddChild(pedestal);
 
         const float sq = 1.38f, slabT = 0.096f;
-        var standee = CreateSquareAcrylicBlock(card.Art, card.Rarity, sq, slabT, enableRefraction);
-        standee.Position = new Vector3(0f, baseH + sq * 0.43f, -0.08f);
+        const float shieldW = 1.48f, shieldH = 1.62f;
+        float standeeH = hasTaunt ? shieldH : sq;
+        var standee = hasTaunt
+            ? CreateShieldAcrylicBlock(card.Art, card.Rarity, shieldW, shieldH, slabT, enableRefraction, isStealth)
+            : CreateSquareAcrylicBlock(card.Art, card.Rarity, sq, slabT, enableRefraction, isStealth);
+        standee.Position = new Vector3(0f, baseH + standeeH * (hasTaunt ? 0.44f : 0.43f), -0.08f);
         standee.RotationDegrees = new Vector3(-25f, 0f, 0f);
         root.AddChild(standee);
 
@@ -232,7 +272,9 @@ public static class AcrylicActors
         if (isFrozen)
         {
             var (frostGlaze, _) = StudioMaterials.CreateFreezeMaterials();
-            var glazeMesh = AcrylicSlabMesh.Create(sq + 0.08f, sq + 0.08f, slabT + 0.03f, cornerRadius: 0.10f, bevel: 0.015f);
+            var glazeMesh = hasTaunt
+                ? AcrylicSlabMesh.CreateShield(shieldW + 0.08f, shieldH + 0.08f, slabT + 0.03f, bevel: 0.015f)
+                : AcrylicSlabMesh.Create(sq + 0.08f, sq + 0.08f, slabT + 0.03f, cornerRadius: 0.10f, bevel: 0.015f);
             var glaze = new MeshInstance3D { Mesh = glazeMesh };
             glaze.SetSurfaceOverrideMaterial(0, frostGlaze);
             glaze.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(StudioMaterials.PopBlue));
@@ -286,7 +328,7 @@ public static class AcrylicActors
             AddPopDiscBadge(
                 standee,
                 "冰",
-                new Vector3(-sq * 0.42f, +sq * 0.42f, slabT * 0.5f + 0.045f),
+                new Vector3(-sq * 0.42f, +standeeH * 0.39f, slabT * 0.5f + 0.045f),
                 radius: 0.25f,
                 fillColor: StudioMaterials.IceCyan,
                 textColor: StudioMaterials.InkBlack,
@@ -298,7 +340,9 @@ public static class AcrylicActors
         if (hasShield)
         {
             var (sFace, sRim) = StudioMaterials.CreateDivineShieldMaterials();
-            var shieldMesh = AcrylicSlabMesh.Create(sq + 0.24f, sq + 0.24f, slabT + 0.08f, cornerRadius: 0.18f, bevel: 0.032f);
+            var shieldMesh = hasTaunt
+                ? AcrylicSlabMesh.CreateShield(shieldW + 0.22f, shieldH + 0.22f, slabT + 0.08f, bevel: 0.030f)
+                : AcrylicSlabMesh.Create(sq + 0.24f, sq + 0.24f, slabT + 0.08f, cornerRadius: 0.18f, bevel: 0.032f);
             var shield = new MeshInstance3D { Mesh = shieldMesh };
             shield.SetSurfaceOverrideMaterial(0, sFace);
             shield.SetSurfaceOverrideMaterial(1, sRim);
@@ -317,7 +361,7 @@ public static class AcrylicActors
             AddPopDiscBadge(
                 standee,
                 "盾",
-                new Vector3(+sq * 0.42f, +sq * 0.42f, slabT * 0.5f + 0.05f),
+                new Vector3(+sq * 0.42f, +standeeH * 0.39f, slabT * 0.5f + 0.05f),
                 radius: 0.24f,
                 fillColor: StudioMaterials.PopYellow,
                 textColor: StudioMaterials.InkBlack,
@@ -325,24 +369,7 @@ public static class AcrylicActors
                 outlineSize: 0);
         }
 
-        // 潜行暗紫半透纱罩 + 魔免奥术底座外环 + 顶部紧凑词条微章（隐 / 死 / 免 / 命 / X连）
-        if (isStealth)
-        {
-            var stealthMat = new StandardMaterial3D
-            {
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                AlbedoColor = new Color(0.16f, 0.10f, 0.30f, 0.52f),
-                Roughness = 0.25f,
-            };
-            var veil = new MeshInstance3D
-            {
-                Mesh = AcrylicSlabMesh.Create(sq + 0.06f, sq + 0.06f, slabT + 0.025f, cornerRadius: 0.10f, bevel: 0.012f),
-            };
-            veil.SetSurfaceOverrideMaterial(0, stealthMat);
-            veil.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(new Color("7C3AED")));
-            standee.AddChild(veil);
-        }
-
+        // 魔免奥术底座外环
         if (isSpellproof)
         {
             root.AddChild(new MeshInstance3D
@@ -354,11 +381,52 @@ public static class AcrylicActors
             });
         }
 
+        // 连击X 环绕疾风流光丝带（动态旋转，多段交错）
+        if (multiStrike > 1)
+        {
+            var (windPrimary, windSecondary) = StudioMaterials.CreateWindSwirlMaterials();
+            var windGroup = new Node3D
+            {
+                Name = "WindSwirlGroup",
+                Position = new Vector3(0f, baseH + 0.66f, -0.06f),
+            };
+            windGroup.SetMeta("wind_speed", 2.5f + Math.Min(3, multiStrike - 2) * 0.85f);
+            root.AddChild(windGroup);
+
+            (float R, float H, float StartDeg, float SweepDeg, float Rise, float Y, Vector3 Rot, StandardMaterial3D Mat)[] ribbons =
+            {
+                (0.92f, 0.22f,   0f, 175f, 0.34f, -0.22f, new Vector3(10f, 0f, -8f), windPrimary),
+                (1.03f, 0.18f, 135f, 165f, 0.30f, +0.06f, new Vector3(-8f, 0f, 11f), windSecondary),
+                (0.88f, 0.16f, 250f, 155f, 0.28f, +0.28f, new Vector3( 6f, 0f,  9f), windPrimary),
+            };
+            foreach (var rb in ribbons)
+            {
+                windGroup.AddChild(new MeshInstance3D
+                {
+                    Mesh = AcrylicSlabMesh.CreateWindSwirlRibbon(rb.R, rb.H, rb.StartDeg, rb.SweepDeg, rb.Rise),
+                    Position = new Vector3(0f, rb.Y, 0f),
+                    RotationDegrees = rb.Rot,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    MaterialOverride = rb.Mat,
+                });
+            }
+            if (multiStrike >= 3)
+            {
+                windGroup.AddChild(new MeshInstance3D
+                {
+                    Mesh = AcrylicSlabMesh.CreateWindSwirlRibbon(1.12f, 0.14f, 65f, 195f, 0.42f),
+                    Position = new Vector3(0f, 0.02f, 0f),
+                    RotationDegrees = new Vector3(-13f, 0f, -12f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    MaterialOverride = windPrimary,
+                });
+            }
+        }
+
         var extraPills = new List<(string Txt, Color Fill)>();
         if (isStealth) extraPills.Add(("隐", new Color("C4B5FD")));
         if (isDeathtouch) extraPills.Add(("死", new Color("34D399")));
         if (isSpellproof) extraPills.Add(("免", new Color("38BDF8")));
-        if (isLifesteal) extraPills.Add(("命", new Color("FB7185")));
         if (multiStrike > 1) extraPills.Add(($"×{multiStrike}", new Color("FB923C")));
 
         if (extraPills.Count > 0)
@@ -373,7 +441,7 @@ public static class AcrylicActors
                 AddPopDiscBadge(
                     standee,
                     txt,
-                    new Vector3(startX + i * stepX, +sq * 0.42f, slabT * 0.5f + 0.055f),
+                    new Vector3(startX + i * stepX, +standeeH * 0.39f, slabT * 0.5f + 0.055f),
                     radius: 0.22f,
                     fillColor: fill,
                     textColor: StudioMaterials.InkBlack,
@@ -389,12 +457,20 @@ public static class AcrylicActors
         root.AddChild(badgeRigL);
         root.AddChild(badgeRigR);
 
-        AddPopPillBadge(badgeRigL, atk.ToString(), Vector3.Zero, 0.58f, 0.38f,
-            fillColor: StudioMaterials.PopYellow, textColor: StudioMaterials.InkBlack, outlineColor: StudioMaterials.InkBlack, outlineSize: 0);
+        if (isLifesteal)
+        {
+            AddPopHeartBadge(badgeRigL, atk.ToString(), new Vector3(0f, 0.03f, 0.01f), width: 0.68f, height: 0.64f,
+                fillColor: new Color("9333EA"), textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 6);
+        }
+        else
+        {
+            AddPopPillBadge(badgeRigL, atk.ToString(), Vector3.Zero, 0.58f, 0.38f,
+                fillColor: StudioMaterials.PopYellow, textColor: StudioMaterials.InkBlack, outlineColor: StudioMaterials.InkBlack, outlineSize: 0);
+        }
         AddPopPillBadge(badgeRigR, hp.ToString(), Vector3.Zero, 0.58f, 0.38f,
             fillColor: StudioMaterials.PopRed, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 6);
 
-        AttachPickArea(root, card, new Vector3(baseW, sq + baseH, baseD + 0.2f), new Vector3(0f, (sq + baseH) * 0.5f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        AttachPickArea(root, card, new Vector3(baseW, standeeH + baseH, baseD + 0.2f), new Vector3(0f, (standeeH + baseH) * 0.5f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
         return root;
     }
 
@@ -514,9 +590,20 @@ public static class AcrylicActors
         return root;
     }
 
-    public static Node3D CreateTrapTile(CardDef trapCard, Color teamColor, bool showOwnerArt = false)
+    public static Node3D CreateTrapTile(CardDef trapCard, Color teamColor, bool showOwnerArt = false, int entityId = 0, bool isHighlightedTarget = false)
     {
-        var root = new Node3D { Name = $"Trap_{trapCard.Id}" };
+        var root = new Node3D { Name = $"Trap_{trapCard.Id}_{entityId}" };
+
+        if (isHighlightedTarget)
+        {
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = AcrylicSlabMesh.CreateSlotTray(1.26f, 1.26f, rimWidth: 0.085f, height: 0.038f, cornerRadius: 0.13f),
+                Position = new Vector3(0f, 0.025f, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.PopYellow),
+            });
+        }
 
         Texture2D? ownerTex = showOwnerArt && !string.IsNullOrEmpty(trapCard.Art) ? LoadCardArt(trapCard.Art) : null;
         Material faceMat = ownerTex != null
@@ -539,7 +626,9 @@ public static class AcrylicActors
             Position = new Vector3(0f, 0.045f, 0f),
         };
         shell.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateClearAcrylicFace(false));
-        shell.SetSurfaceOverrideMaterial(1, StudioMaterials.CreateAcrylicEdge(showOwnerArt ? Rarity.Rare : Rarity.Epic));
+        shell.SetSurfaceOverrideMaterial(1, isHighlightedTarget
+            ? StudioMaterials.CreatePopBadgeFill(StudioMaterials.PopYellow)
+            : StudioMaterials.CreateAcrylicEdge(showOwnerArt ? Rarity.Rare : Rarity.Epic));
         root.AddChild(shell);
 
         // 己方盖放陷阱右上角保留醒目「陷」圆标，既能一眼辨认具体卡图，又能与直立护符清晰区分
@@ -551,13 +640,13 @@ public static class AcrylicActors
                 fillColor: StudioMaterials.TeamBMagenta, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 5);
         }
 
-        AttachPickArea(root, trapCard, new Vector3(1.14f, 0.22f, 1.14f), new Vector3(0f, 0.08f, 0f));
+        AttachPickArea(root, trapCard, new Vector3(1.18f, 0.28f, 1.18f), new Vector3(0f, 0.10f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
         return root;
     }
 
-    public static Node3D CreateAmuletStandee(CardDef amuletCard, Color teamColor, bool enableRefraction, int? currentDurability = null)
+    public static Node3D CreateAmuletStandee(CardDef amuletCard, Color teamColor, bool enableRefraction, int? currentDurability = null, int entityId = 0, bool isHighlightedTarget = false)
     {
-        var root = new Node3D { Name = $"Amulet_{amuletCard.Id}" };
+        var root = new Node3D { Name = $"Amulet_{amuletCard.Id}_{entityId}" };
         AddContactShadow(root, new Vector2(1.35f, 1.05f));
 
         const float baseW = 1.16f, baseD = 0.80f, baseH = 0.11f;
@@ -568,8 +657,19 @@ public static class AcrylicActors
             Position = new Vector3(0f, baseH * 0.5f, 0f),
         };
         pedestal.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateMatteResin(StudioMaterials.InkBlack, 0.52f));
-        pedestal.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(teamColor));
+        pedestal.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(isHighlightedTarget ? StudioMaterials.PopYellow : teamColor));
         root.AddChild(pedestal);
+
+        if (isHighlightedTarget)
+        {
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = AcrylicSlabMesh.CreateSlotTray(1.32f, 1.02f, rimWidth: 0.075f, height: 0.036f, cornerRadius: 0.15f),
+                Position = new Vector3(0f, 0.025f, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.PopYellow),
+            });
+        }
 
         const float sq = 0.96f, slabT = 0.082f;
         var standee = CreateSquareAcrylicBlock(amuletCard.Art, amuletCard.Rarity, sq, slabT, enableRefraction);
@@ -595,7 +695,7 @@ public static class AcrylicActors
             });
         }
 
-        AttachPickArea(root, amuletCard, new Vector3(baseW, sq + baseH, baseD), new Vector3(0f, (sq + baseH) * 0.5f, 0f));
+        AttachPickArea(root, amuletCard, new Vector3(baseW + 0.12f, sq + baseH, baseD + 0.12f), new Vector3(0f, (sq + baseH) * 0.5f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
         return root;
     }
 
@@ -774,50 +874,204 @@ public static class AcrylicActors
 
     // ======================== 内部高对比几何与徽章构建器 ========================
 
-    private static Node3D CreateSquareAcrylicBlock(string artPath, Rarity rarity, float squareSize, float thickness, bool enableRefraction)
+    private static Node3D CreateSquareAcrylicBlock(string artPath, Rarity rarity, float squareSize, float thickness, bool enableRefraction, bool isStealth = false)
     {
         var root = new Node3D();
         var tex = LoadCardArt(artPath);
         float innerBorder = squareSize - 0.09f;
         float artSize = squareSize - 0.15f;
 
-        // 各层相隔 10mm，完全杜绝共面深度闪烁
+        Color rarityFrameCol = rarity switch
+        {
+            Rarity.Rare => StudioMaterials.RarityRare,
+            Rarity.Epic => StudioMaterials.RarityEpic,
+            Rarity.Legendary => StudioMaterials.RarityLegendary,
+            _ => new Color("CBD5E1"),
+        };
+        float framePad = rarity == Rarity.Common ? 0.030f : 0.058f;
+
+        // 各层相隔 10mm，完全杜绝共面深度闪烁；潜行时整个立牌变为半透明虚影
         root.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(innerBorder, innerBorder) },
             Position = new Vector3(0f, 0f, -0.006f),
-            MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+            CastShadow = isStealth ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+            MaterialOverride = isStealth
+                ? StudioMaterials.CreateTranslucentPopFill(new Color("0E1324"), 0.34f, renderPriority: 0)
+                : StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
         });
         root.AddChild(new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(artSize + 0.026f, artSize + 0.026f) },
+            Mesh = new QuadMesh { Size = new Vector2(artSize + framePad, artSize + framePad) },
             Position = new Vector3(0f, 0f, +0.004f),
-            MaterialOverride = StudioMaterials.CreatePopBadgeFill(new Color("F4F6FB")),
+            CastShadow = isStealth ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+            MaterialOverride = isStealth
+                ? StudioMaterials.CreateTranslucentPopFill(rarityFrameCol, 0.44f, renderPriority: 0)
+                : StudioMaterials.CreatePopBadgeFill(rarityFrameCol),
         });
         root.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(artSize, artSize) },
             Position = new Vector3(0f, 0f, +0.014f),
-            MaterialOverride = StudioMaterials.CreateSquareArtMaterial(tex, new Color("2B3245")),
+            CastShadow = isStealth ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+            MaterialOverride = isStealth
+                ? StudioMaterials.CreateSquareArtMaterial(tex, new Color("2B3245"), tint: new Color(0.84f, 0.88f, 1.0f), alpha: 0.44f, renderPriority: 1)
+                : StudioMaterials.CreateSquareArtMaterial(tex, new Color("2B3245")),
         });
         root.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(innerBorder, innerBorder) },
             Position = new Vector3(0f, 0f, -0.016f),
             RotationDegrees = new Vector3(0f, 180f, 0f),
-            MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+            CastShadow = isStealth ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+            MaterialOverride = isStealth
+                ? StudioMaterials.CreateTranslucentPopFill(new Color("0E1324"), 0.34f, renderPriority: 0)
+                : StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
         });
 
         var shell = new MeshInstance3D
         {
             Mesh = AcrylicSlabMesh.Create(squareSize, squareSize, thickness, cornerRadius: 0.095f, bevel: 0.016f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            CastShadow = isStealth ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
         };
-        shell.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateClearAcrylicFace(enableRefraction));
-        shell.SetSurfaceOverrideMaterial(1, StudioMaterials.CreateAcrylicEdge(rarity));
+        shell.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateClearAcrylicFace(enableRefraction && !isStealth, renderPriority: isStealth ? 2 : 1));
+        shell.SetSurfaceOverrideMaterial(1, isStealth ? StudioMaterials.CreateTranslucentAcrylicEdge(rarity, 0.42f) : StudioMaterials.CreateAcrylicEdge(rarity));
         root.AddChild(shell);
 
+        // 场上立牌下沿中央镶嵌稀有度宝石（排除伪英雄卡面外，随从与护符立牌清晰展现稀有度）
+        if (squareSize < 1.39f)
+            AddRarityGem3D(root, rarity, new Vector3(0f, -squareSize * 0.43f, thickness * 0.5f + 0.022f), scale: 0.88f);
+
         return root;
+    }
+
+    /// <summary>生成「守护」专用盾牌轮廓亚克力立牌（卡图、边框、背板、透明外罩均严格贴合盾形）。</summary>
+    private static Node3D CreateShieldAcrylicBlock(string artPath, Rarity rarity, float width, float height, float thickness, bool enableRefraction, bool isStealth = false)
+    {
+        var root = new Node3D();
+        var tex = LoadCardArt(artPath);
+        float backW = width - 0.08f, backH = height - 0.08f;
+        float framePad = rarity == Rarity.Common ? 0.055f : 0.085f;
+        float artW = width - 0.22f, artH = height - 0.22f;
+
+        Color rarityFrameCol = rarity switch
+        {
+            Rarity.Rare => StudioMaterials.RarityRare,
+            Rarity.Epic => StudioMaterials.RarityEpic,
+            Rarity.Legendary => StudioMaterials.RarityLegendary,
+            _ => new Color("CBD5E1"),
+        };
+
+        var backMesh = AcrylicSlabMesh.CreateShieldFace(backW, backH);
+        var frameMesh = AcrylicSlabMesh.CreateShieldFace(artW + framePad, artH + framePad);
+        var artMesh = AcrylicSlabMesh.CreateShieldFace(artW, artH);
+
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = backMesh,
+            Position = new Vector3(0f, 0f, -0.006f),
+            CastShadow = isStealth ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+            MaterialOverride = isStealth
+                ? StudioMaterials.CreateTranslucentPopFill(new Color("0E1324"), 0.34f, renderPriority: 0)
+                : StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+        });
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = frameMesh,
+            Position = new Vector3(0f, 0f, +0.004f),
+            CastShadow = isStealth ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+            MaterialOverride = isStealth
+                ? StudioMaterials.CreateTranslucentPopFill(rarityFrameCol, 0.44f, renderPriority: 0)
+                : StudioMaterials.CreatePopBadgeFill(rarityFrameCol),
+        });
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = artMesh,
+            Position = new Vector3(0f, 0f, +0.014f),
+            CastShadow = isStealth ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+            MaterialOverride = isStealth
+                ? StudioMaterials.CreateSquareArtMaterial(tex, new Color("2B3245"), tint: new Color(0.84f, 0.88f, 1.0f), alpha: 0.44f, renderPriority: 1)
+                : StudioMaterials.CreateSquareArtMaterial(tex, new Color("2B3245")),
+        });
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = backMesh,
+            Position = new Vector3(0f, 0f, -0.016f),
+            RotationDegrees = new Vector3(0f, 180f, 0f),
+            CastShadow = isStealth ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+            MaterialOverride = isStealth
+                ? StudioMaterials.CreateTranslucentPopFill(new Color("0E1324"), 0.34f, renderPriority: 0)
+                : StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+        });
+
+        var shell = new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.CreateShield(width, height, thickness, bevel: 0.018f),
+            CastShadow = isStealth ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+        };
+        shell.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateClearAcrylicFace(enableRefraction && !isStealth, renderPriority: isStealth ? 2 : 1));
+        shell.SetSurfaceOverrideMaterial(1, isStealth ? StudioMaterials.CreateTranslucentAcrylicEdge(rarity, 0.42f) : StudioMaterials.CreateAcrylicEdge(rarity));
+        root.AddChild(shell);
+
+        AddRarityGem3D(root, rarity, new Vector3(0f, -height * 0.37f, thickness * 0.5f + 0.022f), scale: 0.86f);
+        return root;
+    }
+
+    private static void AddRarityGem3D(Node3D parent, Rarity rarity, Vector3 pos, float scale = 1.0f)
+    {
+        var holder = new Node3D { Position = pos, Scale = Vector3.One * scale };
+        parent.AddChild(holder);
+
+        Color gemCol = StudioMaterials.GetRarityColor(rarity);
+        if (rarity == Rarity.Common)
+        {
+            holder.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.11f, BottomRadius = 0.11f, Height = 0.028f, RadialSegments = 18 },
+                RotationDegrees = new Vector3(90f, 0f, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+            });
+            holder.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.072f, BottomRadius = 0.072f, Height = 0.036f, RadialSegments = 18 },
+                RotationDegrees = new Vector3(90f, 0f, 0f),
+                Position = new Vector3(0f, 0f, 0.006f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = StudioMaterials.CreatePopBadgeFill(gemCol),
+            });
+            return;
+        }
+
+        float outerSz = rarity == Rarity.Legendary ? 0.24f : 0.20f;
+        float innerSz = rarity == Rarity.Legendary ? 0.165f : 0.135f;
+        holder.AddChild(new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(outerSz, outerSz, 0.030f, cornerRadius: 0.035f, bevel: 0.005f, cornerSegments: 3),
+            RotationDegrees = new Vector3(0f, 0f, 45f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+        });
+        holder.AddChild(new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(innerSz, innerSz, 0.040f, cornerRadius: 0.025f, bevel: 0.005f, cornerSegments: 3),
+            RotationDegrees = new Vector3(0f, 0f, 45f),
+            Position = new Vector3(0f, 0f, 0.007f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(gemCol),
+        });
+        if (rarity == Rarity.Legendary)
+        {
+            // 传说额外镶嵌亮白星芒内芯 + 横向金翼点缀，一眼识别王牌传说
+            holder.AddChild(new MeshInstance3D
+            {
+                Mesh = AcrylicSlabMesh.Create(0.075f, 0.075f, 0.048f, cornerRadius: 0.015f, bevel: 0.003f, cornerSegments: 3),
+                RotationDegrees = new Vector3(0f, 0f, 45f),
+                Position = new Vector3(0f, 0f, 0.013f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = StudioMaterials.CreatePopBadgeFill(Colors.White),
+            });
+        }
     }
 
     private static void AddPopDiscBadge(
@@ -886,6 +1140,38 @@ public static class AcrylicActors
         holder.AddChild(core);
 
         AddCrispNumberLabel(holder, text, new Vector3(0f, 0f, 0.038f), height * 0.76f, textColor, outlineColor, outlineSize);
+    }
+
+    /// <summary>「汲取」专属 3D 立体紫色心形攻击力徽章。</summary>
+    private static void AddPopHeartBadge(
+        Node3D parent,
+        string text,
+        Vector3 pos,
+        float width,
+        float height,
+        Color fillColor,
+        Color textColor,
+        Color outlineColor,
+        int outlineSize = 6)
+    {
+        var holder = new Node3D { Position = pos };
+        parent.AddChild(holder);
+
+        holder.AddChild(new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.CreateHeart(width, height, 0.036f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.InkBlack),
+        });
+        holder.AddChild(new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.CreateHeart(width * 0.84f, height * 0.84f, 0.048f),
+            Position = new Vector3(0f, 0f, 0.008f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(fillColor),
+        });
+
+        AddCrispNumberLabel(holder, text, new Vector3(0f, height * 0.04f, 0.040f), height * 0.48f, textColor, outlineColor, outlineSize);
     }
 
     private static void AddCrispNumberLabel(

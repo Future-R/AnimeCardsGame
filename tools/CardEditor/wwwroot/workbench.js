@@ -445,12 +445,35 @@ function wbSortTelemetry(key) {
   wbRenderCardTelemetry();
 }
 
+const WB_RARITY_META = {
+  Common:    { label: '普通', rank: 0, color: '#94A3B8', bg: 'rgba(148,163,184,0.16)', border: '#64748B' },
+  Rare:      { label: '稀有', rank: 1, color: '#38BDF8', bg: 'rgba(0,168,255,0.16)',   border: '#00A8FF' },
+  Epic:      { label: '史诗', rank: 2, color: '#E879F9', bg: 'rgba(217,70,239,0.16)',  border: '#D946EF' },
+  Legendary: { label: '传说', rank: 3, color: '#FBBF24', bg: 'rgba(255,184,0,0.18)',   border: '#FFB800' },
+};
+
+function wbRarityBadgeHtml(rarity) {
+  const m = WB_RARITY_META[rarity] || WB_RARITY_META.Common;
+  return `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-weight:800;font-size:11px;color:${m.color};background:${m.bg};border:1px solid ${m.border};">${m.label}</span>`;
+}
+
 function wbRenderCardTelemetry() {
   if (!wbLastReport) return;
   const q = (document.getElementById('stCardFilter').value || '').trim().toLowerCase();
-  const rows = wbLastReport.cards.filter(c =>
-    !q || c.name.toLowerCase().includes(q) || c.type.toLowerCase().includes(q) || (c.tribes || '').toLowerCase().includes(q)
-  ).slice().sort((a, b) => {
+  const rows = wbLastReport.cards.filter(c => {
+    if (!q) return true;
+    const rMeta = WB_RARITY_META[c.rarity] || WB_RARITY_META.Common;
+    return c.name.toLowerCase().includes(q)
+      || c.type.toLowerCase().includes(q)
+      || (c.tribes || '').toLowerCase().includes(q)
+      || (c.rarity || '').toLowerCase().includes(q)
+      || rMeta.label.includes(q);
+  }).slice().sort((a, b) => {
+    if (wbSortKey === 'rarity') {
+      const ra = (WB_RARITY_META[a.rarity] || WB_RARITY_META.Common).rank;
+      const rb = (WB_RARITY_META[b.rarity] || WB_RARITY_META.Common).rank;
+      return wbSortAsc ? ra - rb : rb - ra;
+    }
     const va = a[wbSortKey], vb = b[wbSortKey];
     if (typeof va === 'string') return wbSortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
     return wbSortAsc ? va - vb : vb - va;
@@ -460,6 +483,7 @@ function wbRenderCardTelemetry() {
   document.getElementById('wbCardTelemetryTable').innerHTML = `
     <thead><tr>
       <th onclick="wbSortTelemetry('name')">卡牌${arrow('name')}</th>
+      <th onclick="wbSortTelemetry('rarity')">稀有度${arrow('rarity')}</th>
       <th onclick="wbSortTelemetry('cost')">费用${arrow('cost')}</th>
       <th onclick="wbSortTelemetry('type')">类型${arrow('type')}</th>
       <th onclick="wbSortTelemetry('tribes')">标签${arrow('tribes')}</th>
@@ -473,6 +497,7 @@ function wbRenderCardTelemetry() {
     <tbody>
       ${rows.map(c => `<tr>
         <td><b>${c.name}</b> <span style="color:var(--muted);font-size:11px;">${c.cardId}</span></td>
+        <td>${wbRarityBadgeHtml(c.rarity)}</td>
         <td>${c.cost}</td>
         <td>${c.type}</td>
         <td>${c.tribes || '-'}</td>

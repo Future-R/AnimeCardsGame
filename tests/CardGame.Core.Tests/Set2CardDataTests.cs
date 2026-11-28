@@ -66,7 +66,7 @@ public class Set2CardDataTests
     [InlineData("宝贝龙", "Minion", 3, 3, 4, "Dragon", "15786")]
     [InlineData("蓝色药剂", "Spell", 1, -1, -1, "", "15454")]
     [InlineData("白骨", "Minion", 0, 1, 1, "Undead", "15225")]
-    [InlineData("战士生还", "Spell", 3, -1, -1, "", "16932")]
+    [InlineData("战士生还", "Spell", 2, -1, -1, "", "16932")]
     [InlineData("哥布林暴发户", "Spell", 1, -1, -1, "", "16586")]
     [InlineData("狂野迅猛龙", "Minion", 4, 3, 3, "Dinosaur", "16580")]
     [InlineData("左手持剑右手持盾", "Spell", 1, -1, -1, "", "16175")]

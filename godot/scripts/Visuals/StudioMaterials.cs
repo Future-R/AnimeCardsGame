@@ -21,10 +21,37 @@ public static class StudioMaterials
     public static readonly Color IceCyan = new("38ECFF");
     public static readonly Color StudioBackdrop = new("DCE4F2");
 
+    // 四阶高辨识度稀有度主题色（银灰普通 / 电光蓝稀有 / 霓虹紫史诗 / 璀璨金传说）
+    public static readonly Color RarityCommon = new("94A3B8");
+    public static readonly Color RarityRare = new("00A8FF");
+    public static readonly Color RarityEpic = new("D946EF");
+    public static readonly Color RarityLegendary = new("FFB800");
+
+    public static Color GetRarityColor(Rarity rarity) => rarity switch
+    {
+        Rarity.Rare => RarityRare,
+        Rarity.Epic => RarityEpic,
+        Rarity.Legendary => RarityLegendary,
+        _ => RarityCommon,
+    };
+
+    public static string GetRarityShortTag(Rarity rarity) => rarity switch
+    {
+        Rarity.Rare => "稀",
+        Rarity.Epic => "史",
+        Rarity.Legendary => "传",
+        _ => "普",
+    };
+
     private static readonly Dictionary<uint, StandardMaterial3D> BadgeFillCache = new();
     private static readonly Dictionary<Rarity, StandardMaterial3D> EdgeCache = new();
     private static StandardMaterial3D? _clearFaceNoRefract;
     private static StandardMaterial3D? _clearFaceRefract;
+    private static StandardMaterial3D? _echoBlueFaceNoRefract;
+    private static StandardMaterial3D? _echoBlueFaceRefract;
+    private static StandardMaterial3D? _echoBlueEdge;
+    private static StandardMaterial3D? _windSwirlPrimary;
+    private static StandardMaterial3D? _windSwirlSecondary;
     private static StandardMaterial3D? _playmatMaterial;
     private static StandardMaterial3D? _shieldFaceMat;
     private static StandardMaterial3D? _shieldRimMat;
@@ -41,26 +68,27 @@ public static class StudioMaterials
             if (!enableRefraction && _clearFaceNoRefract != null) return _clearFaceNoRefract;
         }
 
+        // 柔和亚克力高光：显著降低反光刺眼感与对比度过冲，还原插画自然层次
         var mat = new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            AlbedoColor = new Color(1.0f, 1.0f, 1.0f, 0.035f),
+            AlbedoColor = new Color(1.0f, 1.0f, 1.0f, 0.016f),
             Metallic = 0.0f,
-            Roughness = 0.05f,
+            Roughness = 0.14f,
             SpecularMode = BaseMaterial3D.SpecularModeEnum.SchlickGgx,
             ClearcoatEnabled = true,
-            Clearcoat = 0.85f,
-            ClearcoatRoughness = 0.03f,
+            Clearcoat = 0.28f,
+            ClearcoatRoughness = 0.18f,
             RimEnabled = true,
-            Rim = 0.20f,
-            RimTint = 0.1f,
+            Rim = 0.05f,
+            RimTint = 0.08f,
             CullMode = BaseMaterial3D.CullModeEnum.Back,
             RenderPriority = renderPriority,
         };
         if (enableRefraction)
         {
             mat.RefractionEnabled = true;
-            mat.RefractionScale = 0.004f;
+            mat.RefractionScale = 0.0025f;
         }
 
         if (renderPriority == 1)
@@ -71,6 +99,87 @@ public static class StudioMaterials
         return mat;
     }
 
+    /// <summary>回响复制牌专属通透幽蓝亚克力表层（无光照通透蓝膜，确保暖色卡图也能明显整体变蓝）。</summary>
+    public static StandardMaterial3D CreateEchoBlueFace(bool enableRefraction)
+    {
+        if (enableRefraction && _echoBlueFaceRefract != null) return _echoBlueFaceRefract;
+        if (!enableRefraction && _echoBlueFaceNoRefract != null) return _echoBlueFaceNoRefract;
+
+        var mat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(0.10f, 0.54f, 1.0f, 0.34f),
+            CullMode = BaseMaterial3D.CullModeEnum.Back,
+            RenderPriority = 3,
+        };
+        if (enableRefraction) _echoBlueFaceRefract = mat;
+        else _echoBlueFaceNoRefract = mat;
+        return mat;
+    }
+
+    /// <summary>回响复制牌专属电光蓝亚克力切边。</summary>
+    public static StandardMaterial3D CreateEchoBlueEdge() =>
+        _echoBlueEdge ??= new StandardMaterial3D
+        {
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(0.14f, 0.64f, 1.0f, 0.94f),
+            Roughness = 0.08f,
+            ClearcoatEnabled = true,
+            Clearcoat = 0.8f,
+            EmissionEnabled = true,
+            Emission = new Color("38BDF8"),
+            EmissionEnergyMultiplier = 0.58f,
+            RenderPriority = 2,
+        };
+
+    /// <summary>潜行半透明亚克力切边。</summary>
+    public static StandardMaterial3D CreateTranslucentAcrylicEdge(Rarity rarity, float alpha = 0.42f)
+    {
+        Color col = GetRarityColor(rarity);
+        return new StandardMaterial3D
+        {
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(col.R, col.G, col.B, alpha),
+            Roughness = 0.14f,
+            EmissionEnabled = true,
+            Emission = col,
+            EmissionEnergyMultiplier = 0.14f,
+            RenderPriority = 2,
+        };
+    }
+
+    /// <summary>半透明纯色填充材质（用于潜行随从背板/边框与透明装饰）。</summary>
+    public static StandardMaterial3D CreateTranslucentPopFill(Color color, float alpha, int renderPriority = 0) => new()
+    {
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        AlbedoColor = new Color(color.R, color.G, color.B, alpha),
+        RenderPriority = renderPriority,
+    };
+
+    /// <summary>连击X 环绕风带材质（双面通透疾风青白流光）。</summary>
+    public static (StandardMaterial3D Primary, StandardMaterial3D Secondary) CreateWindSwirlMaterials()
+    {
+        _windSwirlPrimary ??= new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(0.80f, 0.96f, 1.0f, 0.82f),
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            RenderPriority = 5,
+        };
+        _windSwirlSecondary ??= new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(0.22f, 0.78f, 1.0f, 0.62f),
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            RenderPriority = 5,
+        };
+        return (_windSwirlPrimary, _windSwirlSecondary);
+    }
+
     public static StandardMaterial3D CreateAcrylicEdge(Rarity rarity, int renderPriority = 1)
     {
         if (renderPriority == 1 && EdgeCache.TryGetValue(rarity, out var cached))
@@ -78,10 +187,10 @@ public static class StudioMaterials
 
         var (edgeCol, emitCol, emitEnergy) = rarity switch
         {
-            Rarity.Rare => (new Color(0.00f, 0.85f, 1.00f, 0.82f), new Color("00D8FF"), 0.36f),
-            Rarity.Epic => (new Color(1.00f, 0.16f, 0.78f, 0.82f), new Color("FF2AE0"), 0.36f),
-            Rarity.Legendary => (new Color(1.00f, 0.82f, 0.00f, 0.86f), new Color("FFC800"), 0.42f),
-            _ => (new Color(0.70f, 0.94f, 1.00f, 0.68f), new Color("8CEBFF"), 0.18f),
+            Rarity.Rare => (new Color(0.00f, 0.66f, 1.00f, 0.88f), RarityRare, 0.44f),
+            Rarity.Epic => (new Color(0.85f, 0.27f, 0.94f, 0.90f), RarityEpic, 0.48f),
+            Rarity.Legendary => (new Color(1.00f, 0.74f, 0.00f, 0.94f), RarityLegendary, 0.56f),
+            _ => (new Color(0.76f, 0.80f, 0.86f, 0.55f), new Color("CBD5E1"), 0.06f),
         };
         var mat = new StandardMaterial3D
         {
@@ -191,16 +300,25 @@ public static class StudioMaterials
         return (_frostOverlayMat, _iceCrystalMat);
     }
 
-    public static StandardMaterial3D CreateSquareArtMaterial(Texture2D? art, Color fallbackColor)
+    public static StandardMaterial3D CreateSquareArtMaterial(
+        Texture2D? art,
+        Color fallbackColor,
+        Color? tint = null,
+        float alpha = 1.0f,
+        int renderPriority = 0)
     {
+        Color baseTint = art != null ? (tint ?? new Color(0.95f, 0.95f, 0.96f)) : fallbackColor;
         var mat = new StandardMaterial3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            AlbedoColor = art != null ? new Color(0.92f, 0.92f, 0.93f) : fallbackColor,
+            AlbedoColor = new Color(baseTint.R, baseTint.G, baseTint.B, alpha),
             AlbedoTexture = art,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
             CullMode = BaseMaterial3D.CullModeEnum.Back,
+            RenderPriority = renderPriority,
         };
+        if (alpha < 0.999f)
+            mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
         if (art != null && art.GetHeight() > 0 && art.GetWidth() != art.GetHeight())
         {
             float texAspect = (float)art.GetWidth() / art.GetHeight();
@@ -422,14 +540,17 @@ public static class StudioMaterials
             BackgroundColor = StudioBackdrop,
             Sky = _cachedStudioSky,
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightSkyContribution = 0.72f,
-            AmbientLightEnergy = 0.48f,
+            AmbientLightSkyContribution = 0.78f,
+            AmbientLightEnergy = 0.68f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-            TonemapMode = Godot.Environment.ToneMapper.Aces,
-            TonemapExposure = 0.82f,
+            // 改用柔和 Filmic 曲线并适当回落对比度，在保持明亮清爽摄影棚桌面的同时避免卡图对比度过冲
+            TonemapMode = Godot.Environment.ToneMapper.Filmic,
+            TonemapExposure = 1.08f,
+            TonemapWhite = 2.2f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.04f,
-            AdjustmentSaturation = 1.12f,
+            AdjustmentBrightness = 1.02f,
+            AdjustmentContrast = 0.89f,
+            AdjustmentSaturation = 1.03f,
             SsaoEnabled = tier == QualityTier.High && !OS.HasFeature("mobile"),
             SsaoRadius = 0.35f,
             SsaoIntensity = 1.05f,

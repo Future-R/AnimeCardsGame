@@ -12,6 +12,7 @@ public enum Trigger
     Battlecry, Deathrattle, OnDiscard, Burst, ChooseOne, OnSpellCastFriendly, AfterSelfAttack,
     TurnStartSelf, TurnEndSelf, OnAmuletTick, OnAmuletExpire, Aura,
     TrapEnemyMinionAttacks, TrapHeroAttacked, OnPlaySpell, HeroPower, TrapMinionSummoned, TrapEnemyMinionPlayed,
+    TrapFriendlyMinionDestroyedByEnemy,
 }
 
 public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }
@@ -70,6 +71,7 @@ public sealed class SelectorDef
 public sealed class ConditionDef
 {
     public bool ElementalChain { get; init; }
+    public bool HasEmptyMinionSlot { get; init; }
     public SelectorDef? Has { get; init; }
     public ConditionDef? Not { get; init; }
     public List<ConditionDef>? All { get; init; }

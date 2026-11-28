@@ -43,12 +43,12 @@ public sealed class GameEngine
 
     // ======================== 对局初始化 ========================
 
-    public static GameState Create1v1(CardDatabase db, ulong seed, string hero0, IReadOnlyList<string> deck0, string hero1, IReadOnlyList<string> deck1, RulesConfig? config = null, IReadOnlyList<string>? extraDeck0 = null, IReadOnlyList<string>? extraDeck1 = null) =>
+    public static GameState Create1v1(CardDatabase db, ulong seed, string hero0, IReadOnlyList<string> deck0, string hero1, IReadOnlyList<string> deck1, RulesConfig? config = null, IReadOnlyList<string>? extraDeck0 = null, IReadOnlyList<string>? extraDeck1 = null, int? firstTeam = null) =>
         CreateGame(db, seed, new[]
         {
             new SeatSetup(0, 0, hero0, deck0, extraDeck0),
             new SeatSetup(1, 1, hero1, deck1, extraDeck1),
-        }, config);
+        }, config, firstTeam);
 
     public static GameState Create2v2(
         CardDatabase db, ulong seed,
@@ -56,16 +56,17 @@ public sealed class GameEngine
         string hero1, IReadOnlyList<string> deck1,
         string hero2, IReadOnlyList<string> deck2,
         string hero3, IReadOnlyList<string> deck3,
-        RulesConfig? config = null) =>
+        RulesConfig? config = null,
+        int? firstTeam = null) =>
         CreateGame(db, seed, new[]
         {
             new SeatSetup(0, 0, hero0, deck0),
             new SeatSetup(1, 1, hero1, deck1),
             new SeatSetup(2, 0, hero2, deck2),
             new SeatSetup(3, 1, hero3, deck3),
-        }, config);
+        }, config, firstTeam);
 
-    public static GameState CreateGame(CardDatabase db, ulong seed, IReadOnlyList<SeatSetup> seats, RulesConfig? config = null)
+    public static GameState CreateGame(CardDatabase db, ulong seed, IReadOnlyList<SeatSetup> seats, RulesConfig? config = null, int? firstTeam = null)
     {
         var cfg = config ?? new RulesConfig();
         if (seats.Count is not (2 or 4))
@@ -84,7 +85,8 @@ public sealed class GameEngine
             };
         }
 
-        var state = new GameState(cfg, seed, players);
+        int resolvedFirst = firstTeam is 0 or 1 ? firstTeam.Value : 0;
+        var state = new GameState(cfg, seed, players) { FirstTeam = resolvedFirst };
         var engine = new GameEngine(db);
 
         for (int i = 0; i < seats.Count; i++)
@@ -130,13 +132,13 @@ public sealed class GameEngine
         var initEvts = new List<GameEvent>();
         for (int i = 0; i < players.Length; i++)
         {
-            int count = players[i].Team == 0 ? cfg.FirstTeamStartHand : cfg.SecondTeamStartHand;
+            int count = players[i].Team == state.FirstTeam ? cfg.FirstTeamStartHand : cfg.SecondTeamStartHand;
             for (int c = 0; c < count; c++)
                 engine.DrawOneCard(state, players[i], initEvts);
         }
 
         state.Phase = GamePhase.Mulligan;
-        state.CurrentTeam = 0;
+        state.CurrentTeam = state.FirstTeam;
         return state;
     }
 
@@ -190,6 +192,7 @@ public sealed class GameEngine
                 ent.SummonedThisTurn = false;
                 ent.AttacksThisTurn = 0;
                 ent.IsDestroyed = false;
+                ent.LastDestroyedBySeat = -1;
                 if (toZone != Zone.SpellZone) ent.PlacedTurnNumber = -1;
             }
             ent.Zone = toZone;
@@ -218,6 +221,7 @@ public sealed class GameEngine
         ent.SummonedThisTurn = false;
         ent.AttacksThisTurn = 0;
         ent.IsDestroyed = false;
+        ent.LastDestroyedBySeat = -1;
         ent.PaidBurst = false;
         ent.IsEchoCopy = false;
         ent.PlacedTurnNumber = -1;
@@ -353,7 +357,8 @@ public sealed class GameEngine
                 }
             }
         }
-        int minCost = cardEntity.IsEchoCopy ? Math.Min(state.Config.EchoMinCost, def.Cost) : 0;
+        // 规则：回响生成的复制法力消耗无法低于 1
+        int minCost = cardEntity.IsEchoCopy ? state.Config.EchoMinCost : 0;
         return Math.Max(minCost, cost);
     }
 
@@ -1056,7 +1061,7 @@ public sealed class GameEngine
             for (int i = 0; i < state.Players.Length; i++)
             {
                 var pl = state.Players[i];
-                if (pl.Team != 0 && pl.Hand.Count < state.Config.MaxHandSize)
+                if (pl.Team != state.FirstTeam && pl.Hand.Count < state.Config.MaxHandSize)
                 {
                     var coin = CreateCardEntity(state, CoinDef, pl.Seat, Zone.Hand);
                     pl.Hand.Add(coin.Id);
@@ -1064,8 +1069,8 @@ public sealed class GameEngine
                 }
             }
             state.Phase = GamePhase.Main;
-            state.CurrentTeam = 0;
-            StartTeamTurn(state, 0, events);
+            state.CurrentTeam = state.FirstTeam;
+            StartTeamTurn(state, state.FirstTeam, events);
         }
     }
 
@@ -1461,7 +1466,7 @@ public sealed class GameEngine
         return ent.Id;
     }
 
-    public void DealDamage(GameState state, Entity target, int amount, List<GameEvent> events, Entity? source = null)
+    public void DealDamage(GameState state, Entity target, int amount, List<GameEvent> events, Entity? source = null, int? sourceOwnerSeat = null)
     {
         if (amount <= 0) return;
         if (HasKeyword(state, target, KeywordFlags.Immune)) return;
@@ -1472,6 +1477,9 @@ public sealed class GameEngine
             events.Add(new DivineShieldPoppedEvt(target.Id));
             return;
         }
+
+        int killerSeat = sourceOwnerSeat ?? source?.OwnerSeat ?? -1;
+        if (killerSeat >= 0) target.LastDestroyedBySeat = killerSeat;
 
         int armorAbsorbed = Math.Min(target.Armor, amount);
         target.Armor -= armorAbsorbed;
@@ -1559,10 +1567,12 @@ public sealed class GameEngine
         }
         dyingMinions.Sort((a, b) => a.PlayOrder.CompareTo(b.PlayOrder));
 
+        var enemyKilledOwners = new List<int>();
         for (int i = 0; i < dyingMinions.Count; i++)
         {
             var m = dyingMinions[i];
             var owner = state.Players[m.OwnerSeat];
+            int killerSeat = m.LastDestroyedBySeat;
             int oldSlot = m.SlotIndex;
             if (oldSlot >= 0 && oldSlot < owner.MinionSlots.Length && owner.MinionSlots[oldSlot] == m.Id)
                 owner.MinionSlots[oldSlot] = 0;
@@ -1577,8 +1587,13 @@ public sealed class GameEngine
             {
                 var mDef = GetCardDef(m.CardId);
                 Effects.EnqueueEffectsForTrigger(state, GetEffects(state, m), Trigger.Deathrattle, m.OwnerSeat, m.Id, mDef.Id, preferredSlot: oldSlot);
+                if (killerSeat >= 0 && killerSeat < state.Players.Length && state.Players[killerSeat].Team != owner.Team)
+                    enemyKilledOwners.Add(owner.Seat);
             }
         }
+
+        for (int i = 0; i < enemyKilledOwners.Count; i++)
+            Effects.TriggerFriendlyMinionDestroyedByEnemyTraps(state, enemyKilledOwners[i], events);
 
         for (int s = 0; s < state.Players.Length; s++)
         {

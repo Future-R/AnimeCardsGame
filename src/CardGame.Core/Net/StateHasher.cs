@@ -18,6 +18,7 @@ public static class StateHasher
     {
         ulong h = OffsetBasis;
         Mix(ref h, (int)s.Phase);
+        Mix(ref h, s.FirstTeam);
         Mix(ref h, s.CurrentTeam);
         Mix(ref h, s.TurnNumber);
         Mix(ref h, s.WinningTeam ?? -99);
@@ -86,6 +87,7 @@ public static class StateHasher
             MixBool(ref h, e.IsEchoCopy);
             MixBool(ref h, e.PaidBurst);
             MixBool(ref h, e.IsDestroyed);
+            Mix(ref h, e.LastDestroyedBySeat);
             Mix(ref h, e.PlayOrder);
             Mix(ref h, e.PlacedTurnNumber);
             Mix(ref h, e.InheritedCardIds.Count);

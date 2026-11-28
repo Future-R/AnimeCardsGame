@@ -275,8 +275,10 @@
         </div>
 
         <div id="wrapFusion" style="display:none; margin-top:10px;">
-          <label>融合素材卡名（用英文或中文逗号分隔，同名多张请重复填写，如：我方英雄, 我方英雄）</label>
+          <label>精确融合素材卡名（逗号分隔，同名多张重复填写；若是条件融合可留空）</label>
           <input id="fFusionMats" placeholder="例如：宝贝龙, 飞龙战士" oninput="syncPreview()" />
+          <label style="margin-top:8px;">条件融合规则 JSON（如青眼究极龙：[{"count":3,"nameContains":"青眼","costGte":7}]）</label>
+          <input id="fFusionRules" placeholder="[]" oninput="syncPreview()" />
         </div>
       </div>
 
@@ -312,6 +314,13 @@
           <div>
             <label>对手每多1随从减费</label>
             <input type="number" id="fCostLead" min="0" value="0" />
+          </div>
+          <div>
+            <label>伤害冻结角色 (FreezeOnDamage)</label>
+            <select id="fFreezeOnDamage">
+              <option value="false">否</option>
+              <option value="true">是（如多莉雅德）</option>
+            </select>
           </div>
         </div>
       </div>
@@ -471,9 +480,10 @@
         const item = document.createElement('div');
         item.className = 'card-item' + (c.id === currentId ? ' active' : '');
         item.onclick = () => selectCard(c.id);
-        const isFusion = (c.fusionMaterials || []).length > 0;
+        const isFusion = (c.fusionMaterials || []).length > 0 || (c.fusionRules || []).length > 0;
+        const fusionDesc = (c.fusionMaterials || []).length > 0 ? c.fusionMaterials.join('+') : '条件融合';
         const sub = c.type === 'Minion'
-          ? (isFusion ? `融合 · ${c.fusionMaterials.join('+')}` : `随从 · ${c.attack}/${c.health}`)
+          ? (isFusion ? `融合 · ${fusionDesc}` : `随从 · ${c.attack}/${c.health}`)
           : (c.spellKind === 'Trap' ? '陷阱法术' : c.spellKind === 'Amulet' ? `护符${c.durability}` : '普通法术');
         item.innerHTML = `
           <img class="card-thumb" src="/api/art/${encodeURIComponent(c.id)}?t=${artCacheBust}" onerror="this.style.opacity=0.2" />
@@ -495,11 +505,11 @@
     }
 
     function populateForm(c) {
-      document.getElementById('fSet').value = c.set || 'S2';
+      document.getElementById('fSet').value = c.set || 'S1';
       document.getElementById('fId').value = c.id || '';
       document.getElementById('fName').value = c.name || '';
       document.getElementById('fRarity').value = c.rarity || 'Common';
-      const isFusion = (c.fusionMaterials || []).length > 0;
+      const isFusion = (c.fusionMaterials || []).length > 0 || (c.fusionRules || []).length > 0;
       document.getElementById('fKind').value = c.type === 'Minion'
         ? (isFusion ? 'Fusion' : 'Minion')
         : (c.spellKind || 'Normal');
@@ -509,12 +519,14 @@
       document.getElementById('fDur').value = c.durability ?? 1;
       document.getElementById('fCollectible').value = String(c.collectible !== false);
       document.getElementById('fFusionMats').value = (c.fusionMaterials || []).join(', ');
+      document.getElementById('fFusionRules').value = (c.fusionRules && c.fusionRules.length > 0) ? JSON.stringify(c.fusionRules) : '';
       document.getElementById('fMultiStrike').value = c.multiStrike ?? '';
       document.getElementById('fBurst').value = c.burst ?? '';
       document.getElementById('fOverload').value = c.overload ?? '';
       document.getElementById('fSpellDamage').value = c.spellDamage ?? '';
       document.getElementById('fCostHand').value = c.costPerHandCard ?? 0;
       document.getElementById('fCostLead').value = c.costPerEnemyMinionLead ?? 0;
+      document.getElementById('fFreezeOnDamage').value = String(Boolean(c.freezeOnDamage));
       document.getElementById('fText').value = c.text || '';
       document.getElementById('fArtSource').value = c.artSource || '';
       document.getElementById('fEffects').value = JSON.stringify(c.effects || [], null, 2);
@@ -589,6 +601,19 @@
       const fusionMats = kind === 'Fusion'
         ? document.getElementById('fFusionMats').value.split(/[,，]/).map(s => s.trim()).filter(Boolean)
         : [];
+      let parsedFusionRules = [];
+      if (kind === 'Fusion') {
+        const rawRules = document.getElementById('fFusionRules').value.trim();
+        if (rawRules) {
+          try {
+            parsedFusionRules = JSON.parse(rawRules);
+            if (!Array.isArray(parsedFusionRules)) throw new Error('条件融合规则必须是 JSON 数组');
+          } catch (e) {
+            showMsg('条件融合规则 JSON 错误：' + e.message, false);
+            return null;
+          }
+        }
+      }
 
       const optInt = idStr => {
         const v = document.getElementById(idStr).value.trim();
@@ -614,7 +639,9 @@
         spellDamage: optInt('fSpellDamage'),
         costPerHandCard: parseInt(document.getElementById('fCostHand').value || '0', 10),
         costPerEnemyMinionLead: parseInt(document.getElementById('fCostLead').value || '0', 10),
+        freezeOnDamage: document.getElementById('fFreezeOnDamage').value === 'true',
         fusionMaterials: fusionMats,
+        fusionRules: parsedFusionRules,
         text: document.getElementById('fText').value.trim(),
         art: `res://assets/cards/${id}.webp`,
         artSource: document.getElementById('fArtSource').value.trim(),
@@ -854,7 +881,7 @@
         <div class="section">
           <div class="section-title">
             <span>📈 单卡平衡遥测（点击表头排序；用于定位超模卡、卡手卡与弱势卡）</span>
-            <input id="stCardFilter" style="width:240px;" placeholder="🔍 筛选卡名 / 类型 / 种族..." oninput="wbRenderCardTelemetry()" />
+            <input id="stCardFilter" style="width:260px;" placeholder="🔍 筛选卡名 / 稀有度 / 类型 / 种族..." oninput="wbRenderCardTelemetry()" />
           </div>
           <div style="max-height:420px;overflow-y:auto;">
             <table class="data-table" id="wbCardTelemetryTable"></table>

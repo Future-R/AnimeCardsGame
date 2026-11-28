@@ -100,12 +100,14 @@ public class Set1CardsAndAiTests
         Assert.True(engine.HasKeyword(state, alt, KeywordFlags.Rush));
         Assert.True(engine.HasKeyword(state, alt, KeywordFlags.DivineShield));
 
-        // 3. 诅咒之龙：手牌仍有电气尾龙，登场 +1/+1 变为 6/5
+        // 3. 诅咒之龙：手牌仍有电气尾龙，登场按卡表数值获得 Buff
         state.Players[0].Mana = 10;
+        var curseDef = Db.Value.FindByName("诅咒之龙")!;
+        var curseBuff = curseDef.Effects[0].Actions[0];
         var curse = GiveHand(engine, state, 0, "诅咒之龙");
         engine.Apply(state, new PlayCardCmd(0, curse.Id, SlotIndex: 2));
-        Assert.Equal(6, engine.GetAttack(state, curse));
-        Assert.Equal(5, engine.GetHealth(state, curse));
+        Assert.Equal((curseDef.Attack ?? 0) + (curseBuff.Atk ?? 0), engine.GetAttack(state, curse));
+        Assert.Equal((curseDef.Health ?? 0) + (curseBuff.Hp ?? 0), engine.GetHealth(state, curse));
 
         // 打出白板电气尾龙 (7/6)
         state.Players[0].Mana = 10;
@@ -245,22 +247,22 @@ public class Set1CardsAndAiTests
         var e1 = PutBoard(engine, state, 1, "岩石巨兵", 0); // 1/6
         var e2 = PutBoard(engine, state, 1, "精灵剑士", 1); // 2/3 圣盾
 
-        // 千把刀：2费被少女减为0费；5 + 法伤3 = 8 点随机分配（破精灵剑士圣盾1 + 打死精灵剑士3 + 打岩石巨兵4 → 剩2血），且因控制魔法使获得回响复制
+        // 千把刀：2费被少女减为0费；4 + 法伤3 = 7 点随机分配（破精灵剑士圣盾1 + 打死精灵剑士3 + 打岩石巨兵3 → 剩3血），且因控制魔法使获得回响复制
         var knives = GiveHand(engine, state, 0, "千把刀");
         Assert.Equal(0, engine.GetCost(state, knives));
         engine.Apply(state, new PlayCardCmd(0, knives.Id));
 
         Assert.Equal(3, engine.GetAttack(state, skilled)); // 熟练黑魔术师 +1/+1
         Assert.Equal(Zone.Graveyard, e2.Zone);
-        Assert.Equal(2, engine.GetHealth(state, e1));
+        Assert.Equal(3, engine.GetHealth(state, e1));
         Assert.Single(state.Players[0].Hand);
         Assert.True(state.GetEntity(state.Players[0].Hand[0]).IsEchoCopy);
 
-        // 毁灭咒文-死亡终极咒：对剩 2 血的岩石巨兵造成 10+3=13 点伤害，溢出 11 点由敌方英雄承受
+        // 毁灭咒文-死亡终极咒：对剩 3 血的岩石巨兵造成 10+3=13 点伤害，溢出 10 点由敌方英雄承受
         var finalSpell = GiveHand(engine, state, 0, "毁灭咒文-死亡终极咒");
         engine.Apply(state, new PlayCardCmd(0, finalSpell.Id, TargetId: e1.Id));
         Assert.Equal(Zone.Graveyard, e1.Zone);
-        Assert.Equal(19, engine.GetHealth(state, state.GetEntity(state.Players[1].HeroEntityId))); // 30 - 11 = 19
+        Assert.Equal(20, engine.GetHealth(state, state.GetEntity(state.Players[1].HeroEntityId))); // 30 - 10 = 20
 
         // 见习魔术师：发现一张施放过的法术加入手牌
         var apprentice = GiveHand(engine, state, 0, "见习魔术师");
@@ -299,14 +301,15 @@ public class Set1CardsAndAiTests
         Assert.Contains("Psychic", Db.Value.FindByName("人造人-念力震慑者")!.Tribes);
         Assert.True(engine.AreTrapsDisabled(state, 0));
         Assert.True(engine.AreTrapsDisabled(state, 1));
-        var storm = GiveHand(engine, state, 0, "闪电风暴"); // 3 + 1 = 4 费
-        Assert.Equal(4, engine.GetCost(state, storm));
+        int jinzoTax = Db.Value.FindByName("人造人-念力震慑者")!.Effects[0].Actions[0].Amount!.Base;
+        var storm = GiveHand(engine, state, 0, "闪电风暴");
+        Assert.Equal(3 + jinzoTax, engine.GetCost(state, storm));
         state.Players[0].Mana = 10;
         engine.Apply(state, new PlayCardCmd(0, storm.Id));
         Assert.Equal(3, engine.GetHealth(state, jinzo));
 
-        // 4. 心变：夺取敌方人造人的控制权（10 + 1 = 11 费）
-        state.Players[0].Mana = 11;
+        // 4. 心变：夺取敌方人造人的控制权
+        state.Players[0].Mana = 10 + jinzoTax;
         var coh = GiveHand(engine, state, 0, "心变");
         engine.Apply(state, new PlayCardCmd(0, coh.Id, TargetId: jinzo.Id));
         Assert.Equal(0, jinzo.OwnerSeat);

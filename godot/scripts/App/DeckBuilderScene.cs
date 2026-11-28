@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AnimeCardsGame.Battle;
 using AnimeCardsGame.Visuals;
 using CardGame.Core.Data;
 using Godot;
@@ -8,17 +9,20 @@ using Godot;
 namespace AnimeCardsGame.App;
 
 /// <summary>
-/// 波普风格收藏与卡组编辑器（1:1 正方形卡图卡片网格、分类筛选、英雄切换、30 张构筑校验、Base64 卡组码复制与导入）。
+/// 波普风格收藏与卡组编辑器（1:1 纯净方图、卡图外镶嵌式彩色稀有度宝石与种族标签、顶部多维搜索、长按弹出二级卡牌检视遮罩）。
 /// </summary>
 public partial class DeckBuilderScene : Control
 {
     private DeckDefinition _working = null!;
     private string _activeFilter = "ALL";
+    private string _searchQuery = "";
     private bool _editingExtra;
     private readonly RulesConfig _rules = new();
 
     private GridContainer _cardGrid = null!;
     private VBoxContainer _deckListBox = null!;
+    private LineEdit _searchInput = null!;
+    private Button _clearSearchBtn = null!;
     private Button _heroBtn = null!;
     private Button _deckSlotBtn = null!;
     private Button _mainDeckTab = null!;
@@ -26,6 +30,7 @@ public partial class DeckBuilderScene : Control
     private Label _statusToast = null!;
     private Label _detailTitle = null!;
     private Label _detailText = null!;
+    private CardInspectOverlay _inspectOverlay = null!;
 
     private readonly List<(string Key, Button Btn)> _filterBtns = new();
     private string? _capturePath;
@@ -34,14 +39,21 @@ public partial class DeckBuilderScene : Control
     public override void _Ready()
     {
         LoadWorkingDeck(GameApp.EditingDeckIndex);
-        if (System.Environment.GetEnvironmentVariable("DECK_CAPTURE_MODE") == "extra")
+        string? capMode = System.Environment.GetEnvironmentVariable("DECK_CAPTURE_MODE");
+        if (capMode == "extra")
         {
-            _working.ExtraCardIds = GameApp.Db.All.Where(c => c.IsFusion).SelectMany(c => Enumerable.Repeat(c.Id, 3)).Take(_rules.ExtraDeckSize).ToList();
+            _working.ExtraCardIds = GameApp.Db.All.Where(c => c.IsFusion).SelectMany(c => Enumerable.Repeat(c.Id, 2)).Take(_rules.ExtraDeckSize).ToList();
             _editingExtra = true;
             _activeFilter = "Fusion";
         }
         BuildUi();
         RefreshAll();
+
+        if (capMode == "inspect")
+        {
+            var sample = GameApp.Db.FindByName("青眼白龙") ?? GameApp.Db.All[0];
+            _inspectOverlay.ShowCard(sample);
+        }
 
         string? envCap = System.Environment.GetEnvironmentVariable("DECK_CAPTURE");
         if (!string.IsNullOrEmpty(envCap))
@@ -54,7 +66,10 @@ public partial class DeckBuilderScene : Control
     public override void _Notification(int what)
     {
         if (what == NotificationWMGoBackRequest)
+        {
+            if (_inspectOverlay.IsOpen) { _inspectOverlay.HideOverlay(); return; }
             GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
+        }
     }
 
     public override void _Process(double delta)
@@ -87,10 +102,14 @@ public partial class DeckBuilderScene : Control
     {
         AddChild(new ColorRect { Color = StudioMaterials.StudioBackdrop, AnchorRight = 1f, AnchorBottom = 1f });
 
+        _inspectOverlay = new CardInspectOverlay();
+        AddChild(_inspectOverlay);
+
         float safeX = GameApp.GetHorizontalSafeInset(GetViewport());
         var rootMargin = new MarginContainer
         {
-            AnchorRight = 1f, AnchorBottom = 1f,
+            AnchorRight = 1f,
+            AnchorBottom = 1f,
             OffsetLeft = 24f + safeX, OffsetTop = 20f, OffsetRight = -(24f + safeX), OffsetBottom = -20f,
         };
         AddChild(rootMargin);
@@ -99,7 +118,7 @@ public partial class DeckBuilderScene : Control
         mainSplit.AddThemeConstantOverride("separation", 20);
         rootMargin.AddChild(mainSplit);
 
-        // ================= 左侧：筛选栏 + 1:1 正方形卡牌收藏网格 + 选中详情条 =================
+        // ================= 左侧：筛选 + 搜索栏 + 卡牌收藏网格 + 选中详情条 =================
         var leftCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 2.45f };
         leftCol.AddThemeConstantOverride("separation", 14);
         mainSplit.AddChild(leftCol);
@@ -110,7 +129,7 @@ public partial class DeckBuilderScene : Control
 
         (string Key, string Label)[] filters =
         {
-            ("ALL", "全部"), ("Minion", "随从"), ("Spell", "法术"), ("Fusion", "融合"), ("Dragon", "龙"), ("Spellcaster", "魔法使"),
+            ("ALL", "全部"), ("Minion", "随从"), ("Spell", "法术"), ("Fusion", "融合"),
         };
         _filterBtns.Clear();
         foreach (var (key, text) in filters)
@@ -122,14 +141,56 @@ public partial class DeckBuilderScene : Control
             filterBar.AddChild(fb);
         }
 
+        _searchInput = new LineEdit
+        {
+            PlaceholderText = "搜索名称 / 效果描述 / 标签（如：龙、魔法使、守护）...",
+            CustomMinimumSize = new Vector2(360f, 46f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            ClearButtonEnabled = false,
+        };
+        _searchInput.AddThemeFontSizeOverride("font_size", 20);
+        _searchInput.AddThemeColorOverride("font_color", StudioMaterials.InkBlack);
+        _searchInput.AddThemeColorOverride("font_placeholder_color", new Color("64748B"));
+        _searchInput.AddThemeColorOverride("caret_color", StudioMaterials.InkBlack);
+        var searchStyle = new StyleBoxFlat
+        {
+            BgColor = Colors.White,
+            BorderColor = StudioMaterials.InkBlack,
+            BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 4,
+            CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
+            ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 6, ContentMarginBottom = 6,
+        };
+        var searchFocus = (StyleBoxFlat)searchStyle.Duplicate();
+        searchFocus.BorderColor = StudioMaterials.RarityRare;
+        _searchInput.AddThemeStyleboxOverride("normal", searchStyle);
+        _searchInput.AddThemeStyleboxOverride("focus", searchFocus);
+        _searchInput.TextChanged += newText =>
+        {
+            _searchQuery = newText?.Trim() ?? "";
+            _clearSearchBtn.Visible = _searchQuery.Length > 0;
+            RefreshCollectionGrid();
+        };
+        filterBar.AddChild(_searchInput);
+
+        _clearSearchBtn = MainMenu.MakePopActionBtn("清空", new Color("FEE2E2"), StudioMaterials.InkBlack, StudioMaterials.PopRed, height: 46f, fontSize: 19);
+        _clearSearchBtn.Visible = false;
+        _clearSearchBtn.Pressed += () =>
+        {
+            SoundManager.Play(this, SfxId.UiClick);
+            _searchInput.Text = "";
+            _searchQuery = "";
+            _clearSearchBtn.Visible = false;
+            RefreshCollectionGrid();
+        };
+        filterBar.AddChild(_clearSearchBtn);
+
         _statusToast = new Label
         {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
         _statusToast.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _statusToast.AddThemeFontSizeOverride("font_size", 22);
+        _statusToast.AddThemeFontSizeOverride("font_size", 20);
         _statusToast.AddThemeColorOverride("font_color", StudioMaterials.TeamBMagenta);
         filterBar.AddChild(_statusToast);
 
@@ -141,8 +202,7 @@ public partial class DeckBuilderScene : Control
         _cardGrid.AddThemeConstantOverride("v_separation", 14);
         scroll.AddChild(_cardGrid);
 
-        // 底部详情条（悬停或点击卡牌时查看完整效果描述，保持卡面本身无冗余长文）
-        var detailPanel = new PanelContainer { CustomMinimumSize = new Vector2(0f, 88f) };
+        var detailPanel = new PanelContainer { CustomMinimumSize = new Vector2(0f, 92f) };
         detailPanel.AddThemeStyleboxOverride("panel", MakeBoxStyle(StudioMaterials.InkBlack, StudioMaterials.PopYellow, 14));
         leftCol.AddChild(detailPanel);
 
@@ -294,23 +354,25 @@ public partial class DeckBuilderScene : Control
 
     private Control CreatePopCardTile(CardDef card, int countInDeck)
     {
-        Color rarityBorder = card.Rarity switch
+        Color rarityCol = StudioMaterials.GetRarityColor(card.Rarity);
+        Color cardBg = card.Rarity switch
         {
-            Rarity.Rare => StudioMaterials.TeamACyan,
-            Rarity.Epic => StudioMaterials.TeamBMagenta,
-            Rarity.Legendary => StudioMaterials.PopYellow,
+            Rarity.Legendary => new Color("221B0A"),
+            Rarity.Epic => new Color("211029"),
+            Rarity.Rare => new Color("0E1E30"),
             _ => StudioMaterials.InkBlack,
         };
+        int borderW = card.Rarity == Rarity.Common ? 4 : 6;
 
-        var tile = new PanelContainer { CustomMinimumSize = new Vector2(246f, 294f) };
-        tile.AddThemeStyleboxOverride("panel", MakeBoxStyle(StudioMaterials.InkBlack, rarityBorder, 14, pad: 8));
+        var tile = new PanelContainer { CustomMinimumSize = new Vector2(246f, 336f), MouseFilter = MouseFilterEnum.Pass };
+        tile.AddThemeStyleboxOverride("panel", MakeBoxStyle(cardBg, rarityCol, 14, pad: 8, borderWidth: borderW));
 
-        var vbox = new VBoxContainer();
-        vbox.AddThemeConstantOverride("separation", 6);
+        var vbox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        vbox.AddThemeConstantOverride("separation", 4);
         tile.AddChild(vbox);
 
-        // 1:1 正方形卡图容器
-        var artHolder = new Control { CustomMinimumSize = new Vector2(226f, 226f) };
+        // 1:1 纯净正方形卡图容器（卡图上不再压稀有度文字或标签，仅保留左上费用与右上携带数）
+        var artHolder = new Control { CustomMinimumSize = new Vector2(226f, 218f), MouseFilter = MouseFilterEnum.Ignore };
         vbox.AddChild(artHolder);
 
         var texRect = new TextureRect
@@ -320,58 +382,84 @@ public partial class DeckBuilderScene : Control
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             AnchorRight = 1f,
             AnchorBottom = 1f,
+            MouseFilter = MouseFilterEnum.Ignore,
         };
         artHolder.AddChild(texRect);
 
-        // 左上费用圆章
-        var costPill = MakeBadgeLabel(card.Cost.ToString(), StudioMaterials.PopBlue, Colors.White, 44f);
+        var costPill = MakeBadgeLabel(card.Cost.ToString(), StudioMaterials.PopBlue, Colors.White, 42f, height: 34f, fontSize: 21);
         costPill.Position = new Vector2(6f, 6f);
         artHolder.AddChild(costPill);
 
-        // 右上已携带张数角标
         if (countInDeck > 0)
         {
-            var cntPill = MakeBadgeLabel($"×{countInDeck}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, 48f);
+            var cntPill = MakeBadgeLabel($"×{countInDeck}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, 48f, height: 34f, fontSize: 20);
             cntPill.Position = new Vector2(172f, 6f);
             artHolder.AddChild(cntPill);
         }
 
-        // 底部名称 + 攻血
-        var footer = new HBoxContainer();
-        footer.AddThemeConstantOverride("separation", 6);
-        vbox.AddChild(footer);
+        // 卡图外第 1 层：炉石/影之诗式中央镶嵌彩色稀有度宝石分隔线
+        var gemRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+        gemRow.AddThemeConstantOverride("separation", 6);
+        vbox.AddChild(gemRow);
 
+        gemRow.AddChild(new ColorRect { Color = new Color("334155"), CustomMinimumSize = new Vector2(72f, 2f), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
+        gemRow.AddChild(new RarityGem2D(card.Rarity, new Vector2(44f, 18f)));
+        gemRow.AddChild(new ColorRect { Color = new Color("334155"), CustomMinimumSize = new Vector2(72f, 2f), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
+
+        // 卡图外第 2 层：卡牌名称
         var nameLbl = new Label
         {
             Text = card.Name,
             ClipText = true,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
         };
         nameLbl.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        nameLbl.AddThemeFontSizeOverride("font_size", 20);
-        nameLbl.AddThemeColorOverride("font_color", Colors.White);
-        footer.AddChild(nameLbl);
+        nameLbl.AddThemeFontSizeOverride("font_size", 19);
+        nameLbl.AddThemeColorOverride("font_color", card.Rarity == Rarity.Legendary ? StudioMaterials.PopYellow : Colors.White);
+        vbox.AddChild(nameLbl);
+
+        // 卡图外第 3 层：左侧种族/子类型标签 + 右侧随从攻血
+        var metaFooter = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, CustomMinimumSize = new Vector2(0f, 30f), MouseFilter = MouseFilterEnum.Ignore };
+        metaFooter.AddThemeConstantOverride("separation", 6);
+        vbox.AddChild(metaFooter);
+
+        string outsideTag = card.Tribes.Count > 0
+            ? string.Join("·", card.Tribes.Select(BattleScene.FormatTribeZh))
+            : card.IsFusion ? "融合"
+            : card.Type == CardType.Minion ? ""
+            : card.SpellKind == SpellKind.Trap ? "陷阱"
+            : card.SpellKind == SpellKind.Amulet ? $"护符{card.Durability}"
+            : "法术";
+        if (outsideTag.Length > 0)
+        {
+            Color tagBg = card.Tribes.Count > 0 ? new Color("172A45") : new Color("1E293B");
+            Color tagFg = card.Tribes.Count > 0 ? new Color("7DD3FC") : new Color("CBD5E1");
+            float tagW = Math.Max(58f, outsideTag.Length * 20f + 18f);
+            metaFooter.AddChild(MakeBadgeLabel(outsideTag, tagBg, tagFg, tagW, height: 28f, fontSize: 16));
+        }
+
+        metaFooter.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
 
         if (card.Type == CardType.Minion && !card.IsFusion)
         {
-            footer.AddChild(MakeBadgeLabel($"{card.Attack}/{card.Health}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, 66f, height: 32f, fontSize: 19));
+            metaFooter.AddChild(MakeBadgeLabel($"{card.Attack}/{card.Health}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, 64f, height: 28f, fontSize: 18));
         }
 
-        // 整卡点击按钮（透明覆盖层）
-        var clickOverlay = new Button
+        // 透明交互层：短按加牌，长按（或右键）弹出二级卡牌检视遮罩
+        var clickOverlay = new Control
         {
-            Flat = true,
-            FocusMode = FocusModeEnum.None,
             AnchorRight = 1f,
             AnchorBottom = 1f,
+            MouseFilter = MouseFilterEnum.Pass,
         };
         clickOverlay.MouseEntered += () => ShowCardDetail(card);
-        clickOverlay.Pressed += () =>
+        _inspectOverlay.BindCardControl(clickOverlay, () => card, onShortClick: () =>
         {
             ShowCardDetail(card);
             TryAddCard(card);
-        };
+        });
         tile.AddChild(clickOverlay);
         return tile;
     }
@@ -397,21 +485,31 @@ public partial class DeckBuilderScene : Control
 
         foreach (var (card, count) in grouped)
         {
+            // 卡组清单仅保留稀有度边框颜色与底色，不再附加冗余稀有度文字或标签后缀
+            Color rCol = StudioMaterials.GetRarityColor(card.Rarity);
+            Color rowBg = card.Rarity switch
+            {
+                Rarity.Legendary => new Color("FFFBEB"),
+                Rarity.Epic => new Color("FDF4FF"),
+                Rarity.Rare => new Color("F0F9FF"),
+                _ => new Color("F8FAFC"),
+            };
             var rowBtn = MainMenu.MakePopActionBtn(
                 $"[{card.Cost}]  {card.Name}" + (count > 1 ? $"  ×{count}" : ""),
-                new Color("F5F7FC"),
+                rowBg,
                 StudioMaterials.InkBlack,
-                StudioMaterials.InkBlack,
+                rCol,
                 height: 42f,
                 fontSize: 20);
             rowBtn.Alignment = HorizontalAlignment.Left;
             rowBtn.MouseEntered += () => ShowCardDetail(card);
-            rowBtn.Pressed += () =>
+            _inspectOverlay.BindCardControl(rowBtn, () => card, onShortClick: () =>
             {
+                SoundManager.Play(this, SfxId.UiClick);
                 visibleCards.Remove(card.Id);
                 RefreshDeckList();
                 RefreshCollectionGrid();
-            };
+            });
             _deckListBox.AddChild(rowBtn);
         }
     }
@@ -441,10 +539,25 @@ public partial class DeckBuilderScene : Control
 
     private void ShowCardDetail(CardDef card)
     {
-        string stats = card.Type == CardType.Minion && !card.IsFusion ? $" · {card.Attack}/{card.Health}" : "";
-        _detailTitle.Text = $"{card.Name}  （{card.Cost} 费{stats}）";
+        var metaParts = new List<string>
+        {
+            $"{card.Cost}费",
+            BattleScene.FormatRarityZh(card.Rarity),
+            card.Type == CardType.Minion
+                ? (card.IsFusion ? "融合随从" : "随从")
+                : card.SpellKind switch { SpellKind.Trap => "陷阱", SpellKind.Amulet => "护符", _ => "法术" },
+        };
+        if (card.Tribes.Count > 0)
+            metaParts.Add(string.Join("/", card.Tribes.Select(BattleScene.FormatTribeZh)));
+        if (card.Type == CardType.Minion && !card.IsFusion)
+            metaParts.Add($"{card.Attack}/{card.Health}");
+
+        _detailTitle.Text = $"{card.Name}  （{string.Join(" · ", metaParts)}）  · 长按卡牌可放大检视";
+        _detailTitle.AddThemeColorOverride("font_color",
+            card.Rarity == Rarity.Common ? Colors.White : StudioMaterials.GetRarityColor(card.Rarity));
+
         _detailText.Text = card.IsFusion
-            ? string.Join(" + ", card.FusionMaterials.Select(name => $"[{name}]")) + (card.Text.Length > 0 ? $"\n{card.Text}" : "")
+            ? $"【融合条件】{card.FormatFusionRecipe()}" + (card.Text.Length > 0 ? $"\n{card.Text}" : "")
             : string.IsNullOrEmpty(card.Text) ? "无特殊效果。" : card.Text;
     }
 
@@ -507,21 +620,36 @@ public partial class DeckBuilderScene : Control
 
     private void ShowStatus(string msg) => _statusToast.Text = msg;
 
-    private bool MatchesFilter(CardDef c) => _activeFilter switch
+    private bool MatchesFilter(CardDef c)
     {
-        "Minion" => c.Type == CardType.Minion,
-        "Spell" => c.Type == CardType.Spell,
-        "Fusion" => c.IsFusion,
-        "Dragon" => c.HasTribe("Dragon"),
-        "Spellcaster" => c.HasTribe("Spellcaster"),
-        _ => true,
-    };
+        bool catOk = _activeFilter switch
+        {
+            "Minion" => c.Type == CardType.Minion,
+            "Spell" => c.Type == CardType.Spell,
+            "Fusion" => c.IsFusion,
+            _ => true,
+        };
+        if (!catOk) return false;
+        if (string.IsNullOrWhiteSpace(_searchQuery)) return true;
 
-    private static StyleBoxFlat MakeBoxStyle(Color bg, Color border, int radius, int pad = 16) => new()
+        string q = _searchQuery;
+        if (c.Name.Contains(q, StringComparison.OrdinalIgnoreCase)) return true;
+        if (c.Text.Contains(q, StringComparison.OrdinalIgnoreCase)) return true;
+        if (c.IsFusion && c.FormatFusionRecipe().Contains(q, StringComparison.OrdinalIgnoreCase)) return true;
+        if (c.Tribes.Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || BattleScene.FormatTribeZh(t).Contains(q, StringComparison.OrdinalIgnoreCase)))
+            return true;
+        if (BattleScene.FormatRarityZh(c.Rarity).Contains(q, StringComparison.OrdinalIgnoreCase)) return true;
+        if (c.SpellKind == SpellKind.Trap && "陷阱".Contains(q, StringComparison.Ordinal)) return true;
+        if (c.SpellKind == SpellKind.Amulet && "护符".Contains(q, StringComparison.Ordinal)) return true;
+        return false;
+    }
+
+    private static StyleBoxFlat MakeBoxStyle(Color bg, Color border, int radius, int pad = 16, int borderWidth = 4) => new()
     {
         BgColor = bg,
         BorderColor = border,
-        BorderWidthLeft = 4, BorderWidthRight = 4, BorderWidthTop = 4, BorderWidthBottom = 4,
+        BorderWidthLeft = borderWidth, BorderWidthRight = borderWidth, BorderWidthTop = borderWidth, BorderWidthBottom = borderWidth,
         CornerRadiusTopLeft = radius, CornerRadiusTopRight = radius,
         CornerRadiusBottomLeft = radius, CornerRadiusBottomRight = radius,
         ContentMarginLeft = pad, ContentMarginRight = pad, ContentMarginTop = pad, ContentMarginBottom = pad,

@@ -30,6 +30,7 @@ public sealed partial class EvolveWheelControl : Control
     };
 
     public IReadOnlyList<string> Labels { get; private set; } = EvolveWheel.Labels;
+    private Color[] _activePalette = SlicePalette;
     public float WheelAngleRad { get; private set; }
     public bool IsIdleReady { get; private set; }
     public bool IsSpinning { get; private set; }
@@ -64,9 +65,13 @@ public sealed partial class EvolveWheelControl : Control
         }
     }
 
-    public void PrepareRoll(int targetSliceIndex, bool autoStartSpin = false)
+    public void PrepareRoll(int targetSliceIndex, bool autoStartSpin = false) =>
+        PrepareCustomRoll(EvolveWheel.Labels, SlicePalette, targetSliceIndex, autoStartSpin);
+
+    public void PrepareCustomRoll(IReadOnlyList<string> labels, Color[] palette, int targetSliceIndex, bool autoStartSpin = false)
     {
-        Labels = EvolveWheel.Labels;
+        Labels = labels;
+        _activePalette = palette.Length > 0 ? palette : SlicePalette;
         TargetSliceIndex = Math.Clamp(targetSliceIndex, 0, Labels.Count - 1);
         IsSpinning = false;
         HasLanded = false;
@@ -204,7 +209,7 @@ public sealed partial class EvolveWheelControl : Control
                 poly[s + 1] = center + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
             }
 
-            Color fill = SlicePalette[i % SlicePalette.Length];
+            Color fill = _activePalette[i % _activePalette.Length];
             if (HasLanded && !isHot)
                 fill = fill.Darkened(0.32f);
 

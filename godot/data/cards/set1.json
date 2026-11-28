@@ -377,7 +377,7 @@
     "overload": 1,
     "text": "抽两张牌，过载1。",
     "art": "res://assets/cards/S1-008.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/4844.webp",
+    "artSource": "rush-duel/16372.png",
     "collectible": true,
     "effects": [
       {
@@ -406,7 +406,7 @@
     "keywords": [],
     "text": "抽三张牌，弃两张牌。",
     "art": "res://assets/cards/S1-009.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/4812.webp",
+    "artSource": "16933.png",
     "collectible": true,
     "effects": [
       {
@@ -444,7 +444,7 @@
       "Dragon"
     ],
     "keywords": [],
-    "text": "登场：如果你手牌中有龙，获得+1/+1。",
+    "text": "登场：如果你手牌中有龙，获得+1/+2。",
     "art": "res://assets/cards/S1-010.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4045.webp",
     "collectible": true,
@@ -469,7 +469,7 @@
               "excludeSelf": false
             },
             "atk": 1,
-            "hp": 1,
+            "hp": 2,
             "spell": false,
             "temporary": false,
             "keepEnchantments": false
@@ -600,7 +600,7 @@
     "keywords": [],
     "text": "该随从攻击后，抽一张龙牌。",
     "art": "res://assets/cards/S1-014.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/6298.webp",
+    "artSource": "rush-duel/17224.png",
     "collectible": true,
     "effects": [
       {
@@ -671,7 +671,7 @@
     ],
     "text": "可交易。登场：消灭一个具有守护的随从。",
     "art": "res://assets/cards/S1-016.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/4044.webp",
+    "artSource": "rush-duel/15328.png",
     "collectible": true,
     "effects": [
       {
@@ -746,7 +746,7 @@
     "keywords": [],
     "text": "召唤手牌中法力消耗大于4的随从。",
     "art": "res://assets/cards/S1-018.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/6995.webp",
+    "artSource": "rush-duel/17563.png",
     "collectible": true,
     "effects": [
       {
@@ -784,7 +784,7 @@
     "keywords": [],
     "text": "获得一个敌方随从的控制权。",
     "art": "res://assets/cards/S1-019.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/4860.webp",
+    "artSource": "rush-duel/17693.png",
     "collectible": true,
     "effects": [
       {
@@ -845,7 +845,7 @@
     "keywords": [],
     "text": "你的法术消耗-2。",
     "art": "res://assets/cards/S1-021.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/4766.webp",
+    "artSource": "4766-2.webp",
     "collectible": true,
     "effects": [
       {
@@ -993,7 +993,7 @@
     ],
     "text": "屏障。",
     "art": "res://assets/cards/S1-025.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/4047.webp",
+    "artSource": "rush-duel/16111.png",
     "collectible": true,
     "effects": []
   },
@@ -1007,9 +1007,9 @@
     "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
-    "text": "造成5点伤害，随机分配到敌人的随从身上。如果你控制魔法使随从，这张牌获得回响。",
+    "text": "造成4点伤害，随机分配到敌人的随从身上。如果你控制魔法使随从，这张牌获得回响。",
     "art": "res://assets/cards/S1-026.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/5166.webp",
+    "artSource": "rush-duel/15450.png",
     "collectible": true,
     "effects": [
       {
@@ -1017,7 +1017,7 @@
         "actions": [
           {
             "op": "SplitDamage",
-            "amount": 5,
+            "amount": 4,
             "target": {
               "who": "Random",
               "side": "Enemy",
@@ -1089,13 +1089,13 @@
     "set": "S1",
     "type": "Spell",
     "rarity": "Legendary",
-    "cost": 5,
+    "cost": 4,
     "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
     "text": "发现一个本局对战中死亡的随从，召唤它并使其获得突袭。",
     "art": "res://assets/cards/S1-028.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/4842.webp",
+    "artSource": "rush-duel/16767.png",
     "collectible": true,
     "effects": [
       {
@@ -1135,9 +1135,9 @@
     "keywords": [
       "Taunt"
     ],
-    "text": "守护。双方法术法力消耗增加（1）点，不能发动陷阱。",
+    "text": "守护。双方法术法力消耗增加（2）点，不能发动陷阱。",
     "art": "res://assets/cards/S1-029.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/4758.webp",
+    "artSource": "rush-duel/16123.png",
     "collectible": true,
     "effects": [
       {
@@ -1145,7 +1145,7 @@
         "actions": [
           {
             "op": "CostModifier",
-            "amount": 1,
+            "amount": 2,
             "filter": {
               "who": "All",
               "type": "Spell",
@@ -1280,7 +1280,7 @@
     "name": "魔法筒",
     "set": "S1",
     "type": "Spell",
-    "rarity": "Rare",
+    "rarity": "Epic",
     "cost": 3,
     "spellKind": "Trap",
     "tribes": [],
@@ -1316,7 +1316,7 @@
     "keywords": [],
     "text": "陷阱：你的英雄受到攻击时，免疫伤害，并对所有敌方随从造成等量的伤害。",
     "art": "res://assets/cards/S1-035.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/4887.webp",
+    "artSource": "rush-duel/16954.png",
     "collectible": true,
     "effects": [
       {
@@ -1968,7 +1968,7 @@
       "Lifesteal",
       "DivineShield"
     ],
-    "text": "突袭，屏障，系命。",
+    "text": "突袭，屏障，汲取。",
     "art": "res://assets/cards/S1-055.webp",
     "artSource": "rush-duel/17216.png",
     "collectible": true,
@@ -2342,7 +2342,7 @@
     "set": "S1",
     "type": "Spell",
     "rarity": "Common",
-    "cost": 3,
+    "cost": 2,
     "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
@@ -2805,6 +2805,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "CannonSoldier"
           }
         ]
@@ -2837,6 +2840,306 @@
     ]
   },
   {
+    "id": "S1-083",
+    "name": "戈兰林",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 2,
+    "attack": 2,
+    "health": 2,
+    "tribes": [
+      "Demon"
+    ],
+    "keywords": [
+      "Stealth"
+    ],
+    "text": "潜行。",
+    "art": "res://assets/cards/S1-083.webp",
+    "artSource": "rush-duel/15217.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S1-084",
+    "name": "青眼银僵尸",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 1,
+    "attack": 1,
+    "health": 1,
+    "tribes": [
+      "Undead"
+    ],
+    "keywords": [
+      "Lifesteal"
+    ],
+    "text": "汲取。",
+    "art": "res://assets/cards/S1-084.webp",
+    "artSource": "rush-duel/17271.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S1-085",
+    "name": "旋风",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Rare",
+    "cost": 3,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [
+      "Echo"
+    ],
+    "text": "消灭一张后援卡。回响。",
+    "art": "res://assets/cards/S1-085.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4909.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Card",
+          "zone": "SpellZone",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-086",
+    "name": "增援",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Rare",
+    "cost": 2,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "从牌库发现一张战士随从牌，使其获得+1/+1。",
+    "art": "res://assets/cards/S1-086.webp",
+    "artSource": "http://www.ygotoken.com/images/altered/webp/5328-2.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Deck",
+              "tribe": "Warrior",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 1,
+            "then": "AddToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-087",
+    "name": "千年盾",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 5,
+    "attack": 1,
+    "health": 10,
+    "tribes": [
+      "Rock"
+    ],
+    "keywords": [
+      "Taunt"
+    ],
+    "text": "守护。",
+    "art": "res://assets/cards/S1-087.webp",
+    "artSource": "rush-duel/16764.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S1-088",
+    "name": "多面手女郎",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 7,
+    "attack": 3,
+    "health": 3,
+    "tribes": [],
+    "keywords": [],
+    "text": "登场：进化四次。",
+    "art": "res://assets/cards/S1-088.webp",
+    "artSource": "rush-duel/16670.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-089",
+    "name": "创世神",
+    "set": "S1",
+    "type": "Minion",
+    "rarity": "Legendary",
+    "cost": 8,
+    "attack": 8,
+    "health": 8,
+    "tribes": [
+      "Divine"
+    ],
+    "keywords": [
+      "Taunt",
+      "Spellproof"
+    ],
+    "text": "守护，魔免。你的回合结束时，如果有空随从槽位，从墓地发现一个随从并召唤。",
+    "art": "res://assets/cards/S1-089.webp",
+    "artSource": "rush-duel/17276.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "condition": {
+          "hasEmptyMinionSlot": true
+        },
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "zone": "Graveyard",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "then": "Summon",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S1-090",
+    "name": "天之冥福",
+    "set": "S1",
+    "type": "Spell",
+    "rarity": "Rare",
+    "cost": 1,
+    "spellKind": "Trap",
+    "tribes": [],
+    "keywords": [],
+    "text": "陷阱：我方随从被对手消灭时，随机消灭对手一个随从和一个支援卡。",
+    "art": "res://assets/cards/S1-090.webp",
+    "artSource": "rush-duel/17215.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TrapFriendlyMinionDestroyedByEnemy",
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Enemy",
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Enemy",
+              "kind": "Card",
+              "zone": "SpellZone",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "S1-T01",
     "name": "绵羊",
     "set": "S1",
@@ -2850,6 +3153,7 @@
       "Taunt"
     ],
     "fusionMaterials": [],
+    "fusionRules": [],
     "text": "守护。",
     "art": "res://assets/cards/S1-030.webp",
     "artSource": "",

@@ -98,6 +98,8 @@ public sealed class Entity
     public bool PaidBurst { get; set; }
     /// <summary>被消灭效果直接标记死亡（无视剩余生命与圣盾，统一在死亡结算阶段入墓并触发亡语）。</summary>
     public bool IsDestroyed { get; set; }
+    /// <summary>最近一次对该随从造成有效伤害或消灭标记的来源座位（用于判定“被对手消灭”）。</summary>
+    public int LastDestroyedBySeat { get; set; } = -1;
     public int PlayOrder { get; set; }
     /// <summary>陷阱盖伏入场时的全局回合号（规则：陷阱在设置的回合不能发动）。</summary>
     public int PlacedTurnNumber { get; set; } = -1;
@@ -240,6 +242,7 @@ public sealed class GameState
 
     public RulesConfig Config { get; private set; }
     public GamePhase Phase { get; set; } = GamePhase.Mulligan;
+    public int FirstTeam { get; set; }
     public int CurrentTeam { get; set; }
     public int TurnNumber { get; set; }
     /// <summary>null = 进行中；-1 = 平局；0/1 = 获胜队伍。</summary>
@@ -296,6 +299,7 @@ public sealed class GameState
         var clone = new GameState(Config.Clone(), Rng.Clone(), clonedPlayers)
         {
             Phase = Phase,
+            FirstTeam = FirstTeam,
             CurrentTeam = CurrentTeam,
             TurnNumber = TurnNumber,
             WinningTeam = WinningTeam,

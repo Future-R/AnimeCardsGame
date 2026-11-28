@@ -18,6 +18,9 @@
                         "fusionMaterials":  [
 
                                             ],
+                        "fusionRules":  [
+
+                                        ],
                         "text":  "守护。",
                         "art":  "res://assets/cards/S1-030.webp",
                         "artSource":  "",
@@ -352,7 +355,7 @@
                                                                         "excludeSelf":  false
                                                                     },
                                                          "atk":  1,
-                                                         "hp":  1,
+                                                         "hp":  2,
                                                          "spell":  false,
                                                          "temporary":  false,
                                                          "keepEnchantments":  false
@@ -644,7 +647,7 @@
                                     "actions":  [
                                                     {
                                                         "op":  "SplitDamage",
-                                                        "amount":  5,
+                                                        "amount":  4,
                                                         "target":  {
                                                                        "who":  "Random",
                                                                        "side":  "Enemy",
@@ -727,7 +730,7 @@
                                           "actions":  [
                                                           {
                                                               "op":  "CostModifier",
-                                                              "amount":  1,
+                                                              "amount":  2,
                                                               "filter":  {
                                                                              "who":  "All",
                                                                              "type":  "Spell",
@@ -1547,6 +1550,9 @@
                                      "actions":  [
                                                      {
                                                          "op":  "Script",
+                                                         "spell":  false,
+                                                         "temporary":  false,
+                                                         "keepEnchantments":  false,
                                                          "name":  "CannonSoldier"
                                                      }
                                                  ]
@@ -1561,5 +1567,168 @@
                                           "costGte":  7
                                       }
                                   ]
-              }
+              },
+    "旋风":  {
+               "effects":  [
+                               {
+                                   "trigger":  "OnPlaySpell",
+                                   "target":  {
+                                                  "who":  "Chosen",
+                                                  "side":  "Any",
+                                                  "kind":  "Card",
+                                                  "zone":  "SpellZone",
+                                                  "excludeSelf":  false
+                                              },
+                                   "actions":  [
+                                                   {
+                                                       "op":  "Destroy",
+                                                       "target":  {
+                                                                      "who":  "Chosen",
+                                                                      "excludeSelf":  false
+                                                                  },
+                                                       "spell":  false,
+                                                       "temporary":  false,
+                                                       "keepEnchantments":  false
+                                                   }
+                                               ]
+                               }
+                           ]
+           },
+    "增援":  {
+               "effects":  [
+                               {
+                                   "trigger":  "OnPlaySpell",
+                                   "actions":  [
+                                                   {
+                                                       "op":  "Discover",
+                                                       "from":  {
+                                                                    "who":  "All",
+                                                                    "side":  "Friendly",
+                                                                    "kind":  "Minion",
+                                                                    "zone":  "Deck",
+                                                                    "tribe":  "Warrior",
+                                                                    "excludeSelf":  false
+                                                                },
+                                                       "atk":  1,
+                                                       "hp":  1,
+                                                       "then":  "AddToHand",
+                                                       "spell":  false,
+                                                       "temporary":  false,
+                                                       "keepEnchantments":  false
+                                                   }
+                                               ]
+                               }
+                           ]
+           },
+    "多面手女郎":  {
+                  "effects":  [
+                                  {
+                                      "trigger":  "Battlecry",
+                                      "actions":  [
+                                                      {
+                                                          "op":  "Evolve",
+                                                          "target":  {
+                                                                         "who":  "Self",
+                                                                         "excludeSelf":  false
+                                                                     },
+                                                          "spell":  false,
+                                                          "temporary":  false,
+                                                          "keepEnchantments":  false
+                                                      },
+                                                      {
+                                                          "op":  "Evolve",
+                                                          "target":  {
+                                                                         "who":  "Self",
+                                                                         "excludeSelf":  false
+                                                                     },
+                                                          "spell":  false,
+                                                          "temporary":  false,
+                                                          "keepEnchantments":  false
+                                                      },
+                                                      {
+                                                          "op":  "Evolve",
+                                                          "target":  {
+                                                                         "who":  "Self",
+                                                                         "excludeSelf":  false
+                                                                     },
+                                                          "spell":  false,
+                                                          "temporary":  false,
+                                                          "keepEnchantments":  false
+                                                      },
+                                                      {
+                                                          "op":  "Evolve",
+                                                          "target":  {
+                                                                         "who":  "Self",
+                                                                         "excludeSelf":  false
+                                                                     },
+                                                          "spell":  false,
+                                                          "temporary":  false,
+                                                          "keepEnchantments":  false
+                                                      }
+                                                  ]
+                                  }
+                              ]
+              },
+    "创世神":  {
+                "effects":  [
+                                {
+                                    "trigger":  "TurnEndSelf",
+                                    "condition":  {
+                                                      "hasEmptyMinionSlot":  true
+                                                  },
+                                    "actions":  [
+                                                    {
+                                                        "op":  "Discover",
+                                                        "from":  {
+                                                                     "who":  "All",
+                                                                     "side":  "Friendly",
+                                                                     "zone":  "Graveyard",
+                                                                     "type":  "Minion",
+                                                                     "excludeSelf":  false
+                                                                 },
+                                                        "then":  "Summon",
+                                                        "spell":  false,
+                                                        "temporary":  false,
+                                                        "keepEnchantments":  false
+                                                    }
+                                                ]
+                                }
+                            ]
+            },
+    "天之冥福":  {
+                 "effects":  [
+                                 {
+                                     "trigger":  "TrapFriendlyMinionDestroyedByEnemy",
+                                     "actions":  [
+                                                     {
+                                                         "op":  "Destroy",
+                                                         "target":  {
+                                                                        "who":  "Random",
+                                                                        "count":  1,
+                                                                        "side":  "Enemy",
+                                                                        "kind":  "Minion",
+                                                                        "excludeSelf":  false
+                                                                    },
+                                                         "spell":  false,
+                                                         "temporary":  false,
+                                                         "keepEnchantments":  false
+                                                     },
+                                                     {
+                                                         "op":  "Destroy",
+                                                         "target":  {
+                                                                        "who":  "Random",
+                                                                        "count":  1,
+                                                                        "side":  "Enemy",
+                                                                        "kind":  "Card",
+                                                                        "zone":  "SpellZone",
+                                                                        "excludeSelf":  false
+                                                                    },
+                                                         "spell":  false,
+                                                         "temporary":  false,
+                                                         "keepEnchantments":  false
+                                                     }
+                                                 ]
+                                 }
+                             ]
+             }
 }

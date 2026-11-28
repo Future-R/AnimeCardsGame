@@ -107,4 +107,28 @@ public class NewCardsAndFusionTests
         }
         Assert.NotNull(eng.Validate(state, new AttackCmd(0, fused.Id, enemyHero.Id)));
     }
+
+    [Fact]
+    public void Create1v1_WithSecondTeamGoingFirst_GivesPlayer0CoinAndStartsTurn1OnTeam1()
+    {
+        var db = LoadRealDb();
+        var deck = Enumerable.Repeat(db.FindByName("宝贝龙")!.Id, 30).ToList();
+        var eng = new GameEngine(db);
+        var state = GameEngine.Create1v1(db, 999UL, "H-KAIBA", deck, "H-YUGI", deck, firstTeam: 1);
+
+        Assert.Equal(1, state.FirstTeam);
+        Assert.Equal(4, state.Players[0].Hand.Count); // 玩家 0 后手抽 4 张
+        Assert.Equal(3, state.Players[1].Hand.Count); // 敌方 1 先手抽 3 张
+
+        eng.Apply(state, new MulliganCmd(0));
+        eng.Apply(state, new MulliganCmd(1));
+
+        Assert.Equal(GamePhase.Main, state.Phase);
+        Assert.Equal(1, state.CurrentTeam);
+        Assert.Equal(1, state.TurnNumber);
+        Assert.Contains(state.Players[0].Hand, id => state.GetEntity(id).CardId == RulesConfig.CoinCardId);
+        Assert.DoesNotContain(state.Players[1].Hand, id => state.GetEntity(id).CardId == RulesConfig.CoinCardId);
+        Assert.Equal(1, state.Players[1].Mana);
+        Assert.Equal(0, state.Players[0].Mana);
+    }
 }

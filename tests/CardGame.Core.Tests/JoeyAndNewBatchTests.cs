@@ -132,9 +132,10 @@ public class JoeyAndNewBatchTests
         Assert.Equal(Zone.SpellZone, trapHole.Zone);
         Assert.Equal(0, jinzo.Damage);
 
-        // 人造人在场期间，双方法术消耗 +1（1费火星变2费），且攻击时「魔法筒」也不能发动
+        // 人造人在场期间，双方法术消耗增加对应数值，且攻击时「魔法筒」也不能发动
+        int jinzoTax = Db.Value.FindByName("人造人-念力震慑者")!.Effects[0].Actions[0].Amount!.Base;
         var mars = Give(engine, state, 1, "火星", Zone.Hand);
-        Assert.Equal(2, engine.GetCost(state, mars));
+        Assert.Equal(1 + jinzoTax, engine.GetCost(state, mars));
 
         var attacker = Give(engine, state, 1, "独眼巨人", Zone.Board, slot: 1);
         engine.Apply(state, new AttackCmd(1, attacker.Id, state.Players[0].HeroEntityId));

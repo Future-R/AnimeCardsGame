@@ -62,7 +62,7 @@ public sealed class CardRepository
         [Keyword.Taunt] = "守护", [Keyword.DivineShield] = "屏障", [Keyword.Rush] = "突袭",
         [Keyword.Charge] = "冲锋", [Keyword.Windfury] = "风怒", [Keyword.Tradeable] = "可交易",
         [Keyword.Echo] = "回响", [Keyword.Immune] = "免疫", [Keyword.Stealth] = "潜行",
-        [Keyword.Deathtouch] = "死触", [Keyword.Lifesteal] = "系命", [Keyword.Spellproof] = "魔免",
+        [Keyword.Deathtouch] = "死触", [Keyword.Lifesteal] = "汲取", [Keyword.Spellproof] = "魔免",
     };
 
     public static readonly JsonSerializerOptions PrettyJson = new()
@@ -372,6 +372,7 @@ public sealed class CardRepository
         var map = KeywordToZh.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.Ordinal);
         map["圣盾"] = Keyword.DivineShield;
         map["嘲讽"] = Keyword.Taunt;
+        map["系命"] = Keyword.Lifesteal;
         foreach (var seg in Regex.Split(text, "[。；;，,]"))
         {
             string trimmed = seg.Trim();
@@ -388,7 +389,8 @@ public sealed class CardRepository
         c.Name = c.Name.Trim();
         c.Text = (c.Text ?? "").Trim()
             .Replace("圣盾", "屏障", StringComparison.Ordinal)
-            .Replace("嘲讽", "守护", StringComparison.Ordinal);
+            .Replace("嘲讽", "守护", StringComparison.Ordinal)
+            .Replace("系命", "汲取", StringComparison.Ordinal);
         c.ArtSource = (c.ArtSource ?? "").Trim();
         c.FusionMaterials = (c.FusionMaterials ?? new()).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToList();
         c.FusionRules = (c.FusionRules ?? new()).Where(r => r != null && r.Count > 0).ToList();

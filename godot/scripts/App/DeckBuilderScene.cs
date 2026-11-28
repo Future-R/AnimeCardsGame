@@ -51,7 +51,11 @@ public partial class DeckBuilderScene : Control
 
         if (capMode == "inspect")
         {
-            var sample = GameApp.Db.FindByName("青眼白龙") ?? GameApp.Db.All[0];
+            // 先打开另一张卡再切换到目标卡，严格验证多次切换检视时文本框绝不移位或溢出！
+            _inspectOverlay.ShowCard(GameApp.Db.FindByName("青眼白龙") ?? GameApp.Db.All[0]);
+            _inspectOverlay.HideOverlay();
+            string targetName = System.Environment.GetEnvironmentVariable("DECK_INSPECT_CARD") ?? "哥布林暴发户";
+            var sample = GameApp.Db.FindByName(targetName) ?? GameApp.Db.All[0];
             _inspectOverlay.ShowCard(sample);
         }
 
@@ -354,113 +358,16 @@ public partial class DeckBuilderScene : Control
 
     private Control CreatePopCardTile(CardDef card, int countInDeck)
     {
-        Color rarityCol = StudioMaterials.GetRarityColor(card.Rarity);
-        Color cardBg = card.Rarity switch
+        var tile = new StyledCard2D(card, Card2DPreset.CollectionTile, countBadge: countInDeck)
         {
-            Rarity.Legendary => new Color("221B0A"),
-            Rarity.Epic => new Color("211029"),
-            Rarity.Rare => new Color("0E1E30"),
-            _ => StudioMaterials.InkBlack,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        int borderW = card.Rarity == Rarity.Common ? 4 : 6;
-
-        var tile = new PanelContainer { CustomMinimumSize = new Vector2(246f, 336f), MouseFilter = MouseFilterEnum.Pass };
-        tile.AddThemeStyleboxOverride("panel", MakeBoxStyle(cardBg, rarityCol, 14, pad: 8, borderWidth: borderW));
-
-        var vbox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        vbox.AddThemeConstantOverride("separation", 4);
-        tile.AddChild(vbox);
-
-        // 1:1 纯净正方形卡图容器（卡图上不再压稀有度文字或标签，仅保留左上费用与右上携带数）
-        var artHolder = new Control { CustomMinimumSize = new Vector2(226f, 218f), MouseFilter = MouseFilterEnum.Ignore };
-        vbox.AddChild(artHolder);
-
-        var texRect = new TextureRect
-        {
-            Texture = AcrylicActors.LoadCardArt(card.Art),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            AnchorRight = 1f,
-            AnchorBottom = 1f,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        artHolder.AddChild(texRect);
-
-        var costPill = MakeBadgeLabel(card.Cost.ToString(), StudioMaterials.PopBlue, Colors.White, 42f, height: 34f, fontSize: 21);
-        costPill.Position = new Vector2(6f, 6f);
-        artHolder.AddChild(costPill);
-
-        if (countInDeck > 0)
-        {
-            var cntPill = MakeBadgeLabel($"×{countInDeck}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, 48f, height: 34f, fontSize: 20);
-            cntPill.Position = new Vector2(172f, 6f);
-            artHolder.AddChild(cntPill);
-        }
-
-        // 卡图外第 1 层：炉石/影之诗式中央镶嵌彩色稀有度宝石分隔线
-        var gemRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
-        gemRow.AddThemeConstantOverride("separation", 6);
-        vbox.AddChild(gemRow);
-
-        gemRow.AddChild(new ColorRect { Color = new Color("334155"), CustomMinimumSize = new Vector2(72f, 2f), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
-        gemRow.AddChild(new RarityGem2D(card.Rarity, new Vector2(44f, 18f)));
-        gemRow.AddChild(new ColorRect { Color = new Color("334155"), CustomMinimumSize = new Vector2(72f, 2f), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
-
-        // 卡图外第 2 层：卡牌名称
-        var nameLbl = new Label
-        {
-            Text = card.Name,
-            ClipText = true,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        nameLbl.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        nameLbl.AddThemeFontSizeOverride("font_size", 19);
-        nameLbl.AddThemeColorOverride("font_color", card.Rarity == Rarity.Legendary ? StudioMaterials.PopYellow : Colors.White);
-        vbox.AddChild(nameLbl);
-
-        // 卡图外第 3 层：左侧种族/子类型标签 + 右侧随从攻血
-        var metaFooter = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, CustomMinimumSize = new Vector2(0f, 30f), MouseFilter = MouseFilterEnum.Ignore };
-        metaFooter.AddThemeConstantOverride("separation", 6);
-        vbox.AddChild(metaFooter);
-
-        string outsideTag = card.Tribes.Count > 0
-            ? string.Join("·", card.Tribes.Select(BattleScene.FormatTribeZh))
-            : card.IsFusion ? "融合"
-            : card.Type == CardType.Minion ? ""
-            : card.SpellKind == SpellKind.Trap ? "陷阱"
-            : card.SpellKind == SpellKind.Amulet ? $"护符{card.Durability}"
-            : "法术";
-        if (outsideTag.Length > 0)
-        {
-            Color tagBg = card.Tribes.Count > 0 ? new Color("172A45") : new Color("1E293B");
-            Color tagFg = card.Tribes.Count > 0 ? new Color("7DD3FC") : new Color("CBD5E1");
-            float tagW = Math.Max(58f, outsideTag.Length * 20f + 18f);
-            metaFooter.AddChild(MakeBadgeLabel(outsideTag, tagBg, tagFg, tagW, height: 28f, fontSize: 16));
-        }
-
-        metaFooter.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
-
-        if (card.Type == CardType.Minion && !card.IsFusion)
-        {
-            metaFooter.AddChild(MakeBadgeLabel($"{card.Attack}/{card.Health}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, 64f, height: 28f, fontSize: 18));
-        }
-
-        // 透明交互层：短按加牌，长按（或右键）弹出二级卡牌检视遮罩
-        var clickOverlay = new Control
-        {
-            AnchorRight = 1f,
-            AnchorBottom = 1f,
-            MouseFilter = MouseFilterEnum.Pass,
-        };
-        clickOverlay.MouseEntered += () => ShowCardDetail(card);
-        _inspectOverlay.BindCardControl(clickOverlay, () => card, onShortClick: () =>
+        tile.MouseEntered += () => ShowCardDetail(card);
+        _inspectOverlay.BindCardControl(tile, () => card, onShortClick: () =>
         {
             ShowCardDetail(card);
             TryAddCard(card);
         });
-        tile.AddChild(clickOverlay);
         return tile;
     }
 
@@ -552,7 +459,7 @@ public partial class DeckBuilderScene : Control
         if (card.Type == CardType.Minion && !card.IsFusion)
             metaParts.Add($"{card.Attack}/{card.Health}");
 
-        _detailTitle.Text = $"{card.Name}  （{string.Join(" · ", metaParts)}）  · 长按卡牌可放大检视";
+        _detailTitle.Text = $"{card.Name}  （{string.Join(" · ", metaParts)}）";
         _detailTitle.AddThemeColorOverride("font_color",
             card.Rarity == Rarity.Common ? Colors.White : StudioMaterials.GetRarityColor(card.Rarity));
 

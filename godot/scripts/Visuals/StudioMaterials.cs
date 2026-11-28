@@ -44,7 +44,10 @@ public static class StudioMaterials
     };
 
     private static readonly Dictionary<uint, StandardMaterial3D> BadgeFillCache = new();
+    private static readonly Dictionary<uint, StandardMaterial3D> AnodizedMetalCache = new();
     private static readonly Dictionary<Rarity, StandardMaterial3D> EdgeCache = new();
+    private static readonly Dictionary<Rarity, StandardMaterial3D> CrystalGemMatCache = new();
+    private static StandardMaterial3D? _crystalBezelMat;
     private static StandardMaterial3D? _clearFaceNoRefract;
     private static StandardMaterial3D? _clearFaceRefract;
     private static StandardMaterial3D? _echoBlueFaceNoRefract;
@@ -230,10 +233,75 @@ public static class StudioMaterials
         return new StandardMaterial3D
         {
             AlbedoColor = color,
-            Metallic = 0.04f,
+            Metallic = 0.06f,
             Roughness = roughness,
         };
     }
+
+    /// <summary>阳极氧化拉丝金属材质（用于高精致度 3D 卡框内衬、徽章包边与底座金属环，带真实受光高光）。</summary>
+    public static StandardMaterial3D CreateAnodizedMetal(Color color, float emissionEnergy = 0.10f)
+    {
+        uint key = color.ToRgba32() ^ (uint)Mathf.RoundToInt(emissionEnergy * 1000f);
+        if (AnodizedMetalCache.TryGetValue(key, out var cached)) return cached;
+
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = color,
+            Metallic = 0.52f,
+            MetallicSpecular = 0.65f,
+            Roughness = 0.24f,
+            EmissionEnabled = emissionEnergy > 0.001f,
+            Emission = color,
+            EmissionEnergyMultiplier = emissionEnergy,
+        };
+        AnodizedMetalCache[key] = mat;
+        return mat;
+    }
+
+    /// <summary>3D 多面体切割稀有度水晶专用折光材质（融合切面明暗顶点色 + 高光清漆层 + 宝石内发光）。</summary>
+    public static StandardMaterial3D CreateCrystalGemMaterial(Rarity rarity)
+    {
+        if (CrystalGemMatCache.TryGetValue(rarity, out var cached)) return cached;
+
+        Color emitCol = rarity == Rarity.Common ? new Color("E2E8F0") : GetRarityColor(rarity);
+        float emitEnergy = rarity switch
+        {
+            Rarity.Legendary => 0.12f,
+            Rarity.Epic => 0.09f,
+            Rarity.Rare => 0.08f,
+            _ => 0.03f,
+        };
+
+        var mat = new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            AlbedoColor = Colors.White,
+            Metallic = 0.22f,
+            MetallicSpecular = 0.92f,
+            Roughness = 0.12f,
+            ClearcoatEnabled = true,
+            Clearcoat = 1.0f,
+            ClearcoatRoughness = 0.04f,
+            EmissionEnabled = true,
+            Emission = emitCol,
+            EmissionEnergyMultiplier = emitEnergy,
+            RimEnabled = true,
+            Rim = 0.25f,
+            RimTint = 0.35f,
+        };
+        CrystalGemMatCache[rarity] = mat;
+        return mat;
+    }
+
+    public static StandardMaterial3D CreateCrystalBezelMaterial() =>
+        _crystalBezelMat ??= new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            AlbedoColor = Colors.White,
+            Metallic = 0.62f,
+            MetallicSpecular = 0.80f,
+            Roughness = 0.22f,
+        };
 
     public static StandardMaterial3D CreateFrostedAcrylic(Color tint, float alpha = 0.68f, int renderPriority = 1)
     {
@@ -343,26 +411,46 @@ public static class StudioMaterials
         ulong key = ((ulong)accentA.ToRgba32() << 32) | accentB.ToRgba32();
         if (CardBackCache.TryGetValue(key, out var cached)) return cached;
 
-        const int sz = 256;
+        // 512x512 抗锯齿矢量级收藏卡背（深邃午夜蓝底 + 双层流金几何线框 + 中央星芒罗盘徽记，彻底消除斜纹像素锯齿）
+        const int sz = 512;
         var img = Image.CreateEmpty(sz, sz, false, Image.Format.Rgba8);
-        var bg = InkBlack;
+        var bgCenter = new Color("162038");
+        var bgEdge = new Color("0A0F1C");
+        var goldTrim = new Color("E2C074");
+
         for (int y = 0; y < sz; y++)
         {
+            float ny = (y + 0.5f) / sz * 2f - 1f;
             for (int x = 0; x < sz; x++)
             {
-                var c = bg;
-                int diag = x + y;
-                if (diag is > 135 and < 180) c = accentA;
-                else if (diag is > 190 and < 218) c = accentB;
-                else if (diag > 235)
-                {
-                    float dx = (x % 18) - 9f, dy = (y % 18) - 9f;
-                    if (dx * dx + dy * dy < 18f) c = accentA;
-                }
+                float nx = (x + 0.5f) / sz * 2f - 1f;
+                float radial = Mathf.Clamp(Mathf.Sqrt(nx * nx + ny * ny) * 0.85f, 0f, 1f);
+                var c = bgCenter.Lerp(bgEdge, radial);
 
-                bool border = x is >= 10 and <= 17 || x is >= sz - 18 and <= sz - 11
-                    || y is >= 10 and <= 17 || y is >= sz - 18 and <= sz - 11;
-                if (border) c = Colors.White;
+                // 细腻暗纹斜格
+                float grid = Mathf.Abs(Mathf.Sin((nx + ny) * 18f)) * Mathf.Abs(Mathf.Sin((nx - ny) * 18f));
+                c = c.Lerp(accentA.Darkened(0.55f), grid * 0.14f);
+
+                // 中央抗锯齿双层星芒菱形纹章
+                float diamond = Mathf.Abs(nx) + Mathf.Abs(ny);
+                float outerRing = 1f - Mathf.SmoothStep(0.012f, 0.024f, Mathf.Abs(diamond - 0.56f));
+                float innerRing = 1f - Mathf.SmoothStep(0.010f, 0.022f, Mathf.Abs(diamond - 0.36f));
+                float coreFill = 1f - Mathf.SmoothStep(0.18f, 0.20f, diamond);
+                float starCross = (1f - Mathf.SmoothStep(0.015f, 0.032f, Mathf.Abs(nx))) * (1f - Mathf.SmoothStep(0.42f, 0.52f, Mathf.Abs(ny)))
+                                + (1f - Mathf.SmoothStep(0.015f, 0.032f, Mathf.Abs(ny))) * (1f - Mathf.SmoothStep(0.42f, 0.52f, Mathf.Abs(nx)));
+
+                c = c.Lerp(accentB, outerRing * 0.82f);
+                c = c.Lerp(accentA, innerRing * 0.90f);
+                c = c.Lerp(goldTrim, Mathf.Clamp(starCross, 0f, 1f) * 0.78f);
+                c = c.Lerp(accentA.Lightened(0.28f), coreFill * 0.92f);
+
+                // 外圈双层精密边框
+                float boxDist = Mathf.Max(Mathf.Abs(nx), Mathf.Abs(ny));
+                float outerBorder = 1f - Mathf.SmoothStep(0.010f, 0.020f, Mathf.Abs(boxDist - 0.90f));
+                float innerBorder = 1f - Mathf.SmoothStep(0.007f, 0.016f, Mathf.Abs(boxDist - 0.83f));
+                c = c.Lerp(goldTrim, outerBorder * 0.92f);
+                c = c.Lerp(accentA, innerBorder * 0.65f);
+
                 img.SetPixel(x, y, c);
             }
         }
@@ -372,10 +460,11 @@ public static class StudioMaterials
         {
             AlbedoTexture = backTex,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-            Roughness = 0.35f,
+            Metallic = 0.18f,
+            Roughness = 0.30f,
             EmissionEnabled = true,
             EmissionTexture = backTex,
-            EmissionEnergyMultiplier = 0.12f,
+            EmissionEnergyMultiplier = 0.08f,
         };
         CardBackCache[key] = mat;
         return mat;
@@ -385,72 +474,90 @@ public static class StudioMaterials
     {
         if (_playmatMaterial != null) return _playmatMaterial;
 
-        const int w = 1024, h = 512;
+        // 2048x1024 高清抗锯齿竞技桌垫（温润珍珠白微暗角 + 平滑几何阵营饰带 + 精密线框 + 中场星环中线）
+        const int w = 2048, h = 1024;
         var img = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
-        var baseWhite = new Color("DCE4F2");
-        var cyanDot = new Color("4AD4F5");
-        var pinkDot = new Color("F56B9A");
-        var yellowStripe = PopYellow;
-        var cyanStripe = TeamACyan;
-        var pinkStripe = TeamBMagenta;
-        var ink = InkBlack;
+        var centerPearl = new Color("EAEFF7");
+        var edgeSlate = new Color("D5DFEE");
+        var enemyTint = new Color("F4DCE6");
+        var allyTint = new Color("D7EEFA");
+        var lineSlate = new Color("8FA1BE");
+        var frameDark = new Color("1E293B");
+        var goldAccent = new Color("EAB308");
 
         for (int y = 0; y < h; y++)
         {
-            float ny = (float)y / h;
+            float ny = (y + 0.5f) / h;
+            float sy = ny * 2f - 1f;
             for (int x = 0; x < w; x++)
             {
-                float nx = (float)x / w;
-                var col = baseWhite;
+                float nx = (x + 0.5f) / w;
+                float sx = nx * 2f - 1f;
 
-                if (ny < 0.45f) col = col.Lerp(new Color("F5D8E4"), 0.34f);
-                else if (ny > 0.55f) col = col.Lerp(new Color("D2ECFA"), 0.38f);
+                float vig = Mathf.Clamp((sx * sx * 0.55f + sy * sy * 0.75f), 0f, 1f);
+                var col = centerPearl.Lerp(edgeSlate, vig);
 
-                const int cell = 20;
-                float cx = (x % cell) - cell * 0.5f + 0.5f;
-                float cy = (y % cell) - cell * 0.5f + 0.5f;
-                float dist = Mathf.Sqrt(cx * cx + cy * cy);
+                // 南北半场柔和冷暖分区氛围色
+                float topBlend = 1f - Mathf.SmoothStep(0.18f, 0.48f, ny);
+                float botBlend = Mathf.SmoothStep(0.52f, 0.82f, ny);
+                col = col.Lerp(enemyTint, topBlend * 0.24f);
+                col = col.Lerp(allyTint, botBlend * 0.26f);
 
-                float topIntensity = Mathf.Clamp(1.15f - (nx * 1.35f + ny * 1.55f), 0f, 1f);
-                float botIntensity = Mathf.Clamp(1.15f - ((1f - nx) * 1.35f + (1f - ny) * 1.55f), 0f, 1f);
-                if (topIntensity > 0.05f && dist < topIntensity * 7.2f)
-                    col = pinkDot;
-                else if (botIntensity > 0.05f && dist < botIntensity * 7.2f)
-                    col = cyanDot;
+                // 极细腻微网点肌理（克制低对比，不喧宾夺主）
+                const float cell = 32f;
+                float gx = (x % cell) - cell * 0.5f;
+                float gy = (y % cell) - cell * 0.5f;
+                float gDist = Mathf.Sqrt(gx * gx + gy * gy);
+                float cornerFade = Mathf.Clamp(vig * 1.1f - 0.15f, 0f, 1f);
+                float dotMask = (1f - Mathf.SmoothStep(2.2f, 3.8f, gDist)) * cornerFade;
+                col = col.Lerp(ny < 0.5f ? new Color("E08BB0") : new Color("6CC5E8"), dotMask * 0.25f);
 
-                int sumXY = x + y;
-                if (sumXY < 135) col = pinkStripe;
-                else if (sumXY is >= 135 and < 148) col = ink;
-                else if (sumXY is >= 148 and < 190) col = yellowStripe;
-                else if (sumXY is >= 190 and < 200) col = ink;
+                // 左上与右下平滑抗锯齿几何斜切饰带（彻底告别锯齿色块）
+                float tlDiag = nx * 2.0f + ny;
+                float tlPink = 1f - Mathf.SmoothStep(0.24f, 0.245f, tlDiag);
+                float tlGold = (1f - Mathf.SmoothStep(0.258f, 0.263f, tlDiag)) * Mathf.SmoothStep(0.245f, 0.250f, tlDiag);
+                col = col.Lerp(new Color("E11D48"), tlPink * 0.82f);
+                col = col.Lerp(goldAccent, tlGold * 0.90f);
 
-                int revSum = (w - 1 - x) + (h - 1 - y);
-                if (revSum < 135) col = cyanStripe;
-                else if (revSum is >= 135 and < 148) col = ink;
-                else if (revSum is >= 148 and < 190) col = yellowStripe;
-                else if (revSum is >= 190 and < 200) col = ink;
+                float brDiag = (1f - nx) * 2.0f + (1f - ny);
+                float brCyan = 1f - Mathf.SmoothStep(0.24f, 0.245f, brDiag);
+                float brGold = (1f - Mathf.SmoothStep(0.258f, 0.263f, brDiag)) * Mathf.SmoothStep(0.245f, 0.250f, brDiag);
+                col = col.Lerp(new Color("0284C7"), brCyan * 0.82f);
+                col = col.Lerp(goldAccent, brGold * 0.90f);
 
-                if (Mathf.Abs(y - h / 2) <= 2 && ((x / 24) % 2 == 0) && x is > 70 and < w - 70)
-                    col = new Color("7D8EB0");
+                // 中场精细分界线与中央菱环徽标
+                float centerDistY = Mathf.Abs(y - h * 0.5f);
+                if (nx is > 0.05f and < 0.95f)
+                {
+                    float midLine = 1f - Mathf.SmoothStep(1.2f, 2.8f, centerDistY);
+                    float dash = Mathf.SmoothStep(-0.2f, 0.2f, Mathf.Sin(nx * 90f));
+                    col = col.Lerp(lineSlate, midLine * (0.35f + 0.55f * dash));
+                }
 
-                bool frame = (x is >= 14 and <= 21 && y is >= 12 and <= h - 13)
-                    || (x is >= w - 22 and <= w - 15 && y is >= 12 and <= h - 13)
-                    || (y is >= 12 and <= 19 && x is >= 14 and <= w - 15)
-                    || (y is >= h - 20 and <= h - 13 && x is >= 14 and <= w - 15);
-                if (frame) col = ink;
+                float cdx = Mathf.Abs(nx - 0.5f) * 2.0f;
+                float cdy = Mathf.Abs(ny - 0.5f);
+                float cDiamond = cdx + cdy;
+                float emblemRing = 1f - Mathf.SmoothStep(0.003f, 0.006f, Mathf.Abs(cDiamond - 0.065f));
+                col = col.Lerp(lineSlate, emblemRing * 0.70f);
+
+                // 双层精密内嵌金属感外框线
+                float edgePx = Mathf.Min(Mathf.Min(x, w - 1 - x), Mathf.Min(y, h - 1 - y));
+                float outerLine = 1f - Mathf.SmoothStep(2.5f, 4.5f, Mathf.Abs(edgePx - 26f));
+                float innerLine = 1f - Mathf.SmoothStep(1.2f, 2.6f, Mathf.Abs(edgePx - 38f));
+                col = col.Lerp(frameDark, outerLine * 0.88f);
+                col = col.Lerp(lineSlate, innerLine * 0.55f);
 
                 img.SetPixel(x, y, col);
             }
         }
         img.GenerateMipmaps();
 
-        // 哑光缎面桌垫：关闭 Clearcoat（消除高光过曝与移动端 Vulkan FP16 反射 NaN 巨型黑块）
         _playmatMaterial = new StandardMaterial3D
         {
             AlbedoTexture = ImageTexture.CreateFromImage(img),
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-            Roughness = 0.56f,
-            MetallicSpecular = 0.16f,
+            Roughness = 0.50f,
+            MetallicSpecular = 0.20f,
             ClearcoatEnabled = false,
         };
         return _playmatMaterial;

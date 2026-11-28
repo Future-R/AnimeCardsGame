@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using CardGame.Core.Data;
 using Godot;
 
 namespace AnimeCardsGame.Visuals;
@@ -108,6 +110,210 @@ public static class AcrylicSlabMesh
         }
         st.GenerateTangents();
         return st.Commit();
+    }
+
+    private static readonly Dictionary<Rarity, ArrayMesh> CrystalGemCache = new();
+    private static readonly Dictionary<Rarity, ArrayMesh> CrystalBezelCache = new();
+
+    /// <summary>生成四阶稀有度专属 3D 多面体切割水晶模型（独立三角面法线 + 切面明暗顶点色，立体折光棱角分明）。</summary>
+    public static ArrayMesh CreateCrystalGem(Rarity rarity)
+    {
+        if (CrystalGemCache.TryGetValue(rarity, out var cached)) return cached;
+
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+
+        Color baseCol = rarity switch
+        {
+            Rarity.Common => new Color("94A3B8"),
+            Rarity.Rare => new Color("0EA5E9"),
+            Rarity.Epic => new Color("A855F7"),
+            _ => new Color("F59E0B"),
+        };
+
+        switch (rarity)
+        {
+            case Rarity.Common:
+            {
+                // 普通：8 切面银白石英立体多面体水晶（陡峭折光冠面，棱线分明）
+                BuildCrownTableCrystal(st, sides: 8, rx: 0.110f, ry: 0.110f, zBase: 0.006f, zTable: 0.038f, zApex: 0.080f, tableScale: 0.50f, twistRad: Mathf.Pi / 8f, baseCol);
+                break;
+            }
+            case Rarity.Rare:
+            {
+                // 稀有：8 切面电光蓝棱形蓝宝石（修长菱形轮廓 + 高耸折光冠锥）
+                var girdle = new Vector2[]
+                {
+                    new( 0.000f, +0.165f),
+                    new(-0.088f, +0.076f),
+                    new(-0.146f,  0.000f),
+                    new(-0.088f, -0.076f),
+                    new( 0.000f, -0.165f),
+                    new(+0.088f, -0.076f),
+                    new(+0.146f,  0.000f),
+                    new(+0.088f, +0.076f),
+                };
+                BuildCustomRingCrystal(st, girdle, zBase: 0.006f, zTable: 0.042f, zApex: 0.092f, tableScale: 0.46f, baseCol);
+                break;
+            }
+            case Rarity.Epic:
+            {
+                // 史诗：12 切面祖母绿阶梯六方紫水晶（六角宽肩 + 高耸六棱冠锥）
+                var girdle = new Vector2[]
+                {
+                    new( 0.000f, +0.165f),
+                    new(-0.140f, +0.085f),
+                    new(-0.140f, -0.085f),
+                    new( 0.000f, -0.165f),
+                    new(+0.140f, -0.085f),
+                    new(+0.140f, +0.085f),
+                };
+                BuildCustomRingCrystal(st, girdle, zBase: 0.006f, zTable: 0.044f, zApex: 0.096f, tableScale: 0.48f, baseCol);
+                break;
+            }
+            default:
+            {
+                // 传说：16 切面皇家八芒星冠金钻（交替星芒外尖与内谷，直达高耸八棱金钻星尖）
+                const int pts = 8;
+                var starRing = new Vector2[pts];
+                for (int i = 0; i < pts; i++)
+                {
+                    float a = Mathf.Pi * 0.5f + i * Mathf.Tau / pts; // 逆时针（CCW），0号朝上
+                    float r = (i % 2 == 0) ? 0.186f : 0.108f;
+                    float stretchX = (i == 2 || i == 6) ? 1.12f : 1.0f;
+                    starRing[i] = new Vector2(Mathf.Cos(a) * r * stretchX, Mathf.Sin(a) * r);
+                }
+                BuildCustomRingCrystal(st, starRing, zBase: 0.008f, zTable: 0.046f, zApex: 0.104f, tableScale: 0.40f, baseCol, brightStarApex: true);
+                break;
+            }
+        }
+
+        st.GenerateTangents();
+        var mesh = st.Commit();
+        CrystalGemCache[rarity] = mesh;
+        return mesh;
+    }
+
+    /// <summary>生成承托 3D 稀有度水晶的立体斜切金属镶座。</summary>
+    public static ArrayMesh CreateCrystalBezel(Rarity rarity)
+    {
+        if (CrystalBezelCache.TryGetValue(rarity, out var cached)) return cached;
+
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        Color bezelCol = rarity == Rarity.Legendary ? new Color("92400E") : new Color("090D16");
+
+        Vector2[] ring = rarity switch
+        {
+            Rarity.Common => BuildRegularCcwPolygon(8, 0.125f, 0.125f),
+            Rarity.Rare => new Vector2[]
+            {
+                new(0f, +0.180f), new(-0.100f, +0.086f), new(-0.162f, 0f), new(-0.100f, -0.086f),
+                new(0f, -0.180f), new(+0.100f, -0.086f), new(+0.162f, 0f), new(+0.100f, +0.086f),
+            },
+            Rarity.Epic => new Vector2[]
+            {
+                new(0f, +0.182f), new(-0.154f, +0.095f), new(-0.154f, -0.095f),
+                new(0f, -0.182f), new(+0.154f, -0.095f), new(+0.154f, +0.095f),
+            },
+            _ => new Vector2[]
+            {
+                new(0f, +0.202f), new(-0.085f, +0.090f), new(-0.222f, 0f), new(-0.085f, -0.090f),
+                new(0f, -0.202f), new(+0.085f, -0.090f), new(+0.222f, 0f), new(+0.085f, +0.090f),
+            },
+        };
+
+        BuildCustomRingCrystal(st, ring, zBase: -0.012f, zTable: 0.012f, zApex: 0.012f, tableScale: 0.86f, bezelCol);
+        st.GenerateTangents();
+        var mesh = st.Commit();
+        CrystalBezelCache[rarity] = mesh;
+        return mesh;
+    }
+
+    private static Vector2[] BuildRegularCcwPolygon(int sides, float rx, float ry, float twistRad = 0f)
+    {
+        var pts = new Vector2[sides];
+        for (int i = 0; i < sides; i++)
+        {
+            float a = Mathf.Pi * 0.5f + i * Mathf.Tau / sides + twistRad;
+            pts[i] = new Vector2(Mathf.Cos(a) * rx, Mathf.Sin(a) * ry);
+        }
+        return pts;
+    }
+
+    private static void BuildCrownTableCrystal(
+        SurfaceTool st, int sides, float rx, float ry, float zBase, float zTable, float zApex, float tableScale, float twistRad, Color baseCol)
+    {
+        var girdle = BuildRegularCcwPolygon(sides, rx, ry, twistRad);
+        BuildCustomRingCrystal(st, girdle, zBase, zTable, zApex, tableScale, baseCol);
+    }
+
+    private static void BuildCustomRingCrystal(
+        SurfaceTool st,
+        Vector2[] ccwGirdle,
+        float zBase,
+        float zTable,
+        float zApex,
+        float tableScale,
+        Color baseCol,
+        bool brightStarApex = false)
+    {
+        int n = ccwGirdle.Length;
+        var G = new Vector3[n];
+        var T = new Vector3[n];
+        for (int i = 0; i < n; i++)
+        {
+            G[i] = new Vector3(ccwGirdle[i].X, ccwGirdle[i].Y, zBase);
+            T[i] = new Vector3(ccwGirdle[i].X * tableScale, ccwGirdle[i].Y * tableScale, zTable);
+        }
+        Vector3 apex = new(0f, 0f, zApex);
+        Vector3 lightDir = new Vector3(-0.62f, +0.58f, +0.52f).Normalized();
+
+        for (int i = 0; i < n; i++)
+        {
+            int next = (i + 1) % n;
+            Vector3 mid = (T[i] + T[next] + G[next] + G[i]) * 0.25f;
+            Vector3 desiredOut = new Vector3(mid.X, mid.Y, Mathf.Max(0.25f, zTable - zBase)).Normalized();
+            EmitOutwardFacet(st, T[i], T[next], G[next], desiredOut, baseCol, lightDir);
+            EmitOutwardFacet(st, T[i], G[next], G[i], desiredOut, baseCol, lightDir);
+        }
+
+        // 顶部高耸冠锥切面：保留浓郁宝石本色，依靠陡峭法线差异产生强烈多面体折光明暗对比
+        Color crownCol = brightStarApex ? baseCol.Lightened(0.14f) : baseCol;
+        for (int i = 0; i < n; i++)
+        {
+            int next = (i + 1) % n;
+            EmitOutwardFacet(st, apex, T[i], T[next], Vector3.Back, crownCol, lightDir, isCrownTop: true);
+        }
+    }
+
+    private static void EmitOutwardFacet(
+        SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 desiredDir, Color col, Vector3 lightDir, bool isCrownTop = false)
+    {
+        // 在 Godot SurfaceTool 中，正面（CW）满足 (c - a).Cross(b - a) 与外法线同向
+        Vector3 outN = (c - a).Cross(b - a);
+        if (outN.LengthSquared() < 1e-10f) return;
+        if (outN.Dot(desiredDir) < 0f)
+        {
+            (b, c) = (c, b);
+            outN = -outN;
+        }
+        outN = outN.Normalized();
+
+        float ndl = outN.Dot(lightDir);
+        Color shaded = ndl > 0.72f
+            ? col.Lightened(isCrownTop ? 0.56f : 0.48f)
+            : ndl > 0.36f
+                ? col.Lightened(0.22f)
+                : ndl > 0.0f
+                    ? col
+                    : ndl > -0.35f
+                        ? col.Darkened(0.24f)
+                        : col.Darkened(0.44f);
+
+        st.SetNormal(outN); st.SetColor(shaded); st.SetUV(new Vector2(0.5f, 0.0f)); st.AddVertex(a);
+        st.SetNormal(outN); st.SetColor(shaded); st.SetUV(new Vector2(0.0f, 1.0f)); st.AddVertex(b);
+        st.SetNormal(outN); st.SetColor(shaded); st.SetUV(new Vector2(1.0f, 1.0f)); st.AddVertex(c);
     }
 
     /// <summary>生成「守护」专用盾牌形倒角亚克力块（双材质面：Surface 0 正反平面，Surface 1 倒角与侧边）。</summary>

@@ -72,18 +72,20 @@ public class FusionMechanicTests
     }
 
     [Theory]
-    [InlineData("同胞英雄", "我方英雄", "我方英雄", 4, 2)]
-    [InlineData("炎之剑士", "火焰操纵者", "传说的剑豪", 6, 8)]
-    public void RealRecipes_AreFree_AndInheritMaterialsStats(string name, string first, string second, int attack, int health)
+    [InlineData("同胞英雄", "我方英雄", "我方英雄")]
+    [InlineData("炎之剑士", "火焰操纵者", "传说的剑豪")]
+    public void RealRecipes_AreFree_AndInheritMaterialsStats(string name, string first, string second)
     {
         var (engine, state) = Board();
         state.Players[0].Mana = 0;
         var material1 = Put(engine, state, first, Zone.Board, 0);
         var material2 = Put(engine, state, second, Zone.Board, 1);
+        int expectedAttack = engine.GetAttack(state, material1) + engine.GetAttack(state, material2);
+        int expectedHealth = engine.GetHealth(state, material1) + engine.GetHealth(state, material2);
         var fusion = Put(engine, state, name, Zone.ExtraDeck);
         Fuse(engine, state, fusion, 0, material1, material2);
-        Assert.Equal(attack, engine.GetAttack(state, fusion));
-        Assert.Equal(health, engine.GetHealth(state, fusion));
+        Assert.Equal(expectedAttack, engine.GetAttack(state, fusion));
+        Assert.Equal(expectedHealth, engine.GetHealth(state, fusion));
         Assert.Equal(0, state.Players[0].Mana);
         Assert.DoesNotContain(fusion.Id, state.Players[0].ExtraDeck);
         Assert.All(new[] { material1, material2 }, m => Assert.Equal(Zone.Graveyard, m.Zone));
@@ -141,10 +143,12 @@ public class FusionMechanicTests
         fire.Keywords |= KeywordFlags.Windfury;
         var sword = Put(engine, state, "传说的剑豪", Zone.Board, 1);
         sword.Damage = 1;
+        int expectedAtk = engine.GetAttack(state, fire) + engine.GetAttack(state, sword);
+        int expectedHp = engine.GetHealth(state, fire) + engine.GetHealth(state, sword);
         var fusion = Put(engine, state, "炎之剑士", Zone.ExtraDeck);
         Fuse(engine, state, fusion, 0, fire, sword);
-        Assert.Equal(8, engine.GetAttack(state, fusion));
-        Assert.Equal(8, engine.GetMaxHealth(state, fusion));
+        Assert.Equal(expectedAtk, engine.GetAttack(state, fusion));
+        Assert.Equal(expectedHp, engine.GetMaxHealth(state, fusion));
         Assert.Equal(0, fusion.Damage);
         Assert.True(engine.HasKeyword(state, fusion, KeywordFlags.Windfury));
         Assert.Equal(1, engine.GetSpellDamage(state, 0));
@@ -226,6 +230,8 @@ public class FusionMechanicTests
         var fire = Put(engine, state, "火焰操纵者", Zone.Board, 0);
         fire.Keywords |= KeywordFlags.Rush;
         var sword = Put(engine, state, "传说的剑豪", Zone.Board, 1);
+        int expectedBaseAtk = engine.GetAttack(state, fire) + engine.GetAttack(state, sword);
+        int expectedBaseHp = engine.GetHealth(state, fire) + engine.GetHealth(state, sword);
         var fusion = Put(engine, state, "炎之剑士", Zone.ExtraDeck);
         Fuse(engine, state, fusion, 0, fire, sword);
         fusion.Enchantments.Add(new Enchantment { AtkDelta = 7, HpDelta = 7 });
@@ -237,8 +243,8 @@ public class FusionMechanicTests
         engine.Effects.RunQueue(state, new List<GameEvent>());
         Assert.Equal(Zone.Hand, fusion.Zone);
         Assert.Equal(4, engine.GetCost(state, fusion));
-        Assert.Equal(6, engine.GetAttack(state, fusion));
-        Assert.Equal(8, engine.GetMaxHealth(state, fusion));
+        Assert.Equal(expectedBaseAtk, engine.GetAttack(state, fusion));
+        Assert.Equal(expectedBaseHp, engine.GetMaxHealth(state, fusion));
         Assert.True(engine.HasKeyword(state, fusion, KeywordFlags.Rush));
         state.Players[0].Mana = 3;
         Assert.NotNull(engine.Validate(state, new PlayCardCmd(0, fusion.Id, 0)));

@@ -46,18 +46,18 @@ public partial class BattleScene : Node3D
 
     private static readonly Dictionary<Keyword, string> KeywordGlossary = new()
     {
-        [Keyword.Taunt] = "守护：敌人必须先攻击具有守护的随从",
-        [Keyword.DivineShield] = "屏障：抵消下一次受到的伤害",
-        [Keyword.Rush] = "突袭：召唤当回合可攻击随从",
-        [Keyword.Charge] = "冲锋：召唤当回合可攻击任意目标",
-        [Keyword.Windfury] = "风怒：每回合可攻击两次",
-        [Keyword.Tradeable] = "可交易：拖至右侧牌库花 1 费洗回并抽 1 张",
+        [Keyword.Taunt] = "守护：角色必须优先攻击具有守护的敌人。",
+        [Keyword.DivineShield] = "屏障：免疫下一次伤害。",
+        [Keyword.Rush] = "突袭：召唤的回合可以攻击随从。",
+        [Keyword.Charge] = "冲锋：召唤的回合可以攻击。",
+        [Keyword.Windfury] = "2连击：每回合可以攻击2次。",
+        [Keyword.Tradeable] = "可交易：消耗 1 费洗回牌库并抽 1 张牌。",
         [Keyword.Echo] = "回响：打出后将1张复制置入手牌，该复制的法力消耗无法低于1，回合结束时消失。",
-        [Keyword.Immune] = "免疫：不会受到伤害",
-        [Keyword.Stealth] = "潜行：不能被敌方选为目标，攻击后失去潜行",
-        [Keyword.Deathtouch] = "死触：对随从造成伤害时，将其消灭",
-        [Keyword.Lifesteal] = "汲取：造成伤害时，为你的英雄回复等量生命值",
-        [Keyword.Spellproof] = "魔免：无法成为法术和英雄技能的目标",
+        [Keyword.Immune] = "免疫：不会受到伤害。",
+        [Keyword.Stealth] = "潜行：无法被对手选为攻击和效果对象。该随从攻击后失去潜行。",
+        [Keyword.Deathtouch] = "死触：对随从造成伤害后，将其消灭。",
+        [Keyword.Lifesteal] = "系命：造成伤害后，己方英雄恢复等量的生命。",
+        [Keyword.Spellproof] = "魔免：无法成为法术和英雄技能的目标。",
     };
 
     private CardDatabase _db = null!;
@@ -288,6 +288,13 @@ public partial class BattleScene : Node3D
             _turnOrderAutoTimer = -1f;
             return;
         }
+        if (mode == "m12_mulligan")
+        {
+            _turnOrderOverlay.Visible = false;
+            _turnOrderAutoTimer = -1f;
+            SyncPopupsWithState();
+            return;
+        }
         _turnOrderOverlay.Visible = false;
         _turnOrderAutoTimer = -1f;
 
@@ -480,9 +487,19 @@ public partial class BattleScene : Node3D
                 OpenFusionInspector();
             else if (System.Environment.GetEnvironmentVariable("OPEN_INSPECT_OVERLAY") == "1")
             {
-                m0.Enchantments.Add(new Enchantment { Id = st2.NextEnchantmentId++, AtkDelta = 3, HpDelta = 3, GrantedKeywords = KeywordFlags.DivineShield | KeywordFlags.Spellproof });
+                // 精准复现多素材融合随从（炎之剑士 = 火焰操纵者 + 传说的剑豪）检视场景，验证长继承文本自适应与关键词分框
+                var flameDef = _db.FindByName("炎之剑士")!;
+                var matA = _db.FindByName("火焰操纵者")!;
+                var matB = _db.FindByName("传说的剑豪")!;
+                var flameEnt = eng.CreateCardEntity(st2, flameDef, 0, Zone.Board);
+                flameEnt.BaseAtk = 6;
+                flameEnt.BaseHp = 12;
+                flameEnt.InheritedCardIds.Add(matA.Id);
+                flameEnt.InheritedCardIds.Add(matB.Id);
+                flameEnt.SlotIndex = 4;
+                st2.Players[0].MinionSlots[4] = flameEnt.Id;
                 RebuildAllVisuals();
-                _inspectOverlay.ShowCard(_db.Get(m0.CardId), st2, eng, m0);
+                _inspectOverlay.ShowCard(flameDef, st2, eng, flameEnt);
             }
         }
         else if (mode == "m7_showcase")
@@ -1599,59 +1616,13 @@ public partial class BattleScene : Node3D
 
     private Control CreateGraveyardCardTile(CardDef card, int? curAtk, int? curMaxHp)
     {
-        Color border = StudioMaterials.GetRarityColor(card.Rarity);
-
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(236f, 282f) };
-        panel.AddThemeStyleboxOverride("panel", MakePopBox(StudioMaterials.InkBlack, border, pad: 8));
-
-        var vbox = new VBoxContainer();
-        vbox.AddThemeConstantOverride("separation", 6);
-        panel.AddChild(vbox);
-
-        var artHolder = new Control { CustomMinimumSize = new Vector2(216f, 216f) };
-        vbox.AddChild(artHolder);
-
-        artHolder.AddChild(new TextureRect
+        var tile = new StyledCard2D(card, Card2DPreset.CollectionTile, overrideAtk: curAtk, overrideHp: curMaxHp)
         {
-            Texture = AcrylicActors.LoadCardArt(card.Art),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            AnchorRight = 1f, AnchorBottom = 1f,
-        });
-
-        var footer = new HBoxContainer();
-        footer.AddThemeConstantOverride("separation", 6);
-        vbox.AddChild(footer);
-
-        var nameLbl = new Label
-        {
-            Text = $"[{card.Cost}] {card.Name}",
-            ClipText = true,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
-        nameLbl.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        nameLbl.AddThemeFontSizeOverride("font_size", 19);
-        nameLbl.AddThemeColorOverride("font_color", Colors.White);
-        footer.AddChild(nameLbl);
-
-        if (card.Type == CardType.Minion && curAtk.HasValue && curMaxHp.HasValue)
-        {
-            int baseAtk = card.Attack ?? 0;
-            int baseHp = card.Health ?? 0;
-            bool buffed = curAtk.Value > baseAtk || curMaxHp.Value > baseHp;
-            bool debuffed = !buffed && (curAtk.Value < baseAtk || curMaxHp.Value < baseHp);
-            var statLbl = new Label { Text = $"{curAtk.Value}/{curMaxHp.Value}" };
-            statLbl.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-            statLbl.AddThemeFontSizeOverride("font_size", 20);
-            statLbl.AddThemeColorOverride("font_color", buffed ? StudioMaterials.PopGreen : debuffed ? StudioMaterials.PopRed : StudioMaterials.PopYellow);
-            footer.AddChild(statLbl);
-        }
-
-        var hoverBtn = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, AnchorRight = 1f, AnchorBottom = 1f };
-        hoverBtn.MouseEntered += () => UpdateGraveDetailText(card, curAtk, curMaxHp);
-        hoverBtn.Pressed += () => UpdateGraveDetailText(card, curAtk, curMaxHp);
-        panel.AddChild(hoverBtn);
-        return panel;
+        tile.MouseEntered += () => UpdateGraveDetailText(card, curAtk, curMaxHp);
+        _inspectOverlay.BindCardControl(tile, () => card, onShortClick: () => UpdateGraveDetailText(card, curAtk, curMaxHp));
+        return tile;
     }
 
     private void UpdateGraveDetailText(CardDef card, int? curAtk, int? curMaxHp)
@@ -2234,7 +2205,7 @@ public partial class BattleScene : Node3D
         if (handCount > 0 && st.Phase != GamePhase.Mulligan)
         {
             var legalCmds = isMyActiveMain ? eng.GetLegalCommands(st, 0) : new List<GameCommand>();
-            float totalSpan = Math.Min(11.4f, (handCount - 1) * 1.56f);
+            float totalSpan = Math.Min(11.8f, (handCount - 1) * 1.66f);
             for (int i = 0; i < handCount; i++)
             {
                 int cid = p0.Hand[i];
@@ -2394,14 +2365,17 @@ public partial class BattleScene : Node3D
 
         if (st.Phase == GamePhase.Mulligan && !st.Players[0].MulliganDone && !_turnOrderOverlay.Visible)
         {
-            _mulliganTitle.Text = st.FirstTeam == 0 ? "起手换牌 · 我方先手（3张）" : "起手换牌 · 我方后手（4张 + 幸运币）";
+            _mulliganTitle.Text = st.FirstTeam == 0 ? "起手换牌 · 我方先手" : "起手换牌 · 我方后手";
             _mulliganOverlay.Visible = true;
             ClearChildrenImmediate(_mulliganCardsRow);
             foreach (int cid in st.Players[0].Hand)
             {
-                var def = _session.Engine.GetCardDef(st.GetEntity(cid).CardId);
+                var cEnt = st.GetEntity(cid);
+                var def = _session.Engine.GetCardDef(cEnt.CardId);
                 bool tossed = _mulliganTossed.Contains(cid);
-                var btn = CreatePopupCardButton(def, tossed ? "↻ 换掉" : null);
+                int? atk = def.Type == CardType.Minion ? _session.Engine.GetAttack(st, cEnt) : null;
+                int? hp = def.Type == CardType.Minion ? _session.Engine.GetHealth(st, cEnt) : null;
+                var btn = CreatePopupCardButton(def, tossed ? "↻ 换掉" : null, _session.Engine.GetCost(st, cEnt), atk, hp);
                 _inspectOverlay.BindCardControl(btn, () => def, onShortClick: () =>
                 {
                     SoundManager.Play(this, SfxId.CardSelect);
@@ -2496,16 +2470,22 @@ public partial class BattleScene : Node3D
                 for (int i = 0; i < count; i++)
                 {
                     int optIdx = i;
+                    Entity? optEnt = pc.OptionEntityIds.Count > i && pc.OptionEntityIds[i] > 0
+                        ? st.TryGetEntity(pc.OptionEntityIds[i])
+                        : null;
                     CardDef def = pc.Kind == ChoiceKind.DiscardFromHand
                         ? _session.Engine.GetCardDef(st.GetEntity(pc.OptionEntityIds[i]).CardId)
                         : _session.Engine.GetCardDef(pc.OptionCardIds[i]);
-                    var btn = CreatePopupCardButton(def, null);
-                    btn.Pressed += () =>
+                    int? oCost = optEnt != null ? _session.Engine.GetCost(st, optEnt) : null;
+                    int? oAtk = optEnt != null && def.Type == CardType.Minion ? _session.Engine.GetAttack(st, optEnt) : null;
+                    int? oHp = optEnt != null && def.Type == CardType.Minion ? _session.Engine.GetHealth(st, optEnt) : null;
+                    var btn = CreatePopupCardButton(def, null, oCost, oAtk, oHp);
+                    _inspectOverlay.BindCardControl(btn, () => def, onShortClick: () =>
                     {
                         SoundManager.Play(this, SfxId.CardSelect);
                         _choiceOverlay.Visible = false;
                         _session.Submit(new ChooseCmd(0, optIdx));
-                    };
+                    });
                     _choiceCardsRow.AddChild(btn);
                 }
             }
@@ -2539,57 +2519,27 @@ public partial class BattleScene : Node3D
         }
     }
 
-    private Button CreatePopupCardButton(CardDef card, string? badgeOverlayText)
+    private Button CreatePopupCardButton(CardDef card, string? badgeOverlayText, int? overrideCost = null, int? overrideAtk = null, int? overrideHp = null)
     {
         var holder = new Button
         {
-            CustomMinimumSize = new Vector2(268f, 356f),
+            Flat = true,
+            CustomMinimumSize = new Vector2(244f, 368f),
             FocusMode = Control.FocusModeEnum.None,
         };
-        Color rCol = StudioMaterials.GetRarityColor(card.Rarity);
-        var style = MakePopBox(StudioMaterials.InkBlack, badgeOverlayText != null ? StudioMaterials.PopRed : rCol, pad: 10);
-        holder.AddThemeStyleboxOverride("normal", style);
-        holder.AddThemeStyleboxOverride("hover", style);
-        holder.AddThemeStyleboxOverride("pressed", style);
+        var emptyStyle = new StyleBoxEmpty();
+        holder.AddThemeStyleboxOverride("normal", emptyStyle);
+        holder.AddThemeStyleboxOverride("hover", emptyStyle);
+        holder.AddThemeStyleboxOverride("pressed", emptyStyle);
+        holder.AddThemeStyleboxOverride("disabled", emptyStyle);
 
-        var vbox = new VBoxContainer { AnchorRight = 1f, AnchorBottom = 1f, OffsetLeft = 10f, OffsetTop = 10f, OffsetRight = -10f, OffsetBottom = -10f, MouseFilter = Control.MouseFilterEnum.Ignore };
-        vbox.AddThemeConstantOverride("separation", 8);
-        holder.AddChild(vbox);
-
-        vbox.AddChild(new TextureRect
+        var view = new StyledCard2D(card, Card2DPreset.PopupChoice, overrideCost, overrideAtk, overrideHp, stampText: badgeOverlayText)
         {
-            Texture = AcrylicActors.LoadCardArt(card.Art),
-            CustomMinimumSize = new Vector2(240f, 240f),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        });
-
-        // 起手换牌与抉择弹窗通过边框颜色展现稀有度，不再附加冗余稀有度文字
-        var name = new Label
-        {
-            Text = badgeOverlayText != null ? $"{card.Name}  [{badgeOverlayText}]" : $"[{card.Cost}] {card.Name}",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            ClipText = true,
+            AnchorRight = 1f,
+            AnchorBottom = 1f,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        name.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        name.AddThemeFontSizeOverride("font_size", 22);
-        name.AddThemeColorOverride("font_color", badgeOverlayText != null ? StudioMaterials.PopRed : (card.Rarity == Rarity.Legendary ? StudioMaterials.PopYellow : Colors.White));
-        vbox.AddChild(name);
-
-        var desc = new Label
-        {
-            Text = card.Text,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            MaxLinesVisible = 2,
-            MouseFilter = Control.MouseFilterEnum.Ignore,
-        };
-        desc.AddThemeFontSizeOverride("font_size", 18);
-        desc.AddThemeColorOverride("font_color", new Color("CBD5E8"));
-        vbox.AddChild(desc);
-
+        holder.AddChild(view);
         return holder;
     }
 

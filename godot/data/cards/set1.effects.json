@@ -1,1734 +1,1737 @@
 {
-    "$tokens":  [
-                    {
-                        "id":  "S1-T01",
-                        "name":  "绵羊",
-                        "set":  "S1",
-                        "type":  "Minion",
-                        "rarity":  "Common",
-                        "cost":  1,
-                        "attack":  1,
-                        "health":  1,
-                        "tribes":  [
-
-                                   ],
-                        "keywords":  [
-                                         "Taunt"
-                                     ],
-                        "fusionMaterials":  [
-
-                                            ],
-                        "fusionRules":  [
-
-                                        ],
-                        "text":  "守护。",
-                        "art":  "res://assets/cards/S1-030.webp",
-                        "artSource":  "",
-                        "collectible":  false,
-                        "effects":  [
-
-                                    ]
-                    }
-                ],
-    "青眼白龙":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "Burst",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "GiveKeyword",
-                                                         "target":  {
-                                                                        "who":  "Self",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "keyword":  "DivineShield",
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     },
-                                                     {
-                                                         "op":  "Buff",
-                                                         "target":  {
-                                                                        "who":  "Self",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "atk":  3,
-                                                         "hp":  3,
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "青眼亚白龙":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "Battlecry",
-                                      "condition":  {
-                                                        "elementalChain":  false,
-                                                        "has":  {
-                                                                    "who":  "All",
-                                                                    "side":  "Friendly",
-                                                                    "zone":  "Hand",
-                                                                    "tribe":  "Dragon",
-                                                                    "excludeSelf":  false
-                                                                }
-                                                    },
-                                      "actions":  [
-                                                      {
-                                                          "op":  "GiveKeyword",
-                                                          "target":  {
-                                                                         "who":  "Self",
-                                                                         "excludeSelf":  false
-                                                                     },
-                                                          "keyword":  "Rush",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      },
-                                                      {
-                                                          "op":  "GiveKeyword",
-                                                          "target":  {
-                                                                         "who":  "Self",
-                                                                         "excludeSelf":  false
-                                                                     },
-                                                          "keyword":  "DivineShield",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "传说的白石":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  [
-                                                      "OnDiscard",
-                                                      "Deathrattle"
-                                                  ],
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Discover",
-                                                          "from":  {
-                                                                       "who":  "All",
-                                                                       "side":  "Friendly",
-                                                                       "zone":  "Deck",
-                                                                       "tribe":  "Dragon",
-                                                                       "excludeSelf":  false
-                                                                   },
-                                                          "then":  "AddCopyToHand",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "太古的白石":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  [
-                                                      "OnDiscard",
-                                                      "Deathrattle"
-                                                  ],
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Draw",
-                                                          "filter":  {
-                                                                         "who":  "All",
-                                                                         "tribe":  "Dragon",
-                                                                         "excludeSelf":  false
-                                                                     },
-                                                          "count":  1,
-                                                          "thenActions":  [
-                                                                              {
-                                                                                  "op":  "Buff",
-                                                                                  "if":  {
-                                                                                             "elementalChain":  false,
-                                                                                             "has":  {
-                                                                                                         "who":  "Drawn",
-                                                                                                         "nameContains":  "青眼",
-                                                                                                         "excludeSelf":  false
-                                                                                                     }
-                                                                                         },
-                                                                                  "target":  {
-                                                                                                 "who":  "Drawn",
-                                                                                                 "excludeSelf":  false
-                                                                                             },
-                                                                                  "atk":  0,
-                                                                                  "hp":  2,
-                                                                                  "spell":  false,
-                                                                                  "temporary":  false,
-                                                                                  "keepEnchantments":  false
-                                                                              },
-                                                                              {
-                                                                                  "op":  "GiveKeyword",
-                                                                                  "if":  {
-                                                                                             "elementalChain":  false,
-                                                                                             "has":  {
-                                                                                                         "who":  "Drawn",
-                                                                                                         "nameContains":  "青眼",
-                                                                                                         "excludeSelf":  false
-                                                                                                     }
-                                                                                         },
-                                                                                  "target":  {
-                                                                                                 "who":  "Drawn",
-                                                                                                 "excludeSelf":  false
-                                                                                             },
-                                                                                  "keyword":  "Taunt",
-                                                                                  "spell":  false,
-                                                                                  "temporary":  false,
-                                                                                  "keepEnchantments":  false
-                                                                              }
-                                                                          ],
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "青眼的贤士":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "ChooseOne",
-                                      "actions":  [
-
-                                                  ],
-                                      "options":  [
-                                                      {
-                                                          "text":  "抽一张法力消耗大于6的龙牌",
-                                                          "actions":  [
-                                                                          {
-                                                                              "op":  "Draw",
-                                                                              "filter":  {
-                                                                                             "who":  "All",
-                                                                                             "tribe":  "Dragon",
-                                                                                             "costGte":  7,
-                                                                                             "excludeSelf":  false
-                                                                                         },
-                                                                              "count":  1,
-                                                                              "spell":  false,
-                                                                              "temporary":  false,
-                                                                              "keepEnchantments":  false
-                                                                          }
-                                                                      ]
-                                                      },
-                                                      {
-                                                          "text":  "使「青眼白龙」+2/+2，无论它们在哪",
-                                                          "actions":  [
-                                                                          {
-                                                                              "op":  "Buff",
-                                                                              "target":  {
-                                                                                             "who":  "All",
-                                                                                             "side":  "Friendly",
-                                                                                             "zone":  "Anywhere",
-                                                                                             "cardName":  "青眼白龙",
-                                                                                             "excludeSelf":  false
-                                                                                         },
-                                                                              "atk":  2,
-                                                                              "hp":  2,
-                                                                              "spell":  false,
-                                                                              "temporary":  false,
-                                                                              "keepEnchantments":  false
-                                                                          }
-                                                                      ]
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "青眼的少女":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "Deathrattle",
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Summon",
-                                                          "from":  {
-                                                                       "who":  "All",
-                                                                       "side":  "Friendly",
-                                                                       "zone":  "Hand",
-                                                                       "tribe":  "Dragon",
-                                                                       "type":  "Minion",
-                                                                       "excludeSelf":  false
-                                                                   },
-                                                          "count":  1,
-                                                          "pick":  "Random",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "调和的宝牌":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "OnPlaySpell",
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Discard",
-                                                          "count":  1,
-                                                          "pick":  "LowestCost",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      },
-                                                      {
-                                                          "op":  "Draw",
-                                                          "count":  2,
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "强欲之壶":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "OnPlaySpell",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Draw",
-                                                         "count":  2,
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "天使的施舍":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "OnPlaySpell",
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Draw",
-                                                          "count":  3,
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      },
-                                                      {
-                                                          "op":  "Discard",
-                                                          "count":  2,
-                                                          "pick":  "Chosen",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "诅咒之龙":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "Battlecry",
-                                     "condition":  {
-                                                       "elementalChain":  false,
-                                                       "has":  {
-                                                                   "who":  "All",
-                                                                   "side":  "Friendly",
-                                                                   "zone":  "Hand",
-                                                                   "tribe":  "Dragon",
-                                                                   "excludeSelf":  false
-                                                               }
-                                                   },
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Buff",
-                                                         "target":  {
-                                                                        "who":  "Self",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "atk":  1,
-                                                         "hp":  2,
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "真红眼黑龙":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "Battlecry",
-                                      "target":  {
-                                                     "who":  "Chosen",
-                                                     "side":  "Any",
-                                                     "kind":  "Character",
-                                                     "excludeSelf":  false
-                                                 },
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Damage",
-                                                          "amount":  6,
-                                                          "target":  {
-                                                                         "who":  "Chosen",
-                                                                         "excludeSelf":  false
-                                                                     },
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "毁灭之爆裂疾风弹":  {
-                     "effects":  [
-                                     {
-                                         "trigger":  "OnPlaySpell",
-                                         "actions":  [
-                                                         {
-                                                             "op":  "Damage",
-                                                             "amount":  {
-                                                                            "base":  1,
-                                                                            "bonusIf":  {
-                                                                                            "elementalChain":  false,
-                                                                                            "has":  {
-                                                                                                        "who":  "All",
-                                                                                                        "side":  "Friendly",
-                                                                                                        "zone":  "Board",
-                                                                                                        "tribe":  "Dragon",
-                                                                                                        "excludeSelf":  false
-                                                                                                    }
-                                                                                        },
-                                                                            "bonus":  2
-                                                                        },
-                                                             "target":  {
-                                                                            "who":  "All",
-                                                                            "side":  "Enemy",
-                                                                            "kind":  "Character",
-                                                                            "excludeSelf":  false
-                                                                        },
-                                                             "spell":  true,
-                                                             "temporary":  false,
-                                                             "keepEnchantments":  false
-                                                         }
-                                                     ]
-                                     }
-                                 ]
-                 },
-    "海马侠":  {
-                "effects":  [
-                                {
-                                    "trigger":  "AfterSelfAttack",
-                                    "actions":  [
-                                                    {
-                                                        "op":  "Draw",
-                                                        "filter":  {
-                                                                       "who":  "All",
-                                                                       "tribe":  "Dragon",
-                                                                       "excludeSelf":  false
-                                                                   },
-                                                        "count":  1,
-                                                        "spell":  false,
-                                                        "temporary":  false,
-                                                        "keepEnchantments":  false
-                                                    }
-                                                ]
-                                }
-                            ]
+  "$tokens": [
+    {
+      "id": "S1-T01",
+      "name": "绵羊",
+      "set": "S1",
+      "type": "Minion",
+      "rarity": "Common",
+      "cost": 1,
+      "attack": 1,
+      "health": 1,
+      "tribes": [],
+      "keywords": [
+        "Taunt"
+      ],
+      "fusionMaterials": [],
+      "fusionRules": [],
+      "text": "守护。",
+      "art": "res://assets/cards/S1-030.webp",
+      "artSource": "",
+      "collectible": false,
+      "effects": []
+    }
+  ],
+  "青眼白龙": {
+    "effects": [
+      {
+        "trigger": "Burst",
+        "actions": [
+          {
+            "op": "GiveKeyword",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
             },
-    "骷髅骑士":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "Deathrattle",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Script",
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false,
-                                                         "name":  "SkullKnight"
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "暗黑骑士盖亚":  {
-                   "effects":  [
-                                   {
-                                       "trigger":  "Battlecry",
-                                       "target":  {
-                                                      "who":  "Chosen",
-                                                      "side":  "Any",
-                                                      "kind":  "Minion",
-                                                      "keyword":  "Taunt",
-                                                      "excludeSelf":  false
-                                                  },
-                                       "actions":  [
-                                                       {
-                                                           "op":  "Destroy",
-                                                           "target":  {
-                                                                          "who":  "Chosen",
-                                                                          "excludeSelf":  false
-                                                                      },
-                                                           "spell":  false,
-                                                           "temporary":  false,
-                                                           "keepEnchantments":  false
-                                                       }
-                                                   ]
-                                   }
-                               ]
-               },
-    "闪电风暴":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "OnPlaySpell",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Damage",
-                                                         "amount":  3,
-                                                         "target":  {
-                                                                        "who":  "All",
-                                                                        "side":  "Enemy",
-                                                                        "kind":  "Minion",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "spell":  true,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "古之规则":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "OnPlaySpell",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Summon",
-                                                         "from":  {
-                                                                      "who":  "All",
-                                                                      "side":  "Friendly",
-                                                                      "zone":  "Hand",
-                                                                      "costGte":  5,
-                                                                      "type":  "Minion",
-                                                                      "excludeSelf":  false
-                                                                  },
-                                                         "count":  1,
-                                                         "pick":  "Random",
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "心变":  {
-               "effects":  [
-                               {
-                                   "trigger":  "OnPlaySpell",
-                                   "target":  {
-                                                  "who":  "Chosen",
-                                                  "side":  "Enemy",
-                                                  "kind":  "Minion",
-                                                  "excludeSelf":  false
-                                              },
-                                   "actions":  [
-                                                   {
-                                                       "op":  "GainControl",
-                                                       "target":  {
-                                                                      "who":  "Chosen",
-                                                                      "excludeSelf":  false
-                                                                  },
-                                                       "spell":  false,
-                                                       "temporary":  false,
-                                                       "keepEnchantments":  false
-                                                   }
-                                               ]
-                               }
-                           ]
-           },
-    "黑魔术少女":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "Aura",
-                                      "actions":  [
-                                                      {
-                                                          "op":  "CostModifier",
-                                                          "amount":  -2,
-                                                          "filter":  {
-                                                                         "who":  "All",
-                                                                         "type":  "Spell",
-                                                                         "excludeSelf":  false
-                                                                     },
-                                                          "scope":  "Friendly",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "熟练的黑魔术师":  {
-                    "effects":  [
-                                    {
-                                        "trigger":  "OnSpellCastFriendly",
-                                        "actions":  [
-                                                        {
-                                                            "op":  "Buff",
-                                                            "target":  {
-                                                                           "who":  "Self",
-                                                                           "excludeSelf":  false
-                                                                       },
-                                                            "atk":  1,
-                                                            "hp":  1,
-                                                            "spell":  false,
-                                                            "temporary":  false,
-                                                            "keepEnchantments":  false
-                                                        }
-                                                    ]
-                                    }
-                                ]
+            "keyword": "DivineShield",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "atk": 3,
+            "hp": 3,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "青眼亚白龙": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": false,
+          "hasEmptyMinionSlot": false,
+          "has": {
+            "who": "All",
+            "side": "Friendly",
+            "zone": "Hand",
+            "tribe": "Dragon",
+            "excludeSelf": false
+          }
+        },
+        "actions": [
+          {
+            "op": "GiveKeyword",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "keyword": "Rush",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "GiveKeyword",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "keyword": "DivineShield",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "传说的白石": {
+    "effects": [
+      {
+        "trigger": [
+          "OnDiscard",
+          "Deathrattle"
+        ],
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "zone": "Deck",
+              "tribe": "Dragon",
+              "excludeSelf": false
+            },
+            "then": "AddCopyToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "太古的白石": {
+    "effects": [
+      {
+        "trigger": [
+          "OnDiscard",
+          "Deathrattle"
+        ],
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "tribe": "Dragon",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "thenActions": [
+              {
+                "op": "Buff",
+                "if": {
+                  "elementalChain": false,
+                  "hasEmptyMinionSlot": false,
+                  "has": {
+                    "who": "Drawn",
+                    "nameContains": "青眼",
+                    "excludeSelf": false
+                  }
                 },
-    "见习魔术师":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "Battlecry",
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Discover",
-                                                          "from":  {
-                                                                       "who":  "All",
-                                                                       "pool":  "SpellsCastThisGame",
-                                                                       "excludeSelf":  false
-                                                                   },
-                                                          "then":  "AddCopyToHand",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "栗子球":  {
-                "effects":  [
-                                {
-                                    "trigger":  "Deathrattle",
-                                    "actions":  [
-                                                    {
-                                                        "op":  "GainArmor",
-                                                        "amount":  3,
-                                                        "spell":  false,
-                                                        "temporary":  false,
-                                                        "keepEnchantments":  false
-                                                    }
-                                                ]
-                                }
-                            ]
-            },
-    "千把刀":  {
-                "effects":  [
-                                {
-                                    "trigger":  "OnPlaySpell",
-                                    "actions":  [
-                                                    {
-                                                        "op":  "SplitDamage",
-                                                        "amount":  4,
-                                                        "target":  {
-                                                                       "who":  "Random",
-                                                                       "side":  "Enemy",
-                                                                       "kind":  "Minion",
-                                                                       "excludeSelf":  false
-                                                                   },
-                                                        "spell":  true,
-                                                        "temporary":  false,
-                                                        "keepEnchantments":  false
-                                                    },
-                                                    {
-                                                        "op":  "EchoCopy",
-                                                        "if":  {
-                                                                   "elementalChain":  false,
-                                                                   "has":  {
-                                                                               "who":  "All",
-                                                                               "side":  "Friendly",
-                                                                               "zone":  "Board",
-                                                                               "tribe":  "Spellcaster",
-                                                                               "excludeSelf":  false
-                                                                           }
-                                                               },
-                                                        "spell":  false,
-                                                        "temporary":  false,
-                                                        "keepEnchantments":  false
-                                                    }
-                                                ]
-                                }
-                            ]
-            },
-    "光之护封剑":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "TurnEndSelf",
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Freeze",
-                                                          "target":  {
-                                                                         "who":  "All",
-                                                                         "side":  "Enemy",
-                                                                         "kind":  "Minion",
-                                                                         "excludeSelf":  false
-                                                                     },
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "死者苏生":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "OnPlaySpell",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Discover",
-                                                         "from":  {
-                                                                      "who":  "All",
-                                                                      "pool":  "DeadMinionsThisGame",
-                                                                      "excludeSelf":  false
-                                                                  },
-                                                         "giveKeywords":  [
-                                                                              "Rush"
-                                                                          ],
-                                                         "then":  "Summon",
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "人造人-念力震慑者":  {
-                      "effects":  [
-                                      {
-                                          "trigger":  "Aura",
-                                          "actions":  [
-                                                          {
-                                                              "op":  "CostModifier",
-                                                              "amount":  2,
-                                                              "filter":  {
-                                                                             "who":  "All",
-                                                                             "type":  "Spell",
-                                                                             "excludeSelf":  false
-                                                                         },
-                                                              "scope":  "Both",
-                                                              "spell":  false,
-                                                              "temporary":  false,
-                                                              "keepEnchantments":  false
-                                                          },
-                                                          {
-                                                              "op":  "DisableTraps",
-                                                              "scope":  "Both",
-                                                              "spell":  false,
-                                                              "temporary":  false,
-                                                              "keepEnchantments":  false
-                                                          }
-                                                      ]
-                                      }
-                                  ]
-                  },
-    "替罪羊":  {
-                "effects":  [
-                                {
-                                    "trigger":  "OnPlaySpell",
-                                    "actions":  [
-                                                    {
-                                                        "op":  "Summon",
-                                                        "count":  4,
-                                                        "cardId":  "S1-T01",
-                                                        "spell":  false,
-                                                        "temporary":  false,
-                                                        "keepEnchantments":  false
-                                                    }
-                                                ]
-                                }
-                            ]
-            },
-    "血腥魔兽人":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "Battlecry",
-                                      "target":  {
-                                                     "who":  "Chosen",
-                                                     "side":  "Friendly",
-                                                     "kind":  "Minion",
-                                                     "excludeSelf":  true
-                                                 },
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Script",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false,
-                                                          "name":  "BloodyOrc"
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "魔法筒":  {
-                "effects":  [
-                                {
-                                    "trigger":  "TrapEnemyMinionAttacks",
-                                    "actions":  [
-                                                    {
-                                                        "op":  "Script",
-                                                        "spell":  false,
-                                                        "temporary":  false,
-                                                        "keepEnchantments":  false,
-                                                        "name":  "MagicCylinder"
-                                                    }
-                                                ]
-                                }
-                            ]
-            },
-    "神圣防护罩-反射镜力-":  {
-                        "effects":  [
-                                        {
-                                            "trigger":  "TrapHeroAttacked",
-                                            "actions":  [
-                                                            {
-                                                                "op":  "Prevent",
-                                                                "spell":  false,
-                                                                "temporary":  false,
-                                                                "keepEnchantments":  false
-                                                            },
-                                                            {
-                                                                "op":  "Damage",
-                                                                "amount":  {
-                                                                               "base":  0,
-                                                                               "bonus":  0,
-                                                                               "var":  "AttackerAttack"
-                                                                           },
-                                                                "target":  {
-                                                                               "who":  "All",
-                                                                               "side":  "Enemy",
-                                                                               "kind":  "Minion",
-                                                                               "excludeSelf":  false
-                                                                           },
-                                                                "spell":  false,
-                                                                "temporary":  false,
-                                                                "keepEnchantments":  false
-                                                            }
-                                                        ]
-                                        }
-                                    ]
-                    },
-    "毁灭咒文-死亡终极咒":  {
-                       "effects":  [
-                                       {
-                                           "trigger":  "OnPlaySpell",
-                                           "target":  {
-                                                          "who":  "Chosen",
-                                                          "side":  "Any",
-                                                          "kind":  "Minion",
-                                                          "excludeSelf":  false
-                                                      },
-                                           "actions":  [
-                                                           {
-                                                               "op":  "Script",
-                                                               "spell":  false,
-                                                               "temporary":  false,
-                                                               "keepEnchantments":  false,
-                                                               "name":  "DeathFinalSpell"
-                                                           }
-                                                       ]
-                                       }
-                                   ]
-                   },
-    "大风暴":  {
-                "effects":  [
-                                {
-                                    "trigger":  "OnPlaySpell",
-                                    "actions":  [
-                                                    {
-                                                        "op":  "Destroy",
-                                                        "target":  {
-                                                                       "who":  "All",
-                                                                       "side":  "Any",
-                                                                       "kind":  "Card",
-                                                                       "zone":  "SpellZone",
-                                                                       "excludeSelf":  false
-                                                                   },
-                                                        "spell":  false,
-                                                        "temporary":  false,
-                                                        "keepEnchantments":  false
-                                                    }
-                                                ]
-                                }
-                            ]
-            },
-    "抵价购物":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "OnPlaySpell",
-                                     "target":  {
-                                                    "who":  "Chosen",
-                                                    "side":  "Friendly",
-                                                    "kind":  "Minion",
-                                                    "excludeSelf":  false
-                                                },
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Script",
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false,
-                                                         "name":  "TradeIn"
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "雷电娘娘":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "Battlecry",
-                                     "condition":  {
-                                                       "elementalChain":  true
-                                                   },
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Evolve",
-                                                         "target":  {
-                                                                        "who":  "Self",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "双管手枪龙":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "Battlecry",
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Script",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false,
-                                                          "name":  "DoubleBarrelDragon"
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "激流葬":  {
-                "effects":  [
-                                {
-                                    "trigger":  "TrapMinionSummoned",
-                                    "actions":  [
-                                                    {
-                                                        "op":  "Damage",
-                                                        "amount":  3,
-                                                        "target":  {
-                                                                       "who":  "All",
-                                                                       "side":  "Any",
-                                                                       "kind":  "Minion",
-                                                                       "excludeSelf":  false
-                                                                   },
-                                                        "spell":  true,
-                                                        "temporary":  false,
-                                                        "keepEnchantments":  false
-                                                    }
-                                                ]
-                                }
-                            ]
-            },
-    "暗之量产工厂":  {
-                   "effects":  [
-                                   {
-                                       "trigger":  "OnPlaySpell",
-                                       "actions":  [
-                                                       {
-                                                           "op":  "Discover",
-                                                           "from":  {
-                                                                        "who":  "All",
-                                                                        "side":  "Any",
-                                                                        "zone":  "Graveyard",
-                                                                        "normalMinion":  true,
-                                                                        "costLte":  3,
-                                                                        "type":  "Minion",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                           "count":  2,
-                                                           "then":  "AddCopyToHand",
-                                                           "spell":  false,
-                                                           "temporary":  false,
-                                                           "keepEnchantments":  false
-                                                       }
-                                                   ]
-                                   }
-                               ]
-               },
-    "阴阳士 姬塔子":  {
-                    "effects":  [
-                                    {
-                                        "trigger":  "Battlecry",
-                                        "actions":  [
-                                                        {
-                                                            "op":  "Script",
-                                                            "spell":  false,
-                                                            "temporary":  false,
-                                                            "keepEnchantments":  false,
-                                                            "name":  "Jitako"
-                                                        }
-                                                    ]
-                                    }
-                                ]
+                "target": {
+                  "who": "Drawn",
+                  "excludeSelf": false
                 },
-    "护城翼龙":  {
-                 "costPerHandCard":  1
-             },
-    "鹰身女郎":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "Battlecry",
-                                     "condition":  {
-                                                       "elementalChain":  false,
-                                                       "has":  {
-                                                                   "who":  "All",
-                                                                   "side":  "Friendly",
-                                                                   "kind":  "Minion",
-                                                                   "zone":  "Board",
-                                                                   "nameContains":  "鹰身",
-                                                                   "excludeSelf":  true
-                                                               }
-                                                   },
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Buff",
-                                                         "target":  {
-                                                                        "who":  "Self",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "atk":  1,
-                                                         "hp":  1,
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     },
-                                                     {
-                                                         "op":  "GiveKeyword",
-                                                         "target":  {
-                                                                        "who":  "Self",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "keyword":  "Rush",
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "左轮手枪龙":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "Battlecry",
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Script",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false,
-                                                          "name":  "BarrelDragon"
-                                                      }
-                                                  ]
-                                  }
-                              ]
+                "atk": 0,
+                "hp": 2,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
               },
-    "惠雷之精灵":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "Battlecry",
-                                      "condition":  {
-                                                        "elementalChain":  true
-                                                    },
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Discover",
-                                                          "from":  {
-                                                                       "who":  "All",
-                                                                       "side":  "Friendly",
-                                                                       "kind":  "Card",
-                                                                       "zone":  "Graveyard",
-                                                                       "excludeSelf":  false
-                                                                   },
-                                                          "count":  3,
-                                                          "then":  "ShuffleCopiesIntoDeck",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "地碎":  {
-               "effects":  [
-                               {
-                                   "trigger":  "OnPlaySpell",
-                                   "actions":  [
-                                                   {
-                                                       "op":  "Script",
-                                                       "spell":  false,
-                                                       "temporary":  false,
-                                                       "keepEnchantments":  false,
-                                                       "name":  "Fissure"
-                                                   }
-                                               ]
-                               }
-                           ]
-           },
-    "魔法石采掘":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "OnPlaySpell",
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Discover",
-                                                          "from":  {
-                                                                       "who":  "All",
-                                                                       "side":  "Friendly",
-                                                                       "zone":  "Graveyard",
-                                                                       "excludeCardName":  "魔法石采掘",
-                                                                       "type":  "Spell",
-                                                                       "excludeSelf":  false
-                                                                   },
-                                                          "then":  "AddCopyToHand",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "逆转的女神":  {
-                  "keywords":  [
-                                   "Rush",
-                                   "Lifesteal",
-                                   "DivineShield"
-                               ]
-              },
-    "火星":  {
-               "effects":  [
-                               {
-                                   "trigger":  "OnPlaySpell",
-                                   "target":  {
-                                                  "who":  "Chosen",
-                                                  "side":  "Any",
-                                                  "kind":  "Character",
-                                                  "excludeSelf":  false
-                                              },
-                                   "actions":  [
-                                                   {
-                                                       "op":  "Damage",
-                                                       "amount":  2,
-                                                       "target":  {
-                                                                      "who":  "Chosen",
-                                                                      "excludeSelf":  false
-                                                                  },
-                                                       "spell":  true,
-                                                       "temporary":  false,
-                                                       "keepEnchantments":  false
-                                                   }
-                                               ]
-                               }
-                           ]
-           },
-    "传说的剑豪":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "AfterSelfAttack",
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Script",
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false,
-                                                          "name":  "LegendarySwordsman"
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "炎之剑士":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "TurnEndSelf",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "AddToHand",
-                                                         "cardId":  "S1-057",
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "独眼白虎":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "Battlecry",
-                                     "condition":  {
-                                                       "elementalChain":  false,
-                                                       "not":  {
-                                                                   "elementalChain":  false,
-                                                                   "has":  {
-                                                                               "who":  "All",
-                                                                               "side":  "Friendly",
-                                                                               "kind":  "Minion",
-                                                                               "zone":  "Board",
-                                                                               "excludeSelf":  true
-                                                                           }
-                                                               }
-                                                   },
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Evolve",
-                                                         "target":  {
-                                                                        "who":  "Self",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "红色药剂":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "TurnEndSelf",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Heal",
-                                                         "amount":  5,
-                                                         "target":  {
-                                                                        "who":  "All",
-                                                                        "side":  "Friendly",
-                                                                        "kind":  "Hero",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "蓝色药剂":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "TurnEndSelf",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Heal",
-                                                         "amount":  1,
-                                                         "target":  {
-                                                                        "who":  "Random",
-                                                                        "count":  1,
-                                                                        "side":  "Friendly",
-                                                                        "kind":  "Character",
-                                                                        "excludeSelf":  false,
-                                                                        "damagedOnly":  true
-                                                                    },
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "战士生还":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "OnPlaySpell",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Summon",
-                                                         "from":  {
-                                                                      "who":  "All",
-                                                                      "side":  "Friendly",
-                                                                      "zone":  "Graveyard",
-                                                                      "tribe":  "Warrior",
-                                                                      "costLte":  5,
-                                                                      "type":  "Minion",
-                                                                      "excludeSelf":  false
-                                                                  },
-                                                         "count":  1,
-                                                         "pick":  "Random",
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "哥布林暴发户":  {
-                   "effects":  [
-                                   {
-                                       "trigger":  "OnPlaySpell",
-                                       "actions":  [
-                                                       {
-                                                           "op":  "Draw",
-                                                           "count":  1,
-                                                           "spell":  false,
-                                                           "temporary":  false,
-                                                           "keepEnchantments":  false
-                                                       },
-                                                       {
-                                                           "op":  "Heal",
-                                                           "amount":  5,
-                                                           "target":  {
-                                                                          "who":  "All",
-                                                                          "side":  "Enemy",
-                                                                          "kind":  "Hero",
-                                                                          "excludeSelf":  false
-                                                                      },
-                                                           "spell":  false,
-                                                           "temporary":  false,
-                                                           "keepEnchantments":  false
-                                                       }
-                                                   ]
-                                   }
-                               ]
-               },
-    "狂野迅猛龙":  {
-                  "costPerEnemyMinionLead":  1
-              },
-    "左手持剑右手持盾":  {
-                     "effects":  [
-                                     {
-                                         "trigger":  "OnPlaySpell",
-                                         "target":  {
-                                                        "who":  "Chosen",
-                                                        "side":  "Any",
-                                                        "kind":  "Minion",
-                                                        "excludeSelf":  false
-                                                    },
-                                         "actions":  [
-                                                         {
-                                                             "op":  "SwapAtkHp",
-                                                             "target":  {
-                                                                            "who":  "Chosen",
-                                                                            "excludeSelf":  false
-                                                                        },
-                                                             "spell":  false,
-                                                             "temporary":  false,
-                                                             "keepEnchantments":  false
-                                                         }
-                                                     ]
-                                     }
-                                 ]
-                 },
-    "鹰身少女":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "Battlecry",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Draw",
-                                                         "filter":  {
-                                                                        "who":  "All",
-                                                                        "tribe":  "Beast",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "count":  1,
-                                                         "thenActions":  [
-                                                                             {
-                                                                                 "op":  "Evolve",
-                                                                                 "if":  {
-                                                                                            "elementalChain":  false,
-                                                                                            "has":  {
-                                                                                                        "who":  "Drawn",
-                                                                                                        "nameContains":  "鹰身",
-                                                                                                        "excludeSelf":  false
-                                                                                                    }
-                                                                                        },
-                                                                                 "target":  {
-                                                                                                "who":  "Drawn",
-                                                                                                "excludeSelf":  false
-                                                                                            },
-                                                                                 "spell":  false,
-                                                                                 "temporary":  false,
-                                                                                 "keepEnchantments":  false
-                                                                             }
-                                                                         ],
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "黑龙之雏":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "Deathrattle",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Draw",
-                                                         "filter":  {
-                                                                        "who":  "All",
-                                                                        "nameContains":  "真红眼",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "count":  1,
-                                                         "thenActions":  [
-                                                                             {
-                                                                                 "op":  "Evolve",
-                                                                                 "target":  {
-                                                                                                "who":  "Drawn",
-                                                                                                "excludeSelf":  false
-                                                                                            },
-                                                                                 "spell":  false,
-                                                                                 "temporary":  false,
-                                                                                 "keepEnchantments":  false
-                                                                             }
-                                                                         ],
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "天使的骰子":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "OnPlaySpell",
-                                      "target":  {
-                                                     "who":  "Chosen",
-                                                     "side":  "Any",
-                                                     "kind":  "Minion",
-                                                     "excludeSelf":  false
-                                                 },
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Evolve",
-                                                          "target":  {
-                                                                         "who":  "Chosen",
-                                                                         "excludeSelf":  false
-                                                                     },
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "落穴":  {
-               "effects":  [
-                               {
-                                   "trigger":  "TrapEnemyMinionPlayed",
-                                   "actions":  [
-                                                   {
-                                                       "op":  "Damage",
-                                                       "amount":  4,
-                                                       "target":  {
-                                                                      "who":  "Chosen",
-                                                                      "excludeSelf":  false
-                                                                  },
-                                                       "spell":  true,
-                                                       "temporary":  false,
-                                                       "keepEnchantments":  false
-                                                   }
-                                               ]
-                               }
-                           ]
-           },
-    "炸裂装甲":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "TrapEnemyMinionAttacks",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Damage",
-                                                         "amount":  1,
-                                                         "target":  {
-                                                                        "who":  "Chosen",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "spell":  true,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     },
-                                                     {
-                                                         "op":  "Damage",
-                                                         "amount":  1,
-                                                         "target":  {
-                                                                        "who":  "Chosen",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "spell":  true,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     },
-                                                     {
-                                                         "op":  "Damage",
-                                                         "amount":  1,
-                                                         "target":  {
-                                                                        "who":  "Chosen",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "spell":  true,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     },
-                                                     {
-                                                         "op":  "Damage",
-                                                         "amount":  1,
-                                                         "target":  {
-                                                                        "who":  "Chosen",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "spell":  true,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "多莉雅德":  {
-                 "freezeOnDamage":  true
-             },
-    "加农炮兵":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "Battlecry",
-                                     "target":  {
-                                                    "who":  "Chosen",
-                                                    "side":  "Friendly",
-                                                    "kind":  "Minion",
-                                                    "excludeSelf":  true
-                                                },
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Script",
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false,
-                                                         "name":  "CannonSoldier"
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             },
-    "青眼究极龙":  {
-                  "fusionRules":  [
-                                      {
-                                          "count":  3,
-                                          "nameContains":  "青眼",
-                                          "costGte":  7
-                                      }
-                                  ]
-              },
-    "旋风":  {
-               "effects":  [
-                               {
-                                   "trigger":  "OnPlaySpell",
-                                   "target":  {
-                                                  "who":  "Chosen",
-                                                  "side":  "Any",
-                                                  "kind":  "Card",
-                                                  "zone":  "SpellZone",
-                                                  "excludeSelf":  false
-                                              },
-                                   "actions":  [
-                                                   {
-                                                       "op":  "Destroy",
-                                                       "target":  {
-                                                                      "who":  "Chosen",
-                                                                      "excludeSelf":  false
-                                                                  },
-                                                       "spell":  false,
-                                                       "temporary":  false,
-                                                       "keepEnchantments":  false
-                                                   }
-                                               ]
-                               }
-                           ]
-           },
-    "增援":  {
-               "effects":  [
-                               {
-                                   "trigger":  "OnPlaySpell",
-                                   "actions":  [
-                                                   {
-                                                       "op":  "Discover",
-                                                       "from":  {
-                                                                    "who":  "All",
-                                                                    "side":  "Friendly",
-                                                                    "kind":  "Minion",
-                                                                    "zone":  "Deck",
-                                                                    "tribe":  "Warrior",
-                                                                    "excludeSelf":  false
-                                                                },
-                                                       "atk":  1,
-                                                       "hp":  1,
-                                                       "then":  "AddToHand",
-                                                       "spell":  false,
-                                                       "temporary":  false,
-                                                       "keepEnchantments":  false
-                                                   }
-                                               ]
-                               }
-                           ]
-           },
-    "多面手女郎":  {
-                  "effects":  [
-                                  {
-                                      "trigger":  "Battlecry",
-                                      "actions":  [
-                                                      {
-                                                          "op":  "Evolve",
-                                                          "target":  {
-                                                                         "who":  "Self",
-                                                                         "excludeSelf":  false
-                                                                     },
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      },
-                                                      {
-                                                          "op":  "Evolve",
-                                                          "target":  {
-                                                                         "who":  "Self",
-                                                                         "excludeSelf":  false
-                                                                     },
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      },
-                                                      {
-                                                          "op":  "Evolve",
-                                                          "target":  {
-                                                                         "who":  "Self",
-                                                                         "excludeSelf":  false
-                                                                     },
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      },
-                                                      {
-                                                          "op":  "Evolve",
-                                                          "target":  {
-                                                                         "who":  "Self",
-                                                                         "excludeSelf":  false
-                                                                     },
-                                                          "spell":  false,
-                                                          "temporary":  false,
-                                                          "keepEnchantments":  false
-                                                      }
-                                                  ]
-                                  }
-                              ]
-              },
-    "创世神":  {
-                "effects":  [
-                                {
-                                    "trigger":  "TurnEndSelf",
-                                    "condition":  {
-                                                      "hasEmptyMinionSlot":  true
-                                                  },
-                                    "actions":  [
-                                                    {
-                                                        "op":  "Discover",
-                                                        "from":  {
-                                                                     "who":  "All",
-                                                                     "side":  "Friendly",
-                                                                     "zone":  "Graveyard",
-                                                                     "type":  "Minion",
-                                                                     "excludeSelf":  false
-                                                                 },
-                                                        "then":  "Summon",
-                                                        "spell":  false,
-                                                        "temporary":  false,
-                                                        "keepEnchantments":  false
-                                                    }
-                                                ]
-                                }
-                            ]
+              {
+                "op": "GiveKeyword",
+                "if": {
+                  "elementalChain": false,
+                  "hasEmptyMinionSlot": false,
+                  "has": {
+                    "who": "Drawn",
+                    "nameContains": "青眼",
+                    "excludeSelf": false
+                  }
+                },
+                "target": {
+                  "who": "Drawn",
+                  "excludeSelf": false
+                },
+                "keyword": "Taunt",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ],
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "青眼的贤士": {
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "抽一张法力消耗大于6的龙牌",
+            "actions": [
+              {
+                "op": "Draw",
+                "filter": {
+                  "who": "All",
+                  "tribe": "Dragon",
+                  "costGte": 7,
+                  "excludeSelf": false
+                },
+                "count": 1,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          },
+          {
+            "text": "使「青眼白龙」+2/+2，无论它们在哪",
+            "actions": [
+              {
+                "op": "Buff",
+                "target": {
+                  "who": "All",
+                  "side": "Friendly",
+                  "zone": "Anywhere",
+                  "cardName": "青眼白龙",
+                  "excludeSelf": false
+                },
+                "atk": 2,
+                "hp": 2,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "青眼的少女": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Summon",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "zone": "Hand",
+              "tribe": "Dragon",
+              "type": "Minion",
+              "excludeSelf": false
             },
-    "天之冥福":  {
-                 "effects":  [
-                                 {
-                                     "trigger":  "TrapFriendlyMinionDestroyedByEnemy",
-                                     "actions":  [
-                                                     {
-                                                         "op":  "Destroy",
-                                                         "target":  {
-                                                                        "who":  "Random",
-                                                                        "count":  1,
-                                                                        "side":  "Enemy",
-                                                                        "kind":  "Minion",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     },
-                                                     {
-                                                         "op":  "Destroy",
-                                                         "target":  {
-                                                                        "who":  "Random",
-                                                                        "count":  1,
-                                                                        "side":  "Enemy",
-                                                                        "kind":  "Card",
-                                                                        "zone":  "SpellZone",
-                                                                        "excludeSelf":  false
-                                                                    },
-                                                         "spell":  false,
-                                                         "temporary":  false,
-                                                         "keepEnchantments":  false
-                                                     }
-                                                 ]
-                                 }
-                             ]
-             }
+            "count": 1,
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "调和的宝牌": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discard",
+            "count": 1,
+            "pick": "LowestCost",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Draw",
+            "count": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "强欲之壶": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "天使的施舍": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 3,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Discard",
+            "count": 2,
+            "pick": "Chosen",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "诅咒之龙": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": false,
+          "hasEmptyMinionSlot": false,
+          "has": {
+            "who": "All",
+            "side": "Friendly",
+            "zone": "Hand",
+            "tribe": "Dragon",
+            "excludeSelf": false
+          }
+        },
+        "actions": [
+          {
+            "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "真红眼黑龙": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Character",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 6,
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "毁灭之爆裂疾风弹": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": {
+              "base": 1,
+              "bonusIf": {
+                "elementalChain": false,
+                "hasEmptyMinionSlot": false,
+                "has": {
+                  "who": "All",
+                  "side": "Friendly",
+                  "zone": "Board",
+                  "tribe": "Dragon",
+                  "excludeSelf": false
+                }
+              },
+              "bonus": 2
+            },
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "海马侠": {
+    "effects": [
+      {
+        "trigger": "AfterSelfAttack",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "tribe": "Dragon",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "骷髅骑士": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "SkullKnight"
+          }
+        ]
+      }
+    ]
+  },
+  "暗黑骑士盖亚": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "keyword": "Taunt",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "闪电风暴": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 3,
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "古之规则": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Summon",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "zone": "Hand",
+              "costGte": 5,
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "心变": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Enemy",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "GainControl",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "黑魔术少女": {
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "CostModifier",
+            "amount": -2,
+            "filter": {
+              "who": "All",
+              "type": "Spell",
+              "excludeSelf": false
+            },
+            "scope": "Friendly",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "熟练的黑魔术师": {
+    "effects": [
+      {
+        "trigger": "OnSpellCastFriendly",
+        "actions": [
+          {
+            "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "见习魔术师": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "pool": "SpellsCastThisGame",
+              "excludeSelf": false
+            },
+            "then": "AddCopyToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "栗子球": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "GainArmor",
+            "amount": 3,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "千把刀": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "SplitDamage",
+            "amount": 4,
+            "target": {
+              "who": "Random",
+              "side": "Enemy",
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "EchoCopy",
+            "if": {
+              "elementalChain": false,
+              "hasEmptyMinionSlot": false,
+              "has": {
+                "who": "All",
+                "side": "Friendly",
+                "zone": "Board",
+                "tribe": "Spellcaster",
+                "excludeSelf": false
+              }
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "光之护封剑": {
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Freeze",
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "死者苏生": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "pool": "DeadMinionsThisGame",
+              "excludeSelf": false
+            },
+            "giveKeywords": [
+              "Rush"
+            ],
+            "then": "Summon",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "人造人-念力震慑者": {
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "CostModifier",
+            "amount": 2,
+            "filter": {
+              "who": "All",
+              "type": "Spell",
+              "excludeSelf": false
+            },
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "DisableTraps",
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "替罪羊": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Summon",
+            "count": 4,
+            "cardId": "S1-T01",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "血腥魔兽人": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Friendly",
+          "kind": "Minion",
+          "excludeSelf": true
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "BloodyOrc"
+          }
+        ]
+      }
+    ]
+  },
+  "魔法筒": {
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionAttacks",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "MagicCylinder"
+          }
+        ]
+      }
+    ]
+  },
+  "神圣防护罩-反射镜力-": {
+    "effects": [
+      {
+        "trigger": "TrapHeroAttacked",
+        "actions": [
+          {
+            "op": "Prevent",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Damage",
+            "amount": {
+              "base": 0,
+              "bonus": 0,
+              "var": "AttackerAttack"
+            },
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "毁灭咒文-死亡终极咒": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DeathFinalSpell"
+          }
+        ]
+      }
+    ]
+  },
+  "大风暴": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "All",
+              "side": "Any",
+              "kind": "Card",
+              "zone": "SpellZone",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "抵价购物": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Friendly",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "TradeIn"
+          }
+        ]
+      }
+    ]
+  },
+  "雷电娘娘": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": true,
+          "hasEmptyMinionSlot": false
+        },
+        "actions": [
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "双管手枪龙": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DoubleBarrelDragon"
+          }
+        ]
+      }
+    ]
+  },
+  "激流葬": {
+    "effects": [
+      {
+        "trigger": "TrapMinionSummoned",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 3,
+            "target": {
+              "who": "All",
+              "side": "Any",
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "暗之量产工厂": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Any",
+              "zone": "Graveyard",
+              "normalMinion": true,
+              "costLte": 3,
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "count": 2,
+            "then": "AddCopyToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "阴阳士 姬塔子": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "Jitako"
+          }
+        ]
+      }
+    ]
+  },
+  "护城翼龙": {
+    "costPerHandCard": 1
+  },
+  "鹰身女郎": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": false,
+          "hasEmptyMinionSlot": false,
+          "has": {
+            "who": "All",
+            "side": "Friendly",
+            "kind": "Minion",
+            "zone": "Board",
+            "nameContains": "鹰身",
+            "excludeSelf": true
+          }
+        },
+        "actions": [
+          {
+            "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "GiveKeyword",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "keyword": "Rush",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "左轮手枪龙": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "BarrelDragon"
+          }
+        ]
+      }
+    ]
+  },
+  "惠雷之精灵": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": true,
+          "hasEmptyMinionSlot": false
+        },
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Card",
+              "zone": "Graveyard",
+              "excludeSelf": false
+            },
+            "count": 3,
+            "then": "ShuffleCopiesIntoDeck",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "地碎": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "Fissure"
+          }
+        ]
+      }
+    ]
+  },
+  "魔法石采掘": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "zone": "Graveyard",
+              "excludeCardName": "魔法石采掘",
+              "type": "Spell",
+              "excludeSelf": false
+            },
+            "then": "AddCopyToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "逆转的女神": {
+    "keywords": [
+      "Rush",
+      "Lifesteal",
+      "DivineShield"
+    ]
+  },
+  "火星": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Character",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 2,
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "传说的剑豪": {
+    "effects": [
+      {
+        "trigger": "AfterSelfAttack",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "LegendarySwordsman"
+          }
+        ]
+      }
+    ]
+  },
+  "炎之剑士": {
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "AddToHand",
+            "cardId": "S1-057",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "独眼白虎": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": false,
+          "hasEmptyMinionSlot": false,
+          "not": {
+            "elementalChain": false,
+            "hasEmptyMinionSlot": false,
+            "has": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Board",
+              "excludeSelf": true
+            }
+          }
+        },
+        "actions": [
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "红色药剂": {
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Heal",
+            "amount": 5,
+            "target": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Hero",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "蓝色药剂": {
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Heal",
+            "amount": 1,
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Friendly",
+              "kind": "Character",
+              "excludeSelf": false,
+              "damagedOnly": true
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "战士生还": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Summon",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "zone": "Graveyard",
+              "tribe": "Warrior",
+              "costLte": 5,
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "哥布林暴发户": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Heal",
+            "amount": 5,
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Hero",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "狂野迅猛龙": {
+    "costPerEnemyMinionLead": 1
+  },
+  "左手持剑右手持盾": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "SwapAtkHp",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "鹰身少女": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "tribe": "Beast",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "thenActions": [
+              {
+                "op": "Evolve",
+                "if": {
+                  "elementalChain": false,
+                  "hasEmptyMinionSlot": false,
+                  "has": {
+                    "who": "Drawn",
+                    "nameContains": "鹰身",
+                    "excludeSelf": false
+                  }
+                },
+                "target": {
+                  "who": "Drawn",
+                  "excludeSelf": false
+                },
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ],
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "黑龙之雏": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "nameContains": "真红眼",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "thenActions": [
+              {
+                "op": "Evolve",
+                "target": {
+                  "who": "Drawn",
+                  "excludeSelf": false
+                },
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ],
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "天使的骰子": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "落穴": {
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionPlayed",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 4,
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "炸裂装甲": {
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionAttacks",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 1,
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Damage",
+            "amount": 1,
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Damage",
+            "amount": 1,
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Damage",
+            "amount": 1,
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "多莉雅德": {
+    "freezeOnDamage": true
+  },
+  "加农炮兵": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Friendly",
+          "kind": "Minion",
+          "excludeSelf": true
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "CannonSoldier"
+          }
+        ]
+      }
+    ]
+  },
+  "青眼究极龙": {
+    "fusionRules": [
+      {
+        "count": 3,
+        "nameContains": "青眼",
+        "costGte": 7
+      }
+    ]
+  },
+  "旋风": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Card",
+          "zone": "SpellZone",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "增援": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Deck",
+              "tribe": "Warrior",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 1,
+            "then": "AddToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "多面手女郎": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "创世神": {
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "condition": {
+          "elementalChain": false,
+          "hasEmptyMinionSlot": true
+        },
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "zone": "Graveyard",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "then": "Summon",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "天之冥福": {
+    "effects": [
+      {
+        "trigger": "TrapFriendlyMinionDestroyedByEnemy",
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Enemy",
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Enemy",
+              "kind": "Card",
+              "zone": "SpellZone",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  }
 }

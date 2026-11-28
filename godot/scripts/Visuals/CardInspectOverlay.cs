@@ -190,28 +190,21 @@ public sealed partial class CardInspectOverlay : CanvasLayer
     public const float HoldThresholdSeconds = 0.34f;
 
     private ColorRect _backdrop = null!;
-    private PanelContainer _cardPanel = null!;
-    private TextureRect _artRect = null!;
-    private PanelContainer _costBadge = null!;
-    private Label _costLabel = null!;
-    private RarityGem2D _rarityGem = null!;
-    private Label _nameLabel = null!;
-    private Label _effectTextLabel = null!;
-    private HBoxContainer _tagsRow = null!;
-    private HBoxContainer _statsRow = null!;
-    private Label _atkLabel = null!;
-    private Label _hpLabel = null!;
-    private PanelContainer _atkPill = null!;
-    private PanelContainer _hpPill = null!;
+    private Control _cardSlot = null!;
+    private StyledCard2D? _inspectCardView;
+    private Button _topCloseBtn = null!;
     private Control _kwColumnWrap = null!;
     private VBoxContainer _kwListBox = null!;
 
-    // 通用 2D 控件长按检测状态
+    // 通用 2D 控件长按检测状态 + 防止弹出遮罩吞掉松手事件导致 ScrollContainer 卡在拖拽滚动模式
     private Control? _watchingControl;
     private Action? _pendingHoldAction;
     private Vector2 _watchPressPos;
     private float _watchTimer;
     private bool _watchTriggered;
+    private bool _awaitingTriggerRelease;
+    private bool _backdropPressedToClose;
+    private readonly List<(ScrollContainer Sc, int V, int H)> _frozenScrolls = new();
 
     public bool IsOpen => _backdrop != null && _backdrop.Visible;
 
@@ -223,6 +216,20 @@ public sealed partial class CardInspectOverlay : CanvasLayer
 
     public override void _Process(double delta)
     {
+        if (_awaitingTriggerRelease)
+        {
+            // 长按尚未松手期间锁定外层 ScrollContainer 滚动偏移，防止手指微动带动底层列表滚动
+            for (int i = 0; i < _frozenScrolls.Count; i++)
+            {
+                var (sc, v, h) = _frozenScrolls[i];
+                if (IsInstanceValid(sc))
+                {
+                    sc.ScrollVertical = v;
+                    sc.ScrollHorizontal = h;
+                }
+            }
+        }
+
         if (_watchingControl != null && !_watchTriggered)
         {
             if (!IsInstanceValid(_watchingControl) || !_watchingControl.IsVisibleInTree())
@@ -234,8 +241,17 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             if (_watchTimer >= HoldThresholdSeconds)
             {
                 _watchTriggered = true;
+                SnapshotAncestorScrolls(_watchingControl);
+                _awaitingTriggerRelease = true;
                 var act = _pendingHoldAction;
                 act?.Invoke();
+                // 关键修复：在长按手指尚未松开时保持遮罩 MouseFilter = Ignore，
+                // 让随后的真实松手事件正常送达底层 ScrollContainer 结束其拖拽状态，彻底消除“松手后跟手滚动”Bug！
+                if (_backdrop != null)
+                {
+                    _backdrop.MouseFilter = MouseFilterEnum.Ignore;
+                    _cardSlot.MouseFilter = MouseFilterEnum.Ignore;
+                }
             }
         }
     }
@@ -243,10 +259,60 @@ public sealed partial class CardInspectOverlay : CanvasLayer
     public override void _Input(InputEvent @event)
     {
         if (!IsOpen) return;
+
+        if (_awaitingTriggerRelease)
+        {
+            if (@event is InputEventMouseMotion or InputEventScreenDrag)
+            {
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }
+                || @event is InputEventScreenTouch { Pressed: false })
+            {
+                // 不调用 SetInputAsHandled：放行该次松手事件给底层 ScrollContainer 正常收尾，下一帧再接管遮罩点击
+                Callable.From(FinishTriggerRelease).CallDeferred();
+                return;
+            }
+        }
+
         if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
         {
             HideOverlay();
             GetViewport().SetInputAsHandled();
+        }
+    }
+
+    private void SnapshotAncestorScrolls(Control? ctrl)
+    {
+        _frozenScrolls.Clear();
+        for (Node? n = ctrl; n != null; n = n.GetParent())
+        {
+            if (n is ScrollContainer sc)
+                _frozenScrolls.Add((sc, sc.ScrollVertical, sc.ScrollHorizontal));
+        }
+    }
+
+    private void FinishTriggerRelease()
+    {
+        for (int i = 0; i < _frozenScrolls.Count; i++)
+        {
+            var (sc, v, h) = _frozenScrolls[i];
+            if (IsInstanceValid(sc))
+            {
+                // 强制触发 Godot 4 ScrollContainer::_cancel_drag()，清除 emulate_touch_from_mouse 残留的拖拽状态
+                sc.Visible = false;
+                sc.Visible = true;
+                sc.ScrollVertical = v;
+                sc.ScrollHorizontal = h;
+            }
+        }
+        _frozenScrolls.Clear();
+        _awaitingTriggerRelease = false;
+        if (IsOpen && _backdrop != null)
+        {
+            _backdrop.MouseFilter = MouseFilterEnum.Stop;
+            _cardSlot.MouseFilter = MouseFilterEnum.Stop;
         }
     }
 
@@ -324,7 +390,14 @@ public sealed partial class CardInspectOverlay : CanvasLayer
 
     public void HideOverlay()
     {
-        if (_backdrop != null) _backdrop.Visible = false;
+        _awaitingTriggerRelease = false;
+        _backdropPressedToClose = false;
+        _frozenScrolls.Clear();
+        if (_backdrop != null)
+        {
+            _backdrop.Visible = false;
+            _backdrop.MouseFilter = MouseFilterEnum.Stop;
+        }
     }
 
     public void ShowCard(CardDef card, GameState? state = null, GameEngine? engine = null, Entity? entity = null)
@@ -335,81 +408,36 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             || card.Id == "HIDDEN")
             return;
 
-        Color rarityCol = StudioMaterials.GetRarityColor(card.Rarity);
-        Color cardBodyBg = card.Rarity switch
-        {
-            Rarity.Legendary => new Color("1F190B"),
-            Rarity.Epic => new Color("1E1028"),
-            Rarity.Rare => new Color("0E1B2E"),
-            _ => new Color("131926"),
-        };
-
-        _cardPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = cardBodyBg,
-            BorderColor = rarityCol,
-            BorderWidthLeft = 6, BorderWidthRight = 6, BorderWidthTop = 6, BorderWidthBottom = 8,
-            CornerRadiusTopLeft = 22, CornerRadiusTopRight = 22, CornerRadiusBottomLeft = 22, CornerRadiusBottomRight = 22,
-            ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 18, ContentMarginBottom = 18,
-            ShadowColor = new Color(0f, 0f, 0f, 0.55f),
-            ShadowSize = 18,
-        });
-
-        _artRect.Texture = AcrylicActors.LoadCardArt(card.Art);
-
         int shownCost = entity != null && state != null && engine != null ? engine.GetCost(state, entity) : card.Cost;
-        Color costBg = shownCost < card.Cost ? StudioMaterials.PopGreen : shownCost > card.Cost ? StudioMaterials.PopRed : StudioMaterials.PopBlue;
-        Color costFg = shownCost < card.Cost ? StudioMaterials.InkBlack : Colors.White;
-        _costLabel.Text = shownCost.ToString();
-        _costLabel.AddThemeColorOverride("font_color", costFg);
-        _costBadge.Visible = card.Type != CardType.Hero && (!card.Id.EndsWith("_HP", StringComparison.Ordinal) || card.Cost > 0);
-        _costBadge.AddThemeStyleboxOverride("panel", MakePillStyle(costBg, StudioMaterials.InkBlack, 16, borderW: 4));
+        bool showStats = card.Type == CardType.Minion && (!card.IsFusion || entity != null);
+        int? shownAtk = showStats ? (entity != null && state != null && engine != null ? engine.GetAttack(state, entity) : card.Attack) : null;
+        int? shownHp = showStats ? (entity != null && state != null && engine != null ? engine.GetHealth(state, entity) : card.Health) : null;
 
-        _rarityGem.Rarity = card.Rarity;
-        _rarityGem.QueueRedraw();
-
-        _nameLabel.Text = card.Name;
-        _nameLabel.AddThemeColorOverride("font_color", card.Rarity == Rarity.Legendary ? StudioMaterials.PopYellow : Colors.White);
-
-        // 完整效果文本（含融合条件、局内继承效果）
-        var bodyLines = new List<string>();
-        if (card.IsFusion)
-            bodyLines.Add($"【融合条件】{card.FormatFusionRecipe()}");
-        if (!string.IsNullOrWhiteSpace(card.Text))
-            bodyLines.Add(card.Text);
+        var inheritedLines = new List<string>();
         if (entity != null && engine != null)
         {
             foreach (string inhId in entity.InheritedCardIds)
             {
                 var inh = engine.GetCardDef(inhId);
                 if (!string.IsNullOrWhiteSpace(inh.Text))
-                    bodyLines.Add($"【继承·{inh.Name}】{inh.Text}");
+                    inheritedLines.Add($"【继承·{inh.Name}】{inh.Text}");
             }
         }
-        if (bodyLines.Count == 0) bodyLines.Add("无特殊效果。");
-        _effectTextLabel.Text = string.Join("\n", bodyLines);
 
-        // 卡图外底部标签栏（类型 + 种族标签）
-        ClearChildren(_tagsRow);
-        string kindName = card.Type == CardType.Hero ? "英雄"
-            : card.Id.EndsWith("_HP", StringComparison.Ordinal) ? "英雄技能"
-            : card.Type == CardType.Minion ? (card.IsFusion ? "融合随从" : "随从")
-            : card.SpellKind switch { SpellKind.Trap => "陷阱", SpellKind.Amulet => $"护符·耐久{card.Durability}", _ => "法术" };
-        _tagsRow.AddChild(CreateMiniTag(kindName, new Color("1E293B"), new Color("E2E8F0")));
-
-        foreach (string t in card.Tribes)
-            _tagsRow.AddChild(CreateMiniTag(BattleScene.FormatTribeZh(t), new Color("0F2942"), new Color("7DD3FC")));
-
-        // 随从攻血徽章
-        bool showStats = card.Type == CardType.Minion && (!card.IsFusion || entity != null);
-        _statsRow.Visible = showStats;
-        if (showStats)
+        if (_inspectCardView == null)
         {
-            int atk = entity != null && state != null && engine != null ? engine.GetAttack(state, entity) : (card.Attack ?? 0);
-            int hp = entity != null && state != null && engine != null ? engine.GetHealth(state, entity) : (card.Health ?? 0);
-            _atkLabel.Text = $"⚔ {atk}";
-            _hpLabel.Text = $"♥ {hp}";
+            _inspectCardView = new StyledCard2D(card, Card2DPreset.LargeInspect, shownCost, shownAtk, shownHp)
+            {
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            _cardSlot.AddChild(_inspectCardView);
         }
+        _inspectCardView.UpdateCardContent(card, shownCost, shownAtk, shownHp, extraEffectLines: inheritedLines);
+        float idealH = _inspectCardView.ComputeIdealInspectHeight(388f);
+        _cardSlot.CustomMinimumSize = new Vector2(388f, idealH);
+        _cardSlot.Size = new Vector2(388f, idealH);
+        _inspectCardView.Size = new Vector2(388f, idealH);
+        _inspectCardView.UpdateCardContent(card, shownCost, shownAtk, shownHp, extraEffectLines: inheritedLines);
 
         // 右侧炉石式独立关键词分框说明
         var kwBoxes = CollectKeywordCallouts(card, state, engine, entity);
@@ -418,6 +446,11 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         foreach (var (kwTitle, kwDesc, kwColor) in kwBoxes)
             _kwListBox.AddChild(CreateKeywordCalloutBox(kwTitle, kwDesc, kwColor));
 
+        if (!_awaitingTriggerRelease)
+        {
+            _backdrop.MouseFilter = MouseFilterEnum.Stop;
+            _cardSlot.MouseFilter = MouseFilterEnum.Stop;
+        }
         _backdrop.Visible = true;
     }
 
@@ -431,23 +464,35 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             Visible = false,
             MouseFilter = MouseFilterEnum.Stop,
         };
-        // 仅在新的按下事件（Pressed == true）点击遮罩空白处时关闭，松开长按手指绝不会误关弹窗！
         _backdrop.GuiInput += ev =>
         {
-            if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+            // 按下记录意图，松开时再真正隐藏遮罩，彻底避免 emulate_touch_from_mouse 把关闭点击的松手/微移漏给底层 ScrollContainer
+            if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
             {
-                SoundManager.Play(this, SfxId.UiClick);
-                HideOverlay();
+                if (mb.Pressed)
+                {
+                    _backdropPressedToClose = true;
+                }
+                else if (_backdropPressedToClose)
+                {
+                    _backdropPressedToClose = false;
+                    SoundManager.Play(this, SfxId.UiClick);
+                    HideOverlay();
+                }
+                _backdrop.AcceptEvent();
+            }
+            else if (ev is InputEventScreenTouch or InputEventScreenDrag)
+            {
                 _backdrop.AcceptEvent();
             }
         };
         AddChild(_backdrop);
 
-        var topCloseBtn = MainMenu.MakePopActionBtn("✕ 关闭", StudioMaterials.InkBlack, Colors.White, StudioMaterials.PopYellow, height: 50f, fontSize: 22);
-        topCloseBtn.AnchorLeft = 1f; topCloseBtn.AnchorRight = 1f;
-        topCloseBtn.OffsetLeft = -168f; topCloseBtn.OffsetTop = 24f; topCloseBtn.OffsetRight = -28f; topCloseBtn.OffsetBottom = 74f;
-        topCloseBtn.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); HideOverlay(); };
-        _backdrop.AddChild(topCloseBtn);
+        _topCloseBtn = MainMenu.MakePopActionBtn("✕ 关闭", StudioMaterials.InkBlack, Colors.White, StudioMaterials.PopYellow, height: 50f, fontSize: 22);
+        _topCloseBtn.AnchorLeft = 1f; _topCloseBtn.AnchorRight = 1f;
+        _topCloseBtn.OffsetLeft = -168f; _topCloseBtn.OffsetTop = 24f; _topCloseBtn.OffsetRight = -28f; _topCloseBtn.OffsetBottom = 74f;
+        _topCloseBtn.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); HideOverlay(); };
+        _backdrop.AddChild(_topCloseBtn);
 
         var centerWrap = new CenterContainer
         {
@@ -462,143 +507,16 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             Alignment = BoxContainer.AlignmentMode.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        stageRow.AddThemeConstantOverride("separation", 26);
+        stageRow.AddThemeConstantOverride("separation", 28);
         centerWrap.AddChild(stageRow);
 
-        // ==================== 左侧：大号高清亚克力展示卡 ====================
-        _cardPanel = new PanelContainer
+        // ==================== 左侧：严格 1:1 正方形插画的高精收藏检视卡 ====================
+        _cardSlot = new Control
         {
-            CustomMinimumSize = new Vector2(396f, 548f),
+            CustomMinimumSize = new Vector2(388f, 576f),
             MouseFilter = MouseFilterEnum.Stop, // 拦截卡面上的点击，防止点到卡面时关闭遮罩
         };
-        stageRow.AddChild(_cardPanel);
-
-        var cardCol = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        cardCol.AddThemeConstantOverride("separation", 8);
-        _cardPanel.AddChild(cardCol);
-
-        // 1:1 高清卡图区（仅左上角保留费用章，不遮挡卡图主体）
-        var artFrame = new PanelContainer
-        {
-            CustomMinimumSize = new Vector2(356f, 320f),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        artFrame.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = StudioMaterials.InkBlack,
-            BorderColor = new Color("334155"),
-            BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
-            CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
-            ContentMarginLeft = 4, ContentMarginRight = 4, ContentMarginTop = 4, ContentMarginBottom = 4,
-        });
-        cardCol.AddChild(artFrame);
-
-        var artHolder = new Control { CustomMinimumSize = new Vector2(344f, 312f), MouseFilter = MouseFilterEnum.Ignore };
-        artFrame.AddChild(artHolder);
-
-        _artRect = new TextureRect
-        {
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            AnchorRight = 1f,
-            AnchorBottom = 1f,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        artHolder.AddChild(_artRect);
-
-        _costBadge = new PanelContainer
-        {
-            CustomMinimumSize = new Vector2(56f, 46f),
-            Position = new Vector2(8f, 8f),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        _costLabel = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        _costLabel.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _costLabel.AddThemeFontSizeOverride("font_size", 28);
-        _costBadge.AddChild(_costLabel);
-        artHolder.AddChild(_costBadge);
-
-        // 卡图外：炉石/影之诗风格中央镶嵌稀有度彩色宝石分隔条
-        var gemDivider = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
-        gemDivider.AddThemeConstantOverride("separation", 10);
-        cardCol.AddChild(gemDivider);
-
-        gemDivider.AddChild(new ColorRect { Color = new Color("334155"), CustomMinimumSize = new Vector2(110f, 2f), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
-        _rarityGem = new RarityGem2D(Rarity.Common, new Vector2(54f, 24f));
-        gemDivider.AddChild(_rarityGem);
-        gemDivider.AddChild(new ColorRect { Color = new Color("334155"), CustomMinimumSize = new Vector2(110f, 2f), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
-
-        _nameLabel = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            ClipText = true,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        _nameLabel.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _nameLabel.AddThemeFontSizeOverride("font_size", 28);
-        cardCol.AddChild(_nameLabel);
-
-        var effectBox = new PanelContainer
-        {
-            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(0f, 88f),
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        effectBox.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color("1A2438"),
-            BorderColor = new Color("2E3E5C"),
-            BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
-            CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, CornerRadiusBottomLeft = 12, CornerRadiusBottomRight = 12,
-            ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 8, ContentMarginBottom = 8,
-        });
-        cardCol.AddChild(effectBox);
-
-        _effectTextLabel = new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            VerticalAlignment = VerticalAlignment.Center,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        _effectTextLabel.AddThemeFontSizeOverride("font_size", 20);
-        _effectTextLabel.AddThemeColorOverride("font_color", new Color("F1F5F9"));
-        effectBox.AddChild(_effectTextLabel);
-
-        // 卡图外底部栏：左侧类型/种族标签，右侧随从攻血
-        var bottomBar = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
-        bottomBar.AddThemeConstantOverride("separation", 8);
-        cardCol.AddChild(bottomBar);
-
-        _tagsRow = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
-        _tagsRow.AddThemeConstantOverride("separation", 6);
-        bottomBar.AddChild(_tagsRow);
-
-        _statsRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _statsRow.AddThemeConstantOverride("separation", 6);
-        bottomBar.AddChild(_statsRow);
-
-        _atkPill = new PanelContainer { CustomMinimumSize = new Vector2(68f, 34f), MouseFilter = MouseFilterEnum.Ignore };
-        _atkPill.AddThemeStyleboxOverride("panel", MakePillStyle(StudioMaterials.PopYellow, StudioMaterials.InkBlack, 10, borderW: 3));
-        _atkLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
-        _atkLabel.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _atkLabel.AddThemeFontSizeOverride("font_size", 20);
-        _atkLabel.AddThemeColorOverride("font_color", StudioMaterials.InkBlack);
-        _atkPill.AddChild(_atkLabel);
-        _statsRow.AddChild(_atkPill);
-
-        _hpPill = new PanelContainer { CustomMinimumSize = new Vector2(68f, 34f), MouseFilter = MouseFilterEnum.Ignore };
-        _hpPill.AddThemeStyleboxOverride("panel", MakePillStyle(StudioMaterials.PopRed, StudioMaterials.InkBlack, 10, borderW: 3));
-        _hpLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
-        _hpLabel.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _hpLabel.AddThemeFontSizeOverride("font_size", 20);
-        _hpLabel.AddThemeColorOverride("font_color", Colors.White);
-        _hpPill.AddChild(_hpLabel);
-        _statsRow.AddChild(_hpPill);
+        stageRow.AddChild(_cardSlot);
 
         // ==================== 右侧：炉石式独立分框关键词说明栏 ====================
         _kwListBox = new VBoxContainer
@@ -624,45 +542,64 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         }
 
         string allText = card.Text;
+        bool hasInheritedSpellDmg = false;
         if (entity != null && engine != null)
         {
             foreach (string inhId in entity.InheritedCardIds)
-                allText += "\n" + engine.GetCardDef(inhId).Text;
+            {
+                var inhDef = engine.GetCardDef(inhId);
+                allText += "\n" + inhDef.Text;
+                if (inhDef.SpellDamage is > 0) hasInheritedSpellDmg = true;
+            }
         }
 
         bool HasKw(Keyword kw) => entity != null && state != null && engine != null
             ? engine.HasKeyword(state, entity, kw.ToFlag())
             : card.Keywords.Contains(kw);
 
+        bool HasTrig(CardGame.Core.Effects.Trigger tr) => card.Effects.Any(e => e.Trigger.Contains(tr));
+
         if (card.IsFusion)
             Add("Fusion", "融合", "存放在额外卡组；消耗法力与场上指定友方随从融合召唤，完整继承全部素材的攻击力、生命值、关键词与效果。", StudioMaterials.TeamACyan);
         if (card.SpellKind == SpellKind.Trap)
             Add("Trap", "陷阱", "盖放在后援槽中（设置的回合不能发动），当对手满足触发条件时自动翻开生效。", StudioMaterials.TeamBMagenta);
         if (card.SpellKind == SpellKind.Amulet)
-            Add("Amulet", $"护符 {card.Durability}", "放置在后援槽中持续生效；每次触发效果消耗 1 点耐久，耐久归零时送入墓地。", StudioMaterials.TeamACyan);
+            Add("Amulet", $"护符{card.Durability}", "回合开始时失去1耐久。失去全部耐久后自身破坏。", StudioMaterials.TeamACyan);
+
+        if (HasTrig(CardGame.Core.Effects.Trigger.ChooseOne) || allText.Contains("抉择", StringComparison.Ordinal))
+            Add("ChooseOne", "抉择", "从手牌或额外卡组进入战场时触发，选择一个选项。", new Color("FBBF24"));
+        if (HasTrig(CardGame.Core.Effects.Trigger.Battlecry) || allText.Contains("登场", StringComparison.Ordinal))
+            Add("Battlecry", "登场", "从手牌或额外卡组进入战场时触发。", new Color("FBBF24"));
+        if (HasTrig(CardGame.Core.Effects.Trigger.Deathrattle) || allText.Contains("亡语", StringComparison.Ordinal))
+            Add("Deathrattle", "亡语", "该随从从战场进入墓地时触发。", new Color("C084FC"));
 
         if (HasKw(Keyword.Taunt) || allText.Contains("守护", StringComparison.Ordinal))
-            Add("Taunt", "守护", "敌方随从必须优先攻击具有守护的随从。", StudioMaterials.PopYellow);
+            Add("Taunt", "守护", "角色必须优先攻击具有守护的敌人。", StudioMaterials.PopYellow);
         if (HasKw(Keyword.DivineShield) || allText.Contains("屏障", StringComparison.Ordinal))
-            Add("DivineShield", "屏障", "免疫该角色下一次受到的伤害。", StudioMaterials.PopYellow);
+            Add("DivineShield", "屏障", "免疫下一次伤害。", StudioMaterials.PopYellow);
         if (HasKw(Keyword.Rush) || allText.Contains("突袭", StringComparison.Ordinal))
-            Add("Rush", "突袭", "登场当回合即可攻击敌方随从（但不能攻击敌方英雄）。", StudioMaterials.PopGreen);
+            Add("Rush", "突袭", "召唤的回合可以攻击随从。", StudioMaterials.PopGreen);
         if (HasKw(Keyword.Charge) || allText.Contains("冲锋", StringComparison.Ordinal))
-            Add("Charge", "冲锋", "登场当回合即可立即攻击任意敌方目标。", StudioMaterials.PopYellow);
+            Add("Charge", "冲锋", "召唤的回合可以攻击。", StudioMaterials.PopYellow);
         if (HasKw(Keyword.Stealth) || allText.Contains("潜行", StringComparison.Ordinal))
-            Add("Stealth", "潜行", "在本随从造成伤害前，敌方无法将其选为攻击、法术或英雄技能的目标，守护也暂时不生效。", new Color("C4B5FD"));
+            Add("Stealth", "潜行", "无法被对手选为攻击和效果对象。该随从攻击后失去潜行。", new Color("C4B5FD"));
         if (HasKw(Keyword.Spellproof) || allText.Contains("魔免", StringComparison.Ordinal))
             Add("Spellproof", "魔免", "无法成为法术和英雄技能的目标。", new Color("38BDF8"));
         if (HasKw(Keyword.Deathtouch) || allText.Contains("死触", StringComparison.Ordinal) || allText.Contains("剧毒", StringComparison.Ordinal))
-            Add("Deathtouch", "死触", "对任何随从造成伤害后立即将其消灭。", new Color("34D399"));
-        if (HasKw(Keyword.Lifesteal) || allText.Contains("汲取", StringComparison.Ordinal) || allText.Contains("系命", StringComparison.Ordinal))
-            Add("Lifesteal", "汲取", "本牌造成伤害时，为你的英雄恢复等量生命值。", new Color("A855F7"));
+            Add("Deathtouch", "死触", "对随从造成伤害后，将其消灭。", new Color("34D399"));
+        if (HasKw(Keyword.Lifesteal) || allText.Contains("系命", StringComparison.Ordinal) || allText.Contains("汲取", StringComparison.Ordinal))
+        {
+            string lsTitle = allText.Contains("汲取", StringComparison.Ordinal) && !allText.Contains("系命", StringComparison.Ordinal) ? "汲取" : "系命";
+            Add("Lifesteal", lsTitle, "造成伤害后，己方英雄恢复等量的生命。", new Color("A855F7"));
+        }
 
         int maxAtk = entity != null && state != null && engine != null
             ? engine.GetMaxAttacks(state, entity)
             : Math.Max(HasKw(Keyword.Windfury) ? 2 : 1, card.MultiStrike ?? 1);
         if (maxAtk > 1)
-            Add("MultiStrike", $"{maxAtk}连击", $"每回合可以攻击 {maxAtk} 次（同时拥有多个连击效果时只取最高值）。", new Color("FB923C"));
+            Add("MultiStrike", $"{maxAtk}连击", $"每回合可以攻击{maxAtk}次。", new Color("FB923C"));
+        else if (allText.Contains("连击", StringComparison.Ordinal))
+            Add("MultiStrike", "X连击", "每回合可以攻击X次。", new Color("FB923C"));
 
         if (HasKw(Keyword.Tradeable) || allText.Contains("可交易", StringComparison.Ordinal))
             Add("Tradeable", "可交易", "可消耗 1 点法力将此牌洗入牌库，并抽 1 张牌。", StudioMaterials.TeamACyan);
@@ -675,17 +612,17 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             Add("Burst", $"爆裂 {b}", $"当你剩余法力达到 {b} 点时，可改为消耗 {b} 点法力打出并触发额外爆裂效果。", StudioMaterials.PopYellow);
         if (card.Overload is { } o)
             Add("Overload", $"过载 {o}", $"打出后，下个回合开始时锁定你 {o} 点法力水晶。", StudioMaterials.PopRed);
-        if (card.SpellDamage is { } sd)
-            Add("SpellDamage", $"法术伤害+{sd}", $"你的伤害型法术和英雄技能额外造成 {sd} 点伤害。", StudioMaterials.TeamACyan);
+        if (card.SpellDamage is > 0 || hasInheritedSpellDmg || allText.Contains("法术伤害", StringComparison.Ordinal))
+            Add("SpellDamage", "法术伤害", "法术造成的伤害。", StudioMaterials.TeamACyan);
 
         if (allText.Contains("进化", StringComparison.Ordinal))
-            Add("Evolve", "进化", "转动 11 格强化转盘，获得潜行、死触、+1/+1、+3攻击、+3生命、魔免、守护、2连击、屏障、汲取或突袭之一（转盘期间不计时）。", StudioMaterials.PopYellow);
+            Add("Evolve", "进化", "获取一项随机强化。", StudioMaterials.PopYellow);
         if (allText.Contains("元素链", StringComparison.Ordinal))
-            Add("ElementalChain", "元素链", "若你在上个自己的回合使用过元素牌，则触发该效果。", new Color("38BDF8"));
+            Add("ElementalChain", "元素链", "若你上回合使用过元素牌则触发。", new Color("38BDF8"));
         if (allText.Contains("拼点", StringComparison.Ordinal))
-            Add("Joust", "拼点", "双方各亮出牌库顶的一张牌并比较法力消耗。", StudioMaterials.PopYellow);
+            Add("Joust", "拼点", "随机揭示双方牌库中各一张牌。", StudioMaterials.PopYellow);
         if (card.FreezeOnDamage || allText.Contains("冻结", StringComparison.Ordinal) || (entity?.IsFrozen == true))
-            Add("Freeze", "冻结", "被冻结的角色会失去其下一次攻击机会。", StudioMaterials.IceCyan);
+            Add("Freeze", "冻结", "无法攻击，自己的回合结束时消除。", StudioMaterials.IceCyan);
         if (allText.Contains("发现", StringComparison.Ordinal))
             Add("Discover", "发现", "从最多 3 张符合条件的候选牌中选择 1 张。", StudioMaterials.TeamACyan);
 

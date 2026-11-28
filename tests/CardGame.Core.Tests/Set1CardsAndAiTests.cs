@@ -302,11 +302,12 @@ public class Set1CardsAndAiTests
         Assert.True(engine.AreTrapsDisabled(state, 0));
         Assert.True(engine.AreTrapsDisabled(state, 1));
         int jinzoTax = Db.Value.FindByName("人造人-念力震慑者")!.Effects[0].Actions[0].Amount!.Base;
+        int jinzoHpBefore = engine.GetHealth(state, jinzo);
         var storm = GiveHand(engine, state, 0, "闪电风暴");
         Assert.Equal(3 + jinzoTax, engine.GetCost(state, storm));
         state.Players[0].Mana = 10;
         engine.Apply(state, new PlayCardCmd(0, storm.Id));
-        Assert.Equal(3, engine.GetHealth(state, jinzo));
+        Assert.Equal(jinzoHpBefore - 3, engine.GetHealth(state, jinzo));
 
         // 4. 心变：夺取敌方人造人的控制权
         state.Players[0].Mana = 10 + jinzoTax;

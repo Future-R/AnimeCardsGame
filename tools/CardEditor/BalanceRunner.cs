@@ -91,7 +91,7 @@ public static class BalanceRunner
     public static StressTestReport Run(CardDatabase db, IReadOnlyList<DeckDefinition> allDecks, StressTestRequest req)
     {
         var sw = Stopwatch.StartNew();
-        int gamesPerPair = Math.Clamp(req.GamesPerPair, 2, 400);
+        int gamesPerPair = Math.Clamp(req.GamesPerPair, 2, 3000);
         if (gamesPerPair % 2 != 0) gamesPerPair++; // 保证每对卡组先后手局数完全均衡
 
         var pairs = new List<(int A, int B)>();

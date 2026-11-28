@@ -21,13 +21,13 @@ public sealed class EffectExecutor
 
     // ======================== 目标选择器与条件求值 ========================
 
-    public List<Entity> ResolveEntities(GameState state, SelectorDef sel, int ownerSeat, int sourceEntityId = 0, int chosenTargetId = 0, int drawnEntityId = 0, bool forPlayerTargeting = false)
+    public List<Entity> ResolveEntities(GameState state, SelectorDef sel, int ownerSeat, int sourceEntityId = 0, int chosenTargetId = 0, int drawnEntityId = 0, bool forPlayerTargeting = false, bool isSpellOrHeroPowerTargeting = false)
     {
         switch (sel.Who)
         {
             case Who.Self:
                 var self = state.TryGetEntity(sourceEntityId);
-                return self != null && MatchesFilters(state, sel, self, ownerSeat, sourceEntityId, forPlayerTargeting)
+                return self != null && MatchesFilters(state, sel, self, ownerSeat, sourceEntityId, forPlayerTargeting, isSpellOrHeroPowerTargeting)
                     ? new List<Entity> { self }
                     : new List<Entity>();
 
@@ -42,7 +42,7 @@ public sealed class EffectExecutor
 
             case Who.Drawn:
                 var drawn = state.TryGetEntity(drawnEntityId);
-                return drawn != null && MatchesFilters(state, sel, drawn, ownerSeat, sourceEntityId, false)
+                return drawn != null && MatchesFilters(state, sel, drawn, ownerSeat, sourceEntityId, false, false)
                     ? new List<Entity> { drawn }
                     : new List<Entity>();
         }
@@ -62,7 +62,7 @@ public sealed class EffectExecutor
                 if (sel.Kind is null or TargetKind.Hero or TargetKind.Character)
                 {
                     var hero = state.GetEntity(p.HeroEntityId);
-                    if (MatchesFilters(state, sel, hero, ownerSeat, sourceEntityId, forPlayerTargeting))
+                    if (MatchesFilters(state, sel, hero, ownerSeat, sourceEntityId, forPlayerTargeting, isSpellOrHeroPowerTargeting))
                         candidates.Add(hero);
                 }
                 if (sel.Kind is null or TargetKind.Minion or TargetKind.Character or TargetKind.Card)
@@ -72,7 +72,7 @@ public sealed class EffectExecutor
                         int mid = p.MinionSlots[slot];
                         if (mid == 0) continue;
                         var m = state.GetEntity(mid);
-                        if (MatchesFilters(state, sel, m, ownerSeat, sourceEntityId, forPlayerTargeting))
+                        if (MatchesFilters(state, sel, m, ownerSeat, sourceEntityId, forPlayerTargeting, isSpellOrHeroPowerTargeting))
                             candidates.Add(m);
                     }
                 }
@@ -155,15 +155,18 @@ public sealed class EffectExecutor
         };
     }
 
-    public bool MatchesFilters(GameState state, SelectorDef sel, Entity e, int ownerSeat, int sourceEntityId, bool forPlayerTargeting)
+    public bool MatchesFilters(GameState state, SelectorDef sel, Entity e, int ownerSeat, int sourceEntityId, bool forPlayerTargeting, bool isSpellOrHeroPowerTargeting = false)
     {
         if (sel.ExcludeSelf && e.Id == sourceEntityId) return false;
         if (!MatchesSide(state, sel.Side, ownerSeat, e.OwnerSeat)) return false;
+        if (sel.DamagedOnly == true && e.Damage <= 0) return false;
 
         // 场上的目标必须仍存活（未被摧毁且生命>0）
         if (e.Zone is Zone.Board or Zone.HeroZone)
         {
             if (e.IsDestroyed || _engine.GetHealth(state, e) <= 0) return false;
+            if (isSpellOrHeroPowerTargeting && _engine.HasKeyword(state, e, KeywordFlags.Spellproof))
+                return false;
             if (forPlayerTargeting && state.Players[e.OwnerSeat].Team != state.Players[ownerSeat].Team
                 && (_engine.HasKeyword(state, e, KeywordFlags.Immune) || _engine.HasKeyword(state, e, KeywordFlags.Stealth)))
                 return false;
@@ -413,9 +416,8 @@ public sealed class EffectExecutor
                         var backrowOwner = state.Players[backrow.OwnerSeat];
                         int oldSlot = backrow.SlotIndex;
                         backrowOwner.SpellSlots[oldSlot] = 0;
-                        backrow.Zone = Zone.Graveyard;
+                        _engine.ApplyZoneTransitionRule(state, backrow, Zone.SpellZone, Zone.Graveyard);
                         backrow.SlotIndex = -1;
-                        backrow.IsDestroyed = false;
                         backrowOwner.Graveyard.Add(backrow.Id);
                         events.Add(new EntityDiedEvt(backrow.Id, backrow.CardId, backrow.OwnerSeat, oldSlot));
                     }
@@ -455,8 +457,43 @@ public sealed class EffectExecutor
                         SourceCardId = qa.SourceCardId,
                         AtkDelta = atk,
                         HpDelta = hp,
+                        TemporaryThisTurn = act.Temporary,
                     });
                     events.Add(new BuffedEvt(targets[i].Id, atk, hp));
+                }
+                break;
+            }
+
+            case ActionOp.SwapAtkHp:
+            {
+                if (act.Target == null) break;
+                var targets = ResolveEntities(state, act.Target, qa.OwnerSeat, qa.SourceEntityId, qa.ChosenTargetId, qa.DrawnEntityId);
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    var t = targets[i];
+                    int curAtk = _engine.GetAttack(state, t);
+                    int curHp = _engine.GetHealth(state, t);
+                    t.Damage = 0;
+                    int rawAtk = t.BaseAtk;
+                    int rawHp = t.BaseHp;
+                    for (int ei = 0; ei < t.Enchantments.Count; ei++)
+                    {
+                        if (t.Enchantments[ei].TemporaryThisTurn)
+                        {
+                            t.Enchantments[ei].AtkDelta = 0;
+                            t.Enchantments[ei].HpDelta = 0;
+                        }
+                        rawAtk += t.Enchantments[ei].AtkDelta;
+                        rawHp += t.Enchantments[ei].HpDelta;
+                    }
+                    t.Enchantments.Add(new Enchantment
+                    {
+                        Id = state.NextEnchantmentId++,
+                        SourceCardId = qa.SourceCardId,
+                        AtkDelta = curHp - rawAtk,
+                        HpDelta = curAtk - rawHp,
+                    });
+                    events.Add(new StatsSwappedEvt(t.Id, curHp, curAtk));
                 }
                 break;
             }
@@ -467,9 +504,78 @@ public sealed class EffectExecutor
                 var targets = ResolveEntities(state, act.Target, qa.OwnerSeat, qa.SourceEntityId, qa.ChosenTargetId, qa.DrawnEntityId);
                 for (int i = 0; i < targets.Count; i++)
                 {
-                    targets[i].Keywords |= kw.ToFlag();
+                    targets[i].Enchantments.Add(new Enchantment
+                    {
+                        Id = state.NextEnchantmentId++,
+                        SourceCardId = qa.SourceCardId,
+                        GrantedKeywords = kw.ToFlag(),
+                    });
                     events.Add(new KeywordGrantedEvt(targets[i].Id, kw));
                 }
+                break;
+            }
+
+            case ActionOp.GiveMultiStrike:
+            {
+                if (act.Target == null) break;
+                int ms = Math.Max(1, act.Count ?? (act.Amount != null ? EvaluateValue(state, act.Amount, qa, false) : 2));
+                var targets = ResolveEntities(state, act.Target, qa.OwnerSeat, qa.SourceEntityId, qa.ChosenTargetId, qa.DrawnEntityId);
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    targets[i].Enchantments.Add(new Enchantment
+                    {
+                        Id = state.NextEnchantmentId++,
+                        SourceCardId = qa.SourceCardId,
+                        MultiStrike = ms,
+                    });
+                    events.Add(new MultiStrikeGrantedEvt(targets[i].Id, ms));
+                }
+                break;
+            }
+
+            case ActionOp.Evolve:
+            {
+                var targetSel = act.Target ?? new SelectorDef { Who = Who.Self };
+                var targets = ResolveEntities(state, targetSel, qa.OwnerSeat, qa.SourceEntityId, qa.ChosenTargetId, qa.DrawnEntityId);
+                targets.RemoveAll(t => !IsValidEvolveTarget(state, t));
+                if (targets.Count == 0) break;
+
+                if (targets.Count > 1)
+                {
+                    var rest = new List<QueuedAction>(targets.Count - 1);
+                    for (int i = 1; i < targets.Count; i++)
+                    {
+                        rest.Add(new QueuedAction
+                        {
+                            Action = new ActionDef { Op = ActionOp.Evolve, Target = new SelectorDef { Who = Who.Chosen } },
+                            OwnerSeat = qa.OwnerSeat,
+                            SourceEntityId = qa.SourceEntityId,
+                            SourceCardId = qa.SourceCardId,
+                            ChosenTargetId = targets[i].Id,
+                        });
+                    }
+                    state.ActionQueue.InsertRange(0, rest);
+                }
+
+                var primary = targets[0];
+                int rolled = state.Rng.NextInt(EvolveWheel.OptionCount);
+                var optLabels = new List<string> { $"确认获得：{EvolveWheel.Labels[rolled]}" };
+                if (_engine.CanUseStrongLuck(state, owner.Seat))
+                    optLabels.Add("强运重转");
+
+                state.PendingChoice = new PendingChoice
+                {
+                    Kind = ChoiceKind.EvolveWheel,
+                    Seat = owner.Seat,
+                    SourceEntityId = qa.SourceEntityId,
+                    SourceCardId = qa.SourceCardId,
+                    TargetEntityId = primary.Id,
+                    RolledOptionIndex = rolled,
+                    IsRerolled = false,
+                    OptionLabels = optLabels,
+                    OptionEntityIds = new List<int> { primary.Id },
+                };
+                events.Add(new ChoiceRequestedEvt(owner.Seat, ChoiceKind.EvolveWheel, Array.Empty<string>(), state.PendingChoice.OptionEntityIds));
                 break;
             }
 
@@ -535,7 +641,10 @@ public sealed class EffectExecutor
             {
                 if (string.IsNullOrEmpty(qa.SourceCardId) || owner.Hand.Count >= state.Config.MaxHandSize) break;
                 var def = _engine.GetCardDef(qa.SourceCardId);
-                var copy = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Hand);
+                var srcEnt = state.TryGetEntity(qa.SourceEntityId);
+                var copy = srcEnt != null
+                    ? _engine.CloneCardEntityAsCopy(state, srcEnt, owner.Seat, Zone.Hand)
+                    : _engine.CreateCardEntity(state, def, owner.Seat, Zone.Hand);
                 copy.IsEchoCopy = true;
                 owner.Hand.Add(copy.Id);
                 events.Add(new EchoCreatedEvt(owner.Seat, copy.Id, def.Id));
@@ -547,9 +656,13 @@ public sealed class EffectExecutor
                 if (act.Target == null) break;
                 var targets = ResolveEntities(state, act.Target, qa.OwnerSeat, qa.SourceEntityId, qa.ChosenTargetId);
                 for (int i = 0; i < targets.Count; i++)
-                    ReturnEntityToHand(state, targets[i], events);
+                    ReturnEntityToHand(state, targets[i], events, act.KeepEnchantments);
                 break;
             }
+
+            case ActionOp.CheckEnemyMinionPlayedTraps:
+                ExecuteCheckEnemyMinionPlayedTraps(state, qa, events);
+                break;
 
             case ActionOp.Script:
                 ExecuteNamedScript(state, qa, act.Name ?? "", events);
@@ -596,14 +709,14 @@ public sealed class EffectExecutor
                 var ent = state.GetEntity(entId);
                 if (owner.Hand.Count >= state.Config.MaxHandSize)
                 {
-                    ent.Zone = Zone.Graveyard;
+                    _engine.ApplyZoneTransitionRule(state, ent, Zone.Deck, Zone.Graveyard);
                     owner.Graveyard.Add(ent.Id);
                     events.Add(new CardBurnedEvt(owner.Seat, ent.Id, ent.CardId));
                     drawnId = null;
                 }
                 else
                 {
-                    ent.Zone = Zone.Hand;
+                    _engine.ApplyZoneTransitionRule(state, ent, Zone.Deck, Zone.Hand);
                     owner.Hand.Add(ent.Id);
                     events.Add(new CardDrawnEvt(owner.Seat, ent.Id, ent.CardId));
                     drawnId = ent.Id;
@@ -690,7 +803,7 @@ public sealed class EffectExecutor
     {
         if (!owner.Hand.Remove(entityId)) return;
         var ent = state.GetEntity(entityId);
-        ent.Zone = Zone.Graveyard;
+        _engine.ApplyZoneTransitionRule(state, ent, Zone.Hand, Zone.Graveyard);
         owner.Graveyard.Add(ent.Id);
         events.Add(new CardDiscardedEvt(owner.Seat, ent.Id, ent.CardId));
 
@@ -698,43 +811,46 @@ public sealed class EffectExecutor
         EnqueueEffectsForTrigger(state, _engine.GetEffects(state, ent), Trigger.OnDiscard, owner.Seat, ent.Id, def.Id, insertFront: true);
     }
 
+    private static string GetEntityDiscoverySignature(Entity e)
+    {
+        var sb = new System.Text.StringBuilder(64);
+        sb.Append(e.CardId).Append('|')
+          .Append(e.BaseCost).Append('|')
+          .Append(e.BaseAtk).Append('|')
+          .Append(e.BaseHp).Append('|')
+          .Append((int)e.Keywords).Append('|')
+          .Append((int)e.InheritedKeywords).Append('|')
+          .Append(e.BaseMultiStrike).Append('|')
+          .Append(e.InheritedMultiStrike);
+        for (int i = 0; i < e.InheritedCardIds.Count; i++)
+            sb.Append('|').Append(e.InheritedCardIds[i]);
+        for (int i = 0; i < e.Enchantments.Count; i++)
+        {
+            var enc = e.Enchantments[i];
+            sb.Append("|E:")
+              .Append(enc.AtkDelta).Append(',')
+              .Append(enc.HpDelta).Append(',')
+              .Append(enc.CostDelta).Append(',')
+              .Append((int)enc.GrantedKeywords).Append(',')
+              .Append(enc.MultiStrike);
+        }
+        return sb.ToString();
+    }
+
     private void ExecuteDiscoverAction(GameState state, PlayerState owner, QueuedAction qa, ActionDef act, List<GameEvent> events)
     {
         if (act.From == null || act.Then == null) return;
 
-        var uniqueCardIds = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-
         if (act.From.Pool == Pool.SpellsCastThisGame)
         {
+            var uniqueCardIds = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < owner.SpellsCastHistory.Count; i++)
                 if (seen.Add(owner.SpellsCastHistory[i])) uniqueCardIds.Add(owner.SpellsCastHistory[i]);
-        }
-        else if (act.From.Pool == Pool.DeadMinionsThisGame)
-        {
-            // 待确认 #14：墓地中的随从可能受到强化（如青眼的贤士），按墓地实体逐个作为候选，不按卡名去重
-            var deadEntities = new List<Entity>();
-            for (int s = 0; s < state.Players.Length; s++)
-            {
-                var p = state.Players[s];
-                for (int gi = 0; gi < p.Graveyard.Count; gi++)
-                {
-                    var ge = state.GetEntity(p.Graveyard[gi]);
-                    if (ge.CardId != RulesConfig.CoinCardId && _engine.GetCardDef(ge.CardId).Type == CardType.Minion)
-                        deadEntities.Add(ge);
-                }
-            }
-            if (deadEntities.Count == 0) return;
-            state.Rng.Shuffle(deadEntities);
-            if (deadEntities.Count > 3) deadEntities.RemoveRange(3, deadEntities.Count - 3);
+            if (uniqueCardIds.Count == 0) return;
 
-            var optEntIds = new List<int>(deadEntities.Count);
-            var optCardIds = new List<string>(deadEntities.Count);
-            for (int i = 0; i < deadEntities.Count; i++)
-            {
-                optEntIds.Add(deadEntities[i].Id);
-                optCardIds.Add(deadEntities[i].CardId);
-            }
+            state.Rng.Shuffle(uniqueCardIds);
+            if (uniqueCardIds.Count > 3) uniqueCardIds.RemoveRange(3, uniqueCardIds.Count - 3);
 
             state.PendingChoice = new PendingChoice
             {
@@ -746,23 +862,48 @@ public sealed class EffectExecutor
                 DiscoverDefinition = act,
                 GiveKeywords = act.GiveKeywords != null ? act.GiveKeywords.ToFlags() : KeywordFlags.None,
                 PreferredSlot = qa.PreferredSlot,
-                OptionCardIds = optCardIds,
-                OptionEntityIds = optEntIds,
+                OptionCardIds = uniqueCardIds,
             };
-            events.Add(new ChoiceRequestedEvt(owner.Seat, ChoiceKind.Discover, optCardIds, optEntIds));
+            events.Add(new ChoiceRequestedEvt(owner.Seat, ChoiceKind.Discover, uniqueCardIds, Array.Empty<int>()));
             return;
+        }
+
+        var candidateEntities = new List<Entity>();
+        if (act.From.Pool == Pool.DeadMinionsThisGame)
+        {
+            for (int s = 0; s < state.Players.Length; s++)
+            {
+                var p = state.Players[s];
+                for (int gi = 0; gi < p.Graveyard.Count; gi++)
+                {
+                    var ge = state.GetEntity(p.Graveyard[gi]);
+                    if (ge.CardId != RulesConfig.CoinCardId && _engine.GetCardDef(ge.CardId).Type == CardType.Minion)
+                        candidateEntities.Add(ge);
+                }
+            }
         }
         else
         {
             var matches = ResolveEntities(state, act.From, owner.Seat, qa.SourceEntityId);
+            var seenSig = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < matches.Count; i++)
-                if (seen.Add(matches[i].CardId)) uniqueCardIds.Add(matches[i].CardId);
+            {
+                if (seenSig.Add(GetEntityDiscoverySignature(matches[i])))
+                    candidateEntities.Add(matches[i]);
+            }
         }
 
-        if (uniqueCardIds.Count == 0) return;
+        if (candidateEntities.Count == 0) return;
+        state.Rng.Shuffle(candidateEntities);
+        if (candidateEntities.Count > 3) candidateEntities.RemoveRange(3, candidateEntities.Count - 3);
 
-        state.Rng.Shuffle(uniqueCardIds);
-        if (uniqueCardIds.Count > 3) uniqueCardIds.RemoveRange(3, uniqueCardIds.Count - 3);
+        var optEntIds = new List<int>(candidateEntities.Count);
+        var optCardIds = new List<string>(candidateEntities.Count);
+        for (int i = 0; i < candidateEntities.Count; i++)
+        {
+            optEntIds.Add(candidateEntities[i].Id);
+            optCardIds.Add(candidateEntities[i].CardId);
+        }
 
         state.PendingChoice = new PendingChoice
         {
@@ -774,9 +915,10 @@ public sealed class EffectExecutor
             DiscoverDefinition = act,
             GiveKeywords = act.GiveKeywords != null ? act.GiveKeywords.ToFlags() : KeywordFlags.None,
             PreferredSlot = qa.PreferredSlot,
-            OptionCardIds = uniqueCardIds,
+            OptionCardIds = optCardIds,
+            OptionEntityIds = optEntIds,
         };
-        events.Add(new ChoiceRequestedEvt(owner.Seat, ChoiceKind.Discover, uniqueCardIds, Array.Empty<int>()));
+        events.Add(new ChoiceRequestedEvt(owner.Seat, ChoiceKind.Discover, optCardIds, optEntIds));
     }
 
     public void ResolveChoice(GameState state, int optionIndex, List<GameEvent> events)
@@ -793,8 +935,58 @@ public sealed class EffectExecutor
             return;
         }
 
+        if (pc.Kind == ChoiceKind.EvolveWheel)
+        {
+            if (optionIndex == 1 && _engine.CanUseStrongLuck(state, owner.Seat))
+            {
+                owner.PassiveUsedThisTurn = true;
+                events.Add(new StrongLuckUsedEvt(owner.Seat, "EvolveWheel"));
+                int rerolled = state.Rng.NextInt(EvolveWheel.OptionCount);
+                state.PendingChoice = new PendingChoice
+                {
+                    Kind = ChoiceKind.EvolveWheel,
+                    Seat = owner.Seat,
+                    SourceEntityId = pc.SourceEntityId,
+                    SourceCardId = pc.SourceCardId,
+                    TargetEntityId = pc.TargetEntityId,
+                    RolledOptionIndex = rerolled,
+                    IsRerolled = true,
+                    OptionLabels = new List<string> { $"确认获得：{EvolveWheel.Labels[rerolled]}" },
+                    OptionEntityIds = new List<int>(pc.OptionEntityIds),
+                };
+                events.Add(new ChoiceRequestedEvt(owner.Seat, ChoiceKind.EvolveWheel, Array.Empty<string>(), state.PendingChoice.OptionEntityIds));
+                return;
+            }
+
+            var target = state.TryGetEntity(pc.TargetEntityId);
+            if (target != null && IsValidEvolveTarget(state, target))
+            {
+                int slice = pc.RolledOptionIndex >= 0 ? pc.RolledOptionIndex : Math.Clamp(optionIndex, 0, EvolveWheel.OptionCount - 1);
+                EvolveWheel.ApplyOption(state, target, slice, pc.SourceCardId, events);
+            }
+            return;
+        }
+
+        if (pc.Kind == ChoiceKind.JoustReroll)
+        {
+            if (optionIndex == 1 && _engine.CanUseStrongLuck(state, owner.Seat))
+            {
+                owner.PassiveUsedThisTurn = true;
+                events.Add(new StrongLuckUsedEvt(owner.Seat, "Joust"));
+                if (TryRollJoustOnce(state, owner, pc.JoustScriptName, events, out int myCost2, out int oppCost2, out bool won2, out _, out _))
+                    ApplyJoustOutcome(state, owner, pc.SourceEntityId, pc.SourceCardId, pc.PreferredSlot, pc.JoustScriptName, myCost2, oppCost2, won2, events);
+                return;
+            }
+
+            ApplyJoustOutcome(state, owner, pc.SourceEntityId, pc.SourceCardId, pc.PreferredSlot, pc.JoustScriptName, pc.JoustMyCost, pc.JoustEnemyCost, pc.JoustWon, events);
+            return;
+        }
+
         string chosenCardId = pc.OptionCardIds[optionIndex];
         var def = _engine.GetCardDef(chosenCardId);
+        Entity? srcEntity = pc.OptionEntityIds.Count > optionIndex && pc.OptionEntityIds[optionIndex] > 0
+            ? state.TryGetEntity(pc.OptionEntityIds[optionIndex])
+            : null;
 
         switch (pc.DiscoverAction)
         {
@@ -802,8 +994,10 @@ public sealed class EffectExecutor
             case DiscoverThen.AddToHand:
                 for (int i = 0; i < (pc.DiscoverDefinition?.Count ?? 1) && owner.Hand.Count < state.Config.MaxHandSize; i++)
                 {
-                    var copy = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Hand);
-                    copy.Keywords |= pc.GiveKeywords;
+                    var copy = srcEntity != null
+                        ? _engine.CloneCardEntityAsCopy(state, srcEntity, owner.Seat, Zone.Hand)
+                        : _engine.CreateCardEntity(state, def, owner.Seat, Zone.Hand);
+                    GrantExtraKeywordsEnchantment(state, copy, pc.GiveKeywords, pc.SourceCardId);
                     owner.Hand.Add(copy.Id);
                     events.Add(new CardDrawnEvt(owner.Seat, copy.Id, def.Id));
                 }
@@ -813,23 +1007,25 @@ public sealed class EffectExecutor
                 int slot = FindSummonSlot(owner, pc.PreferredSlot);
                 if (slot >= 0)
                 {
-                    if (pc.OptionEntityIds.Count > optionIndex)
+                    if (srcEntity != null)
                     {
-                        // 从墓地直接拉出该随从实体（保留其墓地中的强化附魔）
-                        var revived = state.GetEntity(pc.OptionEntityIds[optionIndex]);
-                        state.Players[revived.OwnerSeat].Graveyard.Remove(revived.Id);
-                        revived.Damage = 0;
-                        revived.IsDestroyed = false;
-                        revived.IsFrozen = false;
-                        revived.FrozenAfterExhausted = false;
-                        revived.Keywords |= pc.GiveKeywords;
-                        PlaceMinionIntoSlot(state, owner, revived, slot, events);
-                        OnMinionSummoned(state, revived, events);
+                        // 从墓地等区域移动实体至战场：按强化流转规则判定（墓地→战场未标明 keepEnchantments 时清除强化）
+                        if (srcEntity.Zone == Zone.Graveyard)
+                            state.Players[srcEntity.OwnerSeat].Graveyard.Remove(srcEntity.Id);
+                        else if (srcEntity.Zone == Zone.Deck)
+                            state.Players[srcEntity.OwnerSeat].Deck.Remove(srcEntity.Id);
+                        else if (srcEntity.Zone == Zone.Hand)
+                            state.Players[srcEntity.OwnerSeat].Hand.Remove(srcEntity.Id);
+
+                        _engine.ApplyZoneTransitionRule(state, srcEntity, srcEntity.Zone, Zone.Board, pc.DiscoverDefinition?.KeepEnchantments ?? false);
+                        GrantExtraKeywordsEnchantment(state, srcEntity, pc.GiveKeywords, pc.SourceCardId);
+                        PlaceMinionIntoSlot(state, owner, srcEntity, slot, events);
+                        OnMinionSummoned(state, srcEntity, events);
                     }
                     else
                     {
                         var summoned = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Board);
-                        summoned.Keywords |= pc.GiveKeywords;
+                        GrantExtraKeywordsEnchantment(state, summoned, pc.GiveKeywords, pc.SourceCardId);
                         PlaceMinionIntoSlot(state, owner, summoned, slot, events);
                         OnMinionSummoned(state, summoned, events);
                     }
@@ -840,10 +1036,20 @@ public sealed class EffectExecutor
             {
                 int copySlot = FindSummonSlot(owner, pc.PreferredSlot);
                 if (copySlot < 0) break;
-                var copy = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Board);
-                copy.BaseAtk = pc.DiscoverDefinition?.Atk ?? copy.BaseAtk;
-                copy.BaseHp = pc.DiscoverDefinition?.Hp ?? copy.BaseHp;
-                copy.Keywords |= pc.GiveKeywords;
+                var copy = srcEntity != null
+                    ? _engine.CloneCardEntityAsCopy(state, srcEntity, owner.Seat, Zone.Board)
+                    : _engine.CreateCardEntity(state, def, owner.Seat, Zone.Board);
+                if (pc.DiscoverDefinition?.Atk is { } fixedAtk)
+                {
+                    copy.BaseAtk = fixedAtk;
+                    for (int i = 0; i < copy.Enchantments.Count; i++) copy.Enchantments[i].AtkDelta = 0;
+                }
+                if (pc.DiscoverDefinition?.Hp is { } fixedHp)
+                {
+                    copy.BaseHp = fixedHp;
+                    for (int i = 0; i < copy.Enchantments.Count; i++) copy.Enchantments[i].HpDelta = 0;
+                }
+                GrantExtraKeywordsEnchantment(state, copy, pc.GiveKeywords, pc.SourceCardId);
                 PlaceMinionIntoSlot(state, owner, copy, copySlot, events);
                 OnMinionSummoned(state, copy, events);
                 break;
@@ -852,13 +1058,26 @@ public sealed class EffectExecutor
             case DiscoverThen.ShuffleCopiesIntoDeck:
                 for (int i = 0; i < (pc.DiscoverDefinition?.Count ?? 1); i++)
                 {
-                    var copy = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Deck);
-                    copy.Keywords |= pc.GiveKeywords;
+                    var copy = srcEntity != null
+                        ? _engine.CloneCardEntityAsCopy(state, srcEntity, owner.Seat, Zone.Deck)
+                        : _engine.CreateCardEntity(state, def, owner.Seat, Zone.Deck);
+                    GrantExtraKeywordsEnchantment(state, copy, pc.GiveKeywords, pc.SourceCardId);
                     owner.Deck.Add(copy.Id);
                 }
                 state.Rng.Shuffle(owner.Deck);
                 break;
         }
+    }
+
+    private static void GrantExtraKeywordsEnchantment(GameState state, Entity ent, KeywordFlags flags, string sourceCardId)
+    {
+        if (flags == KeywordFlags.None) return;
+        ent.Enchantments.Add(new Enchantment
+        {
+            Id = state.NextEnchantmentId++,
+            SourceCardId = sourceCardId,
+            GrantedKeywords = flags,
+        });
     }
 
     private void ExecuteSummonAction(GameState state, PlayerState owner, QueuedAction qa, ActionDef act, List<GameEvent> events)
@@ -896,10 +1115,13 @@ public sealed class EffectExecutor
                     ? candidates[0]
                     : candidates[state.Rng.NextInt(candidates.Count)];
 
-                if (chosen.Zone == Zone.Hand) owner.Hand.Remove(chosen.Id);
-                else if (chosen.Zone == Zone.Deck) owner.Deck.Remove(chosen.Id);
+                var prevZone = chosen.Zone;
+                if (prevZone == Zone.Hand) owner.Hand.Remove(chosen.Id);
+                else if (prevZone == Zone.Deck) owner.Deck.Remove(chosen.Id);
+                else if (prevZone == Zone.Graveyard) state.Players[chosen.OwnerSeat].Graveyard.Remove(chosen.Id);
 
-                chosen.Keywords |= extraKw;
+                _engine.ApplyZoneTransitionRule(state, chosen, prevZone, Zone.Board, act.KeepEnchantments);
+                GrantExtraKeywordsEnchantment(state, chosen, extraKw, qa.SourceCardId);
                 PlaceMinionIntoSlot(state, owner, chosen, slot, events);
                 OnMinionSummoned(state, chosen, events);
             }
@@ -940,6 +1162,7 @@ public sealed class EffectExecutor
         int newSlot = FindSummonSlot(newOwner);
         if (newSlot >= 0)
         {
+            _engine.ApplyZoneTransitionRule(state, minion, Zone.Board, Zone.Board);
             newOwner.MinionSlots[newSlot] = minion.Id;
             minion.SlotIndex = newSlot;
             minion.SummonedThisTurn = true;
@@ -949,9 +1172,8 @@ public sealed class EffectExecutor
         else
         {
             // 待确认 #6：槽位已满时转移控制权后立刻因无槽位被消灭，控制权与亡语归属转移后的玩家
-            minion.Zone = Zone.Graveyard;
+            _engine.ApplyZoneTransitionRule(state, minion, Zone.Board, Zone.Graveyard);
             minion.SlotIndex = -1;
-            minion.IsDestroyed = false;
             newOwner.Graveyard.Add(minion.Id);
             state.DeadMinionCardIds.Add(minion.CardId);
             events.Add(new ControlChangedEvt(minion.Id, newOwner.Seat, -1));
@@ -966,31 +1188,25 @@ public sealed class EffectExecutor
         }
     }
 
-    private void ReturnEntityToHand(GameState state, Entity ent, List<GameEvent> events)
+    private void ReturnEntityToHand(GameState state, Entity ent, List<GameEvent> events, bool keepEnchantments = false)
     {
         var owner = state.Players[ent.OwnerSeat];
-        if (ent.Zone == Zone.Board && ent.SlotIndex >= 0 && owner.MinionSlots[ent.SlotIndex] == ent.Id)
+        var prevZone = ent.Zone;
+        if (prevZone == Zone.Board && ent.SlotIndex >= 0 && owner.MinionSlots[ent.SlotIndex] == ent.Id)
             owner.MinionSlots[ent.SlotIndex] = 0;
-        else if (ent.Zone == Zone.Graveyard)
+        else if (prevZone == Zone.Graveyard)
             owner.Graveyard.Remove(ent.Id);
 
         if (owner.Hand.Count >= state.Config.MaxHandSize)
         {
-            ent.Zone = Zone.Graveyard;
+            _engine.ApplyZoneTransitionRule(state, ent, prevZone, Zone.Graveyard, keepEnchantments);
             ent.SlotIndex = -1;
             if (!owner.Graveyard.Contains(ent.Id)) owner.Graveyard.Add(ent.Id);
             return;
         }
 
-        var def = _engine.GetCardDef(ent.CardId);
-        ent.Zone = Zone.Hand;
+        _engine.ApplyZoneTransitionRule(state, ent, prevZone, Zone.Hand, keepEnchantments);
         ent.SlotIndex = -1;
-        ent.Damage = 0;
-        ent.IsDestroyed = false;
-        ent.IsFrozen = false;
-        ent.FrozenAfterExhausted = false;
-        ent.Keywords = def.Keywords.ToFlags() | ent.InheritedKeywords;
-        ent.Enchantments.Clear();
         owner.Hand.Add(ent.Id);
         events.Add(new ReturnedToHandEvt(owner.Seat, ent.Id, ent.CardId));
     }
@@ -1003,29 +1219,14 @@ public sealed class EffectExecutor
         switch (scriptName)
         {
             case "SkullKnight":
-            {
-                // 亡语：揭示双方牌库里的一张随从牌。如果你的牌法力值消耗较大，则将该随从移回你的手牌。
-                var myMinions = ResolveEntities(state, new SelectorDef { Side = Side.Friendly, Zone = ZoneFilter.Deck, Type = CardType.Minion }, owner.Seat);
-                var oppMinions = ResolveEntities(state, new SelectorDef { Side = Side.Enemy, Zone = ZoneFilter.Deck, Type = CardType.Minion }, owner.Seat);
-
-                var myPick = myMinions.Count > 0 ? myMinions[state.Rng.NextInt(myMinions.Count)] : null;
-                var oppPick = oppMinions.Count > 0 ? oppMinions[state.Rng.NextInt(oppMinions.Count)] : null;
-
-                bool won = myPick != null && (oppPick == null || _engine.GetCost(state, myPick) > _engine.GetCost(state, oppPick));
-                events.Add(new JoustRevealedEvt(owner.Seat, myPick?.CardId, oppPick?.CardId, won));
-
-                if (won)
-                {
-                    var self = state.TryGetEntity(qa.SourceEntityId);
-                    if (self is { Zone: Zone.Graveyard })
-                        ReturnEntityToHand(state, self, events);
-                }
+            case "DoubleBarrelDragon":
+            case "BarrelDragon":
+                ExecuteJoustWithOptionalReroll(state, owner, qa, scriptName, events);
                 break;
-            }
 
             case "BloodyOrc":
             {
-                // 登场：消灭一个友方随从，获得+2/+2。
+                // 登场：消灭一个友方随从，进化。
                 var target = state.TryGetEntity(qa.ChosenTargetId);
                 var self = state.TryGetEntity(qa.SourceEntityId);
                 if (target == null || target.Zone != Zone.Board || target.OwnerSeat != owner.Seat || target.Id == qa.SourceEntityId)
@@ -1033,17 +1234,8 @@ public sealed class EffectExecutor
 
                 target.IsDestroyed = true;
                 events.Add(new DestroyedEvt(target.Id));
-                if (self != null && self.Zone == Zone.Board)
-                {
-                    self.Enchantments.Add(new Enchantment
-                    {
-                        Id = state.NextEnchantmentId++,
-                        SourceCardId = qa.SourceCardId,
-                        AtkDelta = 2,
-                        HpDelta = 2,
-                    });
-                    events.Add(new BuffedEvt(self.Id, 2, 2));
-                }
+                if (self != null && self.Zone == Zone.Board && !self.IsDestroyed)
+                    EnqueueScriptActions(state, qa, new ActionDef { Op = ActionOp.Evolve, Target = new SelectorDef { Who = Who.Self } });
                 break;
             }
 
@@ -1055,32 +1247,6 @@ public sealed class EffectExecutor
                 // 先锁定费用再标记消灭，避免目标的费用光环在后续结算中改变抽牌数。
                 EnqueueScriptActions(state, qa, new ActionDef { Op = ActionOp.Destroy, Target = new SelectorDef { Who = Who.Chosen } },
                     new ActionDef { Op = ActionOp.Draw, Count = count });
-                break;
-            }
-
-            case "DoubleBarrelDragon":
-            case "BarrelDragon":
-            {
-                var friendly = ResolveEntities(state, new SelectorDef { Side = Side.Friendly, Zone = ZoneFilter.Deck, Kind = TargetKind.Card }, owner.Seat);
-                var enemy = ResolveEntities(state, new SelectorDef { Side = Side.Enemy, Zone = ZoneFilter.Deck, Kind = TargetKind.Card }, owner.Seat);
-                if (friendly.Count == 0 || enemy.Count == 0) break;
-                var myCard = friendly[state.Rng.NextInt(friendly.Count)];
-                var enemyCard = enemy[state.Rng.NextInt(enemy.Count)];
-                int myCost = _engine.GetCost(state, myCard), enemyCost = _engine.GetCost(state, enemyCard);
-                bool won = myCost > enemyCost;
-                events.Add(new JoustRevealedEvt(owner.Seat, myCard.CardId, enemyCard.CardId, won));
-                if (scriptName == "DoubleBarrelDragon")
-                    EnqueueScriptActions(state, qa, new ActionDef
-                    {
-                        Op = ActionOp.SplitDamage, Amount = Math.Max(myCost, enemyCost),
-                        Target = new SelectorDef { Who = Who.Random, Side = Side.Any, Kind = TargetKind.Minion },
-                    });
-                else
-                    EnqueueScriptActions(state, qa, new ActionDef
-                    {
-                        Op = ActionOp.Destroy,
-                        Target = new SelectorDef { Who = Who.Random, Count = 3, Side = won ? Side.Enemy : Side.Friendly, Kind = TargetKind.Minion },
-                    });
                 break;
             }
 
@@ -1170,6 +1336,195 @@ public sealed class EffectExecutor
         }
     }
 
+    private bool IsValidEvolveTarget(GameState state, Entity t)
+    {
+        if (t.CardId == RulesConfig.CoinCardId || t.Zone == Zone.HeroZone) return false;
+        if (_engine.GetCardDef(t.CardId).Type != CardType.Minion) return false;
+        if (t.Zone == Zone.Hand) return true;
+        if (t.Zone == Zone.Board) return !t.IsDestroyed && _engine.GetHealth(state, t) > 0;
+        return false;
+    }
+
+    private bool TryRollJoustOnce(
+        GameState state,
+        PlayerState owner,
+        string scriptName,
+        List<GameEvent> events,
+        out int myCost,
+        out int oppCost,
+        out bool won,
+        out string? myCardId,
+        out string? oppCardId)
+    {
+        myCost = 0; oppCost = 0; won = false; myCardId = null; oppCardId = null;
+        if (scriptName == "SkullKnight")
+        {
+            var myMinions = ResolveEntities(state, new SelectorDef { Side = Side.Friendly, Zone = ZoneFilter.Deck, Type = CardType.Minion }, owner.Seat);
+            var oppMinions = ResolveEntities(state, new SelectorDef { Side = Side.Enemy, Zone = ZoneFilter.Deck, Type = CardType.Minion }, owner.Seat);
+            var myPick = myMinions.Count > 0 ? myMinions[state.Rng.NextInt(myMinions.Count)] : null;
+            var oppPick = oppMinions.Count > 0 ? oppMinions[state.Rng.NextInt(oppMinions.Count)] : null;
+            myCost = myPick != null ? _engine.GetCost(state, myPick) : 0;
+            oppCost = oppPick != null ? _engine.GetCost(state, oppPick) : 0;
+            won = myPick != null && (oppPick == null || myCost > oppCost);
+            myCardId = myPick?.CardId;
+            oppCardId = oppPick?.CardId;
+            events.Add(new JoustRevealedEvt(owner.Seat, myCardId, oppCardId, won));
+            return true;
+        }
+        else
+        {
+            var friendly = ResolveEntities(state, new SelectorDef { Side = Side.Friendly, Zone = ZoneFilter.Deck, Kind = TargetKind.Card }, owner.Seat);
+            var enemy = ResolveEntities(state, new SelectorDef { Side = Side.Enemy, Zone = ZoneFilter.Deck, Kind = TargetKind.Card }, owner.Seat);
+            if (friendly.Count == 0 || enemy.Count == 0) return false;
+            var myCard = friendly[state.Rng.NextInt(friendly.Count)];
+            var enemyCard = enemy[state.Rng.NextInt(enemy.Count)];
+            myCost = _engine.GetCost(state, myCard);
+            oppCost = _engine.GetCost(state, enemyCard);
+            won = myCost > oppCost;
+            myCardId = myCard.CardId;
+            oppCardId = enemyCard.CardId;
+            events.Add(new JoustRevealedEvt(owner.Seat, myCardId, oppCardId, won));
+            return true;
+        }
+    }
+
+    private void ExecuteJoustWithOptionalReroll(GameState state, PlayerState owner, QueuedAction qa, string scriptName, List<GameEvent> events)
+    {
+        if (!TryRollJoustOnce(state, owner, scriptName, events, out int myCost, out int oppCost, out bool won, out string? myCardId, out string? oppCardId))
+            return;
+
+        if (_engine.CanUseStrongLuck(state, owner.Seat))
+        {
+            state.PendingChoice = new PendingChoice
+            {
+                Kind = ChoiceKind.JoustReroll,
+                Seat = owner.Seat,
+                SourceEntityId = qa.SourceEntityId,
+                SourceCardId = qa.SourceCardId,
+                PreferredSlot = qa.PreferredSlot,
+                JoustScriptName = scriptName,
+                JoustMyCost = myCost,
+                JoustEnemyCost = oppCost,
+                JoustWon = won,
+                OptionCardIds = new List<string> { myCardId ?? "", oppCardId ?? "" },
+                OptionLabels = new List<string> { "保留结果", "强运重掷" },
+            };
+            events.Add(new ChoiceRequestedEvt(owner.Seat, ChoiceKind.JoustReroll, state.PendingChoice.OptionCardIds, Array.Empty<int>()));
+            return;
+        }
+
+        ApplyJoustOutcome(state, owner, qa.SourceEntityId, qa.SourceCardId, qa.PreferredSlot, scriptName, myCost, oppCost, won, events);
+    }
+
+    private void ApplyJoustOutcome(
+        GameState state,
+        PlayerState owner,
+        int sourceEntityId,
+        string sourceCardId,
+        int preferredSlot,
+        string scriptName,
+        int myCost,
+        int enemyCost,
+        bool won,
+        List<GameEvent> events)
+    {
+        if (scriptName == "SkullKnight")
+        {
+            if (won)
+            {
+                var self = state.TryGetEntity(sourceEntityId);
+                if (self is { Zone: Zone.Graveyard })
+                    ReturnEntityToHand(state, self, events);
+            }
+            return;
+        }
+
+        var dummyCtx = new QueuedAction
+        {
+            Action = new ActionDef { Op = ActionOp.Prevent },
+            OwnerSeat = owner.Seat,
+            SourceEntityId = sourceEntityId,
+            SourceCardId = sourceCardId,
+            PreferredSlot = preferredSlot,
+        };
+
+        if (scriptName == "DoubleBarrelDragon")
+        {
+            EnqueueScriptActions(state, dummyCtx, new ActionDef
+            {
+                Op = ActionOp.SplitDamage,
+                Amount = Math.Max(myCost, enemyCost),
+                Target = new SelectorDef { Who = Who.Random, Side = Side.Any, Kind = TargetKind.Minion },
+            });
+        }
+        else if (scriptName == "BarrelDragon")
+        {
+            EnqueueScriptActions(state, dummyCtx, new ActionDef
+            {
+                Op = ActionOp.Destroy,
+                Target = new SelectorDef { Who = Who.Random, Count = 3, Side = won ? Side.Enemy : Side.Friendly, Kind = TargetKind.Minion },
+            });
+        }
+    }
+
+    private void ExecuteCheckEnemyMinionPlayedTraps(GameState state, QueuedAction qa, List<GameEvent> events)
+    {
+        var played = state.TryGetEntity(qa.ChosenTargetId);
+        if (played is not { Zone: Zone.Board } || played.IsDestroyed || _engine.GetHealth(state, played) <= 0)
+            return;
+
+        int playedTeam = state.Players[played.OwnerSeat].Team;
+        var enemyTraps = new List<Entity>();
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var ep = state.Players[s];
+            if (!ep.IsAlive || ep.Team == playedTeam) continue;
+            for (int slot = 0; slot < ep.SpellSlots.Length; slot++)
+            {
+                int sid = ep.SpellSlots[slot];
+                if (sid == 0) continue;
+                var trap = state.GetEntity(sid);
+                if (_engine.CanTrapTrigger(state, trap))
+                    enemyTraps.Add(trap);
+            }
+        }
+        enemyTraps.Sort((a, b) => a.PlayOrder.CompareTo(b.PlayOrder));
+
+        int oldQueueCount = state.ActionQueue.Count;
+        for (int i = 0; i < enemyTraps.Count; i++)
+        {
+            if (played.IsDestroyed || _engine.GetHealth(state, played) <= 0 || played.Zone != Zone.Board) break;
+            var trap = enemyTraps[i];
+            if (!_engine.CanTrapTrigger(state, trap)) continue;
+            var effects = _engine.GetEffects(state, trap);
+            bool matches = false;
+            for (int ei = 0; ei < effects.Count; ei++)
+            {
+                if (effects[ei].Trigger.Contains(Trigger.TrapEnemyMinionPlayed))
+                {
+                    var context = new QueuedAction
+                    {
+                        Action = new ActionDef { Op = ActionOp.Prevent },
+                        OwnerSeat = trap.OwnerSeat,
+                        SourceEntityId = trap.Id,
+                        SourceCardId = trap.CardId,
+                        ChosenTargetId = played.Id,
+                    };
+                    if (EvaluateCondition(state, effects[ei].Condition, context)) { matches = true; break; }
+                }
+            }
+            if (!matches) continue;
+            ConsumeTrap(state, state.Players[trap.OwnerSeat], trap, events);
+            EnqueueEffectsForTrigger(state, effects, Trigger.TrapEnemyMinionPlayed, trap.OwnerSeat, trap.Id, trap.CardId, chosenTargetId: played.Id);
+        }
+        if (state.ActionQueue.Count > oldQueueCount && oldQueueCount > 0)
+        {
+            var triggered = state.ActionQueue.GetRange(oldQueueCount, state.ActionQueue.Count - oldQueueCount);
+            state.ActionQueue.RemoveRange(oldQueueCount, triggered.Count);
+            state.ActionQueue.InsertRange(0, triggered);
+        }
+    }
+
     private static void EnqueueScriptActions(GameState state, QueuedAction source, params ActionDef[] actions)
     {
         var queued = new List<QueuedAction>(actions.Length);
@@ -1195,7 +1550,7 @@ public sealed class EffectExecutor
                 int id = player.SpellSlots[slot];
                 if (id == 0) continue;
                 var trap = state.GetEntity(id);
-                if (_engine.GetCardDef(trap.CardId).SpellKind == SpellKind.Trap) traps.Add(trap);
+                if (_engine.CanTrapTrigger(state, trap)) traps.Add(trap);
             }
         }
         traps.Sort((a, b) => a.PlayOrder.CompareTo(b.PlayOrder));
@@ -1204,6 +1559,7 @@ public sealed class EffectExecutor
         for (int i = 0; i < traps.Count; i++)
         {
             var trap = traps[i];
+            if (!_engine.CanTrapTrigger(state, trap)) continue;
             var effects = _engine.GetEffects(state, trap);
             bool matches = false;
             for (int ei = 0; ei < effects.Count; ei++)
@@ -1217,7 +1573,7 @@ public sealed class EffectExecutor
                     if (EvaluateCondition(state, effects[ei].Condition, context)) { matches = true; break; }
                 }
             if (!matches || trap.Zone != Zone.SpellZone) continue;
-            ConsumeTrap(state.Players[trap.OwnerSeat], trap, events);
+            ConsumeTrap(state, state.Players[trap.OwnerSeat], trap, events);
             EnqueueEffectsForTrigger(state, effects, Trigger.TrapMinionSummoned, trap.OwnerSeat, trap.Id, trap.CardId, chosenTargetId: summoned.Id);
         }
         if (state.ActionQueue.Count > oldQueueCount && oldQueueCount > 0)
@@ -1246,7 +1602,7 @@ public sealed class EffectExecutor
                 int sid = ep.SpellSlots[slot];
                 if (sid == 0) continue;
                 var se = state.GetEntity(sid);
-                if (_engine.GetCardDef(se.CardId).SpellKind == SpellKind.Trap)
+                if (_engine.CanTrapTrigger(state, se))
                     enemyTraps.Add(se);
             }
         }
@@ -1259,7 +1615,7 @@ public sealed class EffectExecutor
             if (curTarget == null || curTarget.IsDestroyed || _engine.GetHealth(state, curTarget) <= 0) break;
 
             var trap = enemyTraps[i];
-            if (trap.Zone != Zone.SpellZone) continue;
+            if (!_engine.CanTrapTrigger(state, trap)) continue;
             var trapOwner = state.Players[trap.OwnerSeat];
             var trapDef = _engine.GetCardDef(trap.CardId);
 
@@ -1268,7 +1624,7 @@ public sealed class EffectExecutor
             {
                 var eff = trapEffects[ei];
 
-                // 1. 敌方随从攻击时（如魔法筒）
+                // 1. 敌方随从攻击时（如魔法筒、炸裂装甲）
                 if (eff.Trigger.Contains(Trigger.TrapEnemyMinionAttacks))
                 {
                     if (eff.Actions.Count == 1 && eff.Actions[0].Op == ActionOp.Script && eff.Actions[0].Name == "MagicCylinder")
@@ -1281,18 +1637,42 @@ public sealed class EffectExecutor
                         redirectPool.RemoveAll(c => c.Id == curTid || _engine.HasKeyword(state, c, KeywordFlags.Immune));
                         if (redirectPool.Count == 0) continue; // 无其他合法敌方目标时不空发
 
-                        ConsumeTrap(trapOwner, trap, events);
+                        ConsumeTrap(state, trapOwner, trap, events);
                         int oldTarget = targetId;
                         targetId = redirectPool[state.Rng.NextInt(redirectPool.Count)].Id;
                         events.Add(new AttackRedirectedEvt(attacker.Id, oldTarget, targetId));
                         break;
                     }
+
+                    ConsumeTrap(state, trapOwner, trap, events);
+                    int atkVal = _engine.GetAttack(state, attacker);
+                    for (int ai = 0; ai < eff.Actions.Count; ai++)
+                    {
+                        var act = eff.Actions[ai];
+                        if (act.Op == ActionOp.Prevent)
+                        {
+                            damagePrevented = true;
+                        }
+                        else
+                        {
+                            ExecuteSingleAction(state, new QueuedAction
+                            {
+                                Action = act,
+                                OwnerSeat = trapOwner.Seat,
+                                SourceEntityId = trap.Id,
+                                SourceCardId = trapDef.Id,
+                                ChosenTargetId = attacker.Id,
+                                AttackerAttackVar = atkVal,
+                            }, events);
+                        }
+                    }
+                    break;
                 }
 
                 // 2. 你的英雄受到攻击时（如神圣防护罩-反射镜力-）
                 if (eff.Trigger.Contains(Trigger.TrapHeroAttacked) && targetId == trapOwner.HeroEntityId)
                 {
-                    ConsumeTrap(trapOwner, trap, events);
+                    ConsumeTrap(state, trapOwner, trap, events);
                     int atkVal = _engine.GetAttack(state, attacker);
                     for (int ai = 0; ai < eff.Actions.Count; ai++)
                     {
@@ -1319,12 +1699,12 @@ public sealed class EffectExecutor
         }
     }
 
-    private static void ConsumeTrap(PlayerState trapOwner, Entity trap, List<GameEvent> events)
+    private void ConsumeTrap(GameState state, PlayerState trapOwner, Entity trap, List<GameEvent> events)
     {
         int oldSlot = trap.SlotIndex;
         if (oldSlot >= 0 && oldSlot < trapOwner.SpellSlots.Length && trapOwner.SpellSlots[oldSlot] == trap.Id)
             trapOwner.SpellSlots[oldSlot] = 0;
-        trap.Zone = Zone.Graveyard;
+        _engine.ApplyZoneTransitionRule(state, trap, Zone.SpellZone, Zone.Graveyard);
         trap.SlotIndex = -1;
         trapOwner.Graveyard.Add(trap.Id);
         events.Add(new TrapTriggeredEvt(trapOwner.Seat, trap.Id, trap.CardId, oldSlot));

@@ -8,7 +8,7 @@ namespace CardGame.Core.Model;
 
 public enum Zone { Deck, Hand, Board, SpellZone, Graveyard, Removed, HeroZone, ExtraDeck }
 public enum GamePhase { Mulligan, Main, GameOver }
-public enum ChoiceKind { Discover, DiscardFromHand }
+public enum ChoiceKind { Discover, DiscardFromHand, EvolveWheel, JoustReroll }
 
 [Flags]
 public enum KeywordFlags
@@ -25,6 +25,7 @@ public enum KeywordFlags
     Stealth      = 1 << 8,
     Deathtouch   = 1 << 9,
     Lifesteal    = 1 << 10,
+    Spellproof   = 1 << 11,
 }
 
 public static class KeywordFlagsExt
@@ -42,6 +43,7 @@ public static class KeywordFlagsExt
         Keyword.Stealth => KeywordFlags.Stealth,
         Keyword.Deathtouch => KeywordFlags.Deathtouch,
         Keyword.Lifesteal => KeywordFlags.Lifesteal,
+        Keyword.Spellproof => KeywordFlags.Spellproof,
         _ => KeywordFlags.None,
     };
 
@@ -61,6 +63,7 @@ public sealed class Enchantment
     public int HpDelta { get; set; }
     public int CostDelta { get; set; }
     public KeywordFlags GrantedKeywords { get; set; }
+    public int MultiStrike { get; set; }
     public bool TemporaryThisTurn { get; init; }
 
     public Enchantment Clone() => (Enchantment)MemberwiseClone();
@@ -84,6 +87,8 @@ public sealed class Entity
 
     public KeywordFlags Keywords { get; set; }
     public KeywordFlags InheritedKeywords { get; set; }
+    public int BaseMultiStrike { get; set; } = 1;
+    public int InheritedMultiStrike { get; set; } = 1;
     public bool IsFrozen { get; set; }
     /// <summary>本回合已耗尽攻击次数后才被冻结，需留到下回合结束才解冻。</summary>
     public bool FrozenAfterExhausted { get; set; }
@@ -94,6 +99,8 @@ public sealed class Entity
     /// <summary>被消灭效果直接标记死亡（无视剩余生命与圣盾，统一在死亡结算阶段入墓并触发亡语）。</summary>
     public bool IsDestroyed { get; set; }
     public int PlayOrder { get; set; }
+    /// <summary>陷阱盖伏入场时的全局回合号（规则：陷阱在设置的回合不能发动）。</summary>
+    public int PlacedTurnNumber { get; set; } = -1;
 
     public List<Enchantment> Enchantments { get; private set; } = new();
     /// <summary>融合继承的效果来源；保留重复项，使同名素材的效果分别触发。</summary>
@@ -127,6 +134,7 @@ public sealed class PlayerState
     public int OverloadNext { get; set; }
     public int FatigueCounter { get; set; }
     public bool HeroPowerUsedThisTurn { get; set; }
+    public bool PassiveUsedThisTurn { get; set; }
     public bool PlayedElementalThisTurn { get; set; }
     public bool PlayedElementalLastTurn { get; set; }
 
@@ -180,6 +188,13 @@ public sealed class PendingChoice
     public int Seat { get; init; }
     public int SourceEntityId { get; init; }
     public string SourceCardId { get; init; } = "";
+    public int TargetEntityId { get; init; }
+    public int RolledOptionIndex { get; init; } = -1;
+    public bool IsRerolled { get; init; }
+    public string JoustScriptName { get; init; } = "";
+    public int JoustMyCost { get; init; }
+    public int JoustEnemyCost { get; init; }
+    public bool JoustWon { get; init; }
     public DiscoverThen DiscoverAction { get; init; }
     public ActionDef? DiscoverDefinition { get; init; }
     public KeywordFlags GiveKeywords { get; init; }
@@ -188,7 +203,9 @@ public sealed class PendingChoice
     public List<string> OptionCardIds { get; init; } = new();
     public List<int> OptionEntityIds { get; init; } = new();
 
-    public int OptionCount => Math.Max(OptionLabels.Count, Math.Max(OptionCardIds.Count, OptionEntityIds.Count));
+    public int OptionCount => OptionLabels.Count > 0
+        ? OptionLabels.Count
+        : Math.Max(OptionCardIds.Count, OptionEntityIds.Count);
 
     public PendingChoice Clone() => new()
     {
@@ -196,6 +213,13 @@ public sealed class PendingChoice
         Seat = Seat,
         SourceEntityId = SourceEntityId,
         SourceCardId = SourceCardId,
+        TargetEntityId = TargetEntityId,
+        RolledOptionIndex = RolledOptionIndex,
+        IsRerolled = IsRerolled,
+        JoustScriptName = JoustScriptName,
+        JoustMyCost = JoustMyCost,
+        JoustEnemyCost = JoustEnemyCost,
+        JoustWon = JoustWon,
         DiscoverAction = DiscoverAction,
         DiscoverDefinition = DiscoverDefinition,
         GiveKeywords = GiveKeywords,

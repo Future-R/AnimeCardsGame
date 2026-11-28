@@ -190,7 +190,12 @@ public static class AcrylicActors
         bool? hasTauntOverride = null,
         bool isFrozen = false,
         bool canAct = false,
-        bool isHighlightedTarget = false)
+        bool isHighlightedTarget = false,
+        bool isStealth = false,
+        bool isSpellproof = false,
+        bool isDeathtouch = false,
+        bool isLifesteal = false,
+        int multiStrike = 1)
     {
         var root = new Node3D { Name = $"Minion_{card.Id}_{entityId}" };
         AddContactShadow(root, new Vector2(1.95f, 1.45f));
@@ -320,6 +325,63 @@ public static class AcrylicActors
                 outlineSize: 0);
         }
 
+        // 潜行暗紫半透纱罩 + 魔免奥术底座外环 + 顶部紧凑词条微章（隐 / 死 / 免 / 命 / X连）
+        if (isStealth)
+        {
+            var stealthMat = new StandardMaterial3D
+            {
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                AlbedoColor = new Color(0.16f, 0.10f, 0.30f, 0.52f),
+                Roughness = 0.25f,
+            };
+            var veil = new MeshInstance3D
+            {
+                Mesh = AcrylicSlabMesh.Create(sq + 0.06f, sq + 0.06f, slabT + 0.025f, cornerRadius: 0.10f, bevel: 0.012f),
+            };
+            veil.SetSurfaceOverrideMaterial(0, stealthMat);
+            veil.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(new Color("7C3AED")));
+            standee.AddChild(veil);
+        }
+
+        if (isSpellproof)
+        {
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = 0.78f, OuterRadius = 0.85f, Rings = 28, RingSegments = 10 },
+                Position = new Vector3(0f, 0.08f, -0.02f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = StudioMaterials.CreatePopBadgeFill(new Color("A855F7")),
+            });
+        }
+
+        var extraPills = new List<(string Txt, Color Fill)>();
+        if (isStealth) extraPills.Add(("隐", new Color("C4B5FD")));
+        if (isDeathtouch) extraPills.Add(("死", new Color("34D399")));
+        if (isSpellproof) extraPills.Add(("免", new Color("38BDF8")));
+        if (isLifesteal) extraPills.Add(("命", new Color("FB7185")));
+        if (multiStrike > 1) extraPills.Add(($"×{multiStrike}", new Color("FB923C")));
+
+        if (extraPills.Count > 0)
+        {
+            int showCnt = Math.Min(3, extraPills.Count);
+            float stepX = 0.44f;
+            float centerShiftX = (hasShield ? -0.20f : 0f) + (isFrozen ? +0.20f : 0f);
+            float startX = centerShiftX - (showCnt - 1) * stepX * 0.5f;
+            for (int i = 0; i < showCnt; i++)
+            {
+                var (txt, fill) = extraPills[i];
+                AddPopDiscBadge(
+                    standee,
+                    txt,
+                    new Vector3(startX + i * stepX, +sq * 0.42f, slabT * 0.5f + 0.055f),
+                    radius: 0.22f,
+                    fillColor: fill,
+                    textColor: StudioMaterials.InkBlack,
+                    outlineColor: StudioMaterials.InkBlack,
+                    outlineSize: 0);
+            }
+        }
+
         int atk = overrideAtk ?? card.Attack ?? 0;
         int hp = overrideHp ?? card.Health ?? 0;
         var badgeRigL = new Node3D { Position = new Vector3(-0.49f, baseH + 0.17f, baseD * 0.42f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
@@ -347,9 +409,9 @@ public static class AcrylicActors
         bool isHighlightedTarget = false)
     {
         var root = new Node3D { Name = $"Hero_{hero.Id}_{entityId}" };
-        AddContactShadow(root, new Vector2(2.7f, 2.3f));
+        AddContactShadow(root, new Vector2(2.45f, 2.25f));
 
-        const float radius = 1.08f, baseH = 0.16f;
+        const float radius = 1.04f, baseH = 0.12f;
         root.AddChild(new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius + 0.04f, Height = baseH, RadialSegments = 40 },
@@ -358,32 +420,34 @@ public static class AcrylicActors
         });
         root.AddChild(new MeshInstance3D
         {
-            Mesh = new TorusMesh { InnerRadius = radius - 0.05f, OuterRadius = radius + (isHighlightedTarget ? 0.06f : 0.025f), Rings = 40, RingSegments = 14 },
+            Mesh = new TorusMesh { InnerRadius = radius - 0.05f, OuterRadius = radius + (isHighlightedTarget ? 0.065f : 0.028f), Rings = 40, RingSegments = 14 },
             Position = new Vector3(0f, baseH * 0.88f, 0f),
             MaterialOverride = StudioMaterials.CreatePopBadgeFill(isHighlightedTarget ? StudioMaterials.PopYellow : teamColor),
         });
 
-        const float sq = 1.62f, slabT = 0.105f;
+        // 英雄形象改为平铺镶嵌于底座正上方（-90° 平放亚克力砖），彻底消除对上方英雄技能按钮的遮挡
+        const float sq = 1.40f, slabT = 0.082f;
         string artPath = ResourceLoader.Exists(hero.Art) ? hero.Art : (fallbackArtPath ?? hero.Art);
-        var standee = CreateSquareAcrylicBlock(artPath, Rarity.Legendary, sq, slabT, enableRefraction);
-        standee.Position = new Vector3(0f, baseH + sq * 0.43f, -0.10f);
-        standee.RotationDegrees = new Vector3(-26f, 0f, 0f);
-        root.AddChild(standee);
+        var flatPortrait = CreateSquareAcrylicBlock(artPath, Rarity.Legendary, sq, slabT, enableRefraction);
+        flatPortrait.Position = new Vector3(0f, baseH + slabT * 0.5f + 0.010f, 0f);
+        flatPortrait.RotationDegrees = new Vector3(-90f, 0f, 0f);
+        root.AddChild(flatPortrait);
 
         int hpVal = currentHp ?? hero.Health;
-        var hpRig = new Node3D { Position = new Vector3(+1.14f, baseH + 0.28f, 0.26f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
+        var hpRig = new Node3D { Position = new Vector3(+1.06f, baseH + 0.18f, 0.20f), RotationDegrees = new Vector3(-50f, 0f, 0f) };
         root.AddChild(hpRig);
-        AddPopDiscBadge(hpRig, hpVal.ToString(), Vector3.Zero, radius: 0.31f,
+        AddPopDiscBadge(hpRig, hpVal.ToString(), Vector3.Zero, radius: 0.30f,
             fillColor: StudioMaterials.PopRed, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 6);
 
         if (armor > 0)
         {
-            var armorRig = new Node3D { Position = new Vector3(-1.14f, baseH + 0.28f, 0.26f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
+            var armorRig = new Node3D { Position = new Vector3(-1.06f, baseH + 0.18f, 0.20f), RotationDegrees = new Vector3(-50f, 0f, 0f) };
             root.AddChild(armorRig);
-            AddPopDiscBadge(armorRig, armor.ToString(), Vector3.Zero, radius: 0.28f,
+            AddPopDiscBadge(armorRig, armor.ToString(), Vector3.Zero, radius: 0.27f,
                 fillColor: new Color("DCE6F2"), textColor: StudioMaterials.InkBlack, outlineColor: StudioMaterials.InkBlack, outlineSize: 0);
         }
 
+        string powerCostTag = hero.HeroPower.Passive ? "被动" : $"{hero.HeroPower.Cost}费";
         var pseudoCard = new CardDef
         {
             Id = hero.Id,
@@ -391,9 +455,9 @@ public static class AcrylicActors
             Type = CardType.Hero,
             Rarity = Rarity.Legendary,
             Cost = hero.HeroPower.Cost,
-            Text = $"{hero.HeroPower.Name}（{hero.HeroPower.Cost}）：{hero.HeroPower.Text}",
+            Text = $"{hero.HeroPower.Name}（{powerCostTag}）：{hero.HeroPower.Text}",
         };
-        AttachPickArea(root, pseudoCard, new Vector3(radius * 2.4f, sq + baseH, radius * 2f), new Vector3(0f, (sq + baseH) * 0.5f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        AttachPickArea(root, pseudoCard, new Vector3(radius * 2.25f, 0.36f, radius * 2.0f), new Vector3(0f, 0.18f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
         return root;
     }
 
@@ -402,7 +466,10 @@ public static class AcrylicActors
         var root = new Node3D { Name = $"HeroPower_{seat}" };
         AddContactShadow(root, new Vector2(1.15f, 1.15f));
 
-        Color rimCol = usable ? StudioMaterials.PopYellow : new Color("3A4158");
+        bool isPassive = hero.HeroPower.Passive;
+        Color rimCol = isPassive
+            ? (!usedThisTurn ? StudioMaterials.PopGreen : new Color("3A4158"))
+            : (usable ? StudioMaterials.PopYellow : new Color("3A4158"));
         Color coreCol = usedThisTurn ? new Color("252A38") : new Color("1D2436");
 
         root.AddChild(new MeshInstance3D
@@ -422,20 +489,28 @@ public static class AcrylicActors
         {
             var rig = new Node3D { Position = new Vector3(0f, 0.16f, 0f), RotationDegrees = new Vector3(-52f, 0f, 0f) };
             root.AddChild(rig);
-            AddPopDiscBadge(rig, hero.HeroPower.Cost.ToString(), Vector3.Zero, radius: 0.23f,
-                fillColor: StudioMaterials.PopBlue, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 6);
+            if (isPassive)
+            {
+                AddPopDiscBadge(rig, "运", Vector3.Zero, radius: 0.23f,
+                    fillColor: StudioMaterials.PopGreen, textColor: StudioMaterials.InkBlack, outlineColor: StudioMaterials.InkBlack, outlineSize: 0);
+            }
+            else
+            {
+                AddPopDiscBadge(rig, hero.HeroPower.Cost.ToString(), Vector3.Zero, radius: 0.23f,
+                    fillColor: StudioMaterials.PopBlue, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 6);
+            }
         }
 
         var pseudo = new CardDef
         {
             Id = $"{hero.Id}_HP",
-            Name = $"英雄技能 · {hero.HeroPower.Name}",
+            Name = $"{(isPassive ? "被动技能" : "英雄技能")} · {hero.HeroPower.Name}",
             Type = CardType.Spell,
             SpellKind = SpellKind.Normal,
             Cost = hero.HeroPower.Cost,
             Text = hero.HeroPower.Text,
         };
-        AttachPickArea(root, pseudo, new Vector3(1.20f, 0.5f, 1.20f), new Vector3(0f, 0.15f, 0f), entityId: seat, pickKind: PickTargetKind.HeroPower);
+        AttachPickArea(root, pseudo, new Vector3(1.20f, 0.42f, 1.20f), new Vector3(0f, 0.14f, 0f), entityId: seat, pickKind: PickTargetKind.HeroPower);
         return root;
     }
 

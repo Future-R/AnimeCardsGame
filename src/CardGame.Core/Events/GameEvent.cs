@@ -34,7 +34,11 @@ public sealed record DamagedEvt(int EntityId, int Amount, int ArmorAbsorbed, int
 public sealed record HealedEvt(int EntityId, int Amount) : GameEvent;
 public sealed record ArmorGainedEvt(int Seat, int Amount, int TotalArmor) : GameEvent;
 public sealed record BuffedEvt(int EntityId, int AtkDelta, int HpDelta) : GameEvent;
+public sealed record StatsSwappedEvt(int EntityId, int NewAtk, int NewHp) : GameEvent;
 public sealed record KeywordGrantedEvt(int EntityId, Keyword Keyword) : GameEvent;
+public sealed record MultiStrikeGrantedEvt(int EntityId, int MultiStrike) : GameEvent;
+public sealed record MinionEvolvedEvt(int Seat, int EntityId, int OptionIndex, string OptionLabel) : GameEvent;
+public sealed record StrongLuckUsedEvt(int Seat, string TargetKind) : GameEvent;
 public sealed record ControlChangedEvt(int EntityId, int NewOwnerSeat, int NewSlotIndex) : GameEvent;
 public sealed record ReturnedToHandEvt(int Seat, int EntityId, string CardId) : GameEvent;
 public sealed record JoustRevealedEvt(int Seat, string? FriendlyCardId, string? EnemyCardId, bool Won) : GameEvent;

@@ -18,7 +18,13 @@ func _init() -> void:
         quit(1)
         return
     for card in cards:
-        var source_path: String = args[1].path_join(str(card.get("artSource", "")).get_file())
+        var raw_src := str(card.get("artSource", ""))
+        var output_path: String = args[2].path_join(str(card["id"]) + ".webp")
+        if raw_src.begins_with("http://") or raw_src.begins_with("https://"):
+            if FileAccess.file_exists(output_path):
+                print(card["id"], " (url cached)")
+                continue
+        var source_path: String = args[1].path_join(raw_src.get_file())
         var img := Image.load_from_file(source_path)
         if img == null:
             printerr("无法读取原图：", source_path)
@@ -28,7 +34,6 @@ func _init() -> void:
             printerr("卡图必须是正方形：", source_path)
             quit(1)
             return
-        var output_path: String = args[2].path_join(str(card["id"]) + ".webp")
         var error := img.save_webp(output_path, false)
         if error != OK:
             printerr("卡图转换失败：", output_path, "，错误：", error)

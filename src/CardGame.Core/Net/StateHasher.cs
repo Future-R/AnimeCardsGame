@@ -45,6 +45,7 @@ public static class StateHasher
             Mix(ref h, p.OverloadNext);
             Mix(ref h, p.FatigueCounter);
             MixBool(ref h, p.HeroPowerUsedThisTurn);
+            MixBool(ref h, p.PassiveUsedThisTurn);
             MixBool(ref h, p.PlayedElementalThisTurn);
             MixBool(ref h, p.PlayedElementalLastTurn);
 
@@ -76,6 +77,8 @@ public static class StateHasher
             Mix(ref h, e.Durability);
             Mix(ref h, (int)e.Keywords);
             Mix(ref h, (int)e.InheritedKeywords);
+            Mix(ref h, e.BaseMultiStrike);
+            Mix(ref h, e.InheritedMultiStrike);
             MixBool(ref h, e.IsFrozen);
             MixBool(ref h, e.FrozenAfterExhausted);
             MixBool(ref h, e.SummonedThisTurn);
@@ -84,6 +87,7 @@ public static class StateHasher
             MixBool(ref h, e.PaidBurst);
             MixBool(ref h, e.IsDestroyed);
             Mix(ref h, e.PlayOrder);
+            Mix(ref h, e.PlacedTurnNumber);
             Mix(ref h, e.InheritedCardIds.Count);
             foreach (var cardId in e.InheritedCardIds) MixStr(ref h, cardId);
 
@@ -97,6 +101,7 @@ public static class StateHasher
                 Mix(ref h, enc.HpDelta);
                 Mix(ref h, enc.CostDelta);
                 Mix(ref h, (int)enc.GrantedKeywords);
+                Mix(ref h, enc.MultiStrike);
                 MixBool(ref h, enc.TemporaryThisTurn);
             }
         }
@@ -108,11 +113,21 @@ public static class StateHasher
             Mix(ref h, s.PendingChoice.Seat);
             Mix(ref h, s.PendingChoice.SourceEntityId);
             MixStr(ref h, s.PendingChoice.SourceCardId);
+            Mix(ref h, s.PendingChoice.TargetEntityId);
+            Mix(ref h, s.PendingChoice.RolledOptionIndex);
+            MixBool(ref h, s.PendingChoice.IsRerolled);
+            MixStr(ref h, s.PendingChoice.JoustScriptName);
+            Mix(ref h, s.PendingChoice.JoustMyCost);
+            Mix(ref h, s.PendingChoice.JoustEnemyCost);
+            MixBool(ref h, s.PendingChoice.JoustWon);
             Mix(ref h, (int)s.PendingChoice.DiscoverAction);
             MixStr(ref h, JsonSerializer.Serialize(s.PendingChoice.DiscoverDefinition, CardDatabase.JsonOptions));
             Mix(ref h, (int)s.PendingChoice.GiveKeywords);
             Mix(ref h, s.PendingChoice.PreferredSlot);
             MixList(ref h, s.PendingChoice.OptionEntityIds);
+            Mix(ref h, s.PendingChoice.OptionLabels.Count);
+            for (int i = 0; i < s.PendingChoice.OptionLabels.Count; i++)
+                MixStr(ref h, s.PendingChoice.OptionLabels[i]);
             Mix(ref h, s.PendingChoice.OptionCardIds.Count);
             for (int i = 0; i < s.PendingChoice.OptionCardIds.Count; i++)
                 MixStr(ref h, s.PendingChoice.OptionCardIds[i]);

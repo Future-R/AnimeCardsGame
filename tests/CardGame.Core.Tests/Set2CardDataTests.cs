@@ -49,6 +49,22 @@ public class Set2CardDataTests
     [InlineData(25, "乘龙的飞龙", "Minion", 5, -1, -1, "", "17269")]
     [InlineData(26, "我方英雄", "Minion", 1, 2, 1, "Warrior", "16780")]
     [InlineData(27, "同胞英雄", "Minion", 2, -1, -1, "", "17311")]
+    [InlineData(28, "独眼白虎", "Minion", 3, 5, 1, "Beast", "16961")]
+    [InlineData(29, "红色药剂", "Spell", 1, -1, -1, "", "16916")]
+    [InlineData(30, "宝贝龙", "Minion", 3, 3, 4, "Dragon", "15786")]
+    [InlineData(31, "蓝色药剂", "Spell", 1, -1, -1, "", "15454")]
+    [InlineData(32, "白骨", "Minion", 0, 1, 1, "Undead", "15225")]
+    [InlineData(33, "战士生还", "Spell", 3, -1, -1, "", "16932")]
+    [InlineData(34, "哥布林暴发户", "Spell", 1, -1, -1, "", "16586")]
+    [InlineData(35, "狂野迅猛龙", "Minion", 4, 3, 3, "Dinosaur", "16580")]
+    [InlineData(36, "左手持剑右手持盾", "Spell", 1, -1, -1, "", "16175")]
+    [InlineData(37, "独眼巨人", "Minion", 4, 4, 5, "", "15787")]
+    [InlineData(38, "恶魔的召唤", "Minion", 6, 6, 4, "Demon", "15781")]
+    [InlineData(39, "鹰身少女", "Minion", 2, 1, 1, "Beast", "15424")]
+    [InlineData(40, "黑龙之雏", "Minion", 1, 1, 1, "Dragon", "15352")]
+    [InlineData(42, "落穴", "Spell", 2, -1, -1, "", "15913")]
+    [InlineData(43, "炸裂装甲", "Spell", 2, -1, -1, "", "16768")]
+    [InlineData(44, "多莉雅德", "Minion", 4, 3, 6, "", "15788")]
     public void ImportedCard_PreservesDesignAndRequestedArt(int number, string name, string type, int cost, int attack, int health, string tribe, string artNumber)
     {
         var card = Db.Value.Get($"S2-{number:D3}");
@@ -85,5 +101,32 @@ public class Set2CardDataTests
         Assert.Equal(1, Db.Value.Get("S2-020").SpellDamage);
         Assert.Equal(SpellKind.Trap, Db.Value.Get("S2-007").SpellKind);
         Assert.Contains(Trigger.TrapMinionSummoned, Db.Value.Get("S2-007").Effects[0].Trigger);
+        Assert.Equal(SpellKind.Amulet, Db.Value.Get("S2-029").SpellKind);
+        Assert.Equal(1, Db.Value.Get("S2-029").Durability);
+        Assert.Equal(SpellKind.Amulet, Db.Value.Get("S2-031").SpellKind);
+        Assert.Equal(5, Db.Value.Get("S2-031").Durability);
+        Assert.Equal("", Db.Value.Get("S2-030").Text);
+        Assert.Equal("", Db.Value.Get("S2-032").Text);
+        Assert.Equal("", Db.Value.Get("S2-037").Text);
+        Assert.Equal(1, Db.Value.Get("S2-035").CostPerEnemyMinionLead);
+        Assert.Contains(Keyword.Rush, Db.Value.Get("S2-035").Keywords);
+        Assert.Contains(Keyword.Stealth, Db.Value.Get("S2-038").Keywords);
+
+        var dice = Db.Value.Get("S2-041");
+        Assert.Equal("天使的骰子", dice.Name);
+        Assert.Equal(1, dice.Cost);
+        Assert.Equal("http://www.ygotoken.com/images/webp/4815.webp", dice.ArtSource);
+        Assert.True(File.Exists(Path.Combine(RepoRoot(), "godot", "assets", "cards", "S2-041.webp")));
+
+        var trapHole = Db.Value.Get("S2-042");
+        Assert.Equal(SpellKind.Trap, trapHole.SpellKind);
+        Assert.Contains(Trigger.TrapEnemyMinionPlayed, trapHole.Effects[0].Trigger);
+
+        var sakuretsu = Db.Value.Get("S2-043");
+        Assert.Equal(SpellKind.Trap, sakuretsu.SpellKind);
+        Assert.Contains(Trigger.TrapEnemyMinionAttacks, sakuretsu.Effects[0].Trigger);
+
+        var doriado = Db.Value.Get("S2-044");
+        Assert.True(doriado.FreezeOnDamage);
     }
 }

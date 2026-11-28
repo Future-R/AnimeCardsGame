@@ -11,7 +11,7 @@ public enum Trigger
 {
     Battlecry, Deathrattle, OnDiscard, Burst, ChooseOne, OnSpellCastFriendly, AfterSelfAttack,
     TurnStartSelf, TurnEndSelf, OnAmuletTick, OnAmuletExpire, Aura,
-    TrapEnemyMinionAttacks, TrapHeroAttacked, OnPlaySpell, HeroPower, TrapMinionSummoned,
+    TrapEnemyMinionAttacks, TrapHeroAttacked, OnPlaySpell, HeroPower, TrapMinionSummoned, TrapEnemyMinionPlayed,
 }
 
 public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }
@@ -25,9 +25,9 @@ public enum DiscoverThen { AddCopyToHand, AddToHand, Summon, SummonCopy, Shuffle
 
 public enum ActionOp
 {
-    Damage, SplitDamage, Destroy, Heal, Buff, GiveKeyword, Freeze, Draw, Discover, Summon,
-    AddToHand, Discard, GainArmor, GainControl, CostModifier, ReturnToHand, Prevent,
-    RedirectAttack, EchoCopy, Script,
+    Damage, SplitDamage, Destroy, Heal, Buff, SwapAtkHp, GiveKeyword, GiveMultiStrike, Evolve, Freeze, Draw, Discover, Summon,
+    AddToHand, Discard, GainArmor, GainControl, CostModifier, DisableTraps, ReturnToHand, Prevent,
+    RedirectAttack, EchoCopy, CheckEnemyMinionPlayedTraps, Script,
 }
 
 public sealed class EffectDef
@@ -64,6 +64,7 @@ public sealed class SelectorDef
     public int? CostLte { get; init; }
     public CardType? Type { get; init; }
     public bool ExcludeSelf { get; init; }
+    public bool? DamagedOnly { get; init; }
 }
 
 public sealed class ConditionDef
@@ -94,6 +95,10 @@ public sealed class ActionDef
     public Pick? Pick { get; init; }
     public Scope? Scope { get; init; }
     public bool Spell { get; init; }
+    /// <summary>Buff 是否仅持续到当前回合结束。</summary>
+    public bool Temporary { get; init; }
+    /// <summary>在逆向区域移动（如墓地→战场、战场→手牌、手牌→牌库）时显式保留强化。</summary>
+    public bool KeepEnchantments { get; init; }
     /// <summary>Script 动作的脚本名。</summary>
     public string? Name { get; init; }
 }

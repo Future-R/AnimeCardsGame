@@ -46,7 +46,7 @@ public partial class BattleScene : Node3D
 
     private static readonly Dictionary<Keyword, string> KeywordGlossary = new()
     {
-        [Keyword.Taunt] = "嘲讽：敌人必须先攻击具有嘲讽的随从",
+        [Keyword.Taunt] = "守护：敌人必须先攻击具有守护的随从",
         [Keyword.DivineShield] = "屏障：抵消下一次受到的伤害",
         [Keyword.Rush] = "突袭：召唤当回合可攻击随从",
         [Keyword.Charge] = "冲锋：召唤当回合可攻击任意目标",
@@ -57,6 +57,7 @@ public partial class BattleScene : Node3D
         [Keyword.Stealth] = "潜行：不能被敌方选为目标，攻击后失去潜行",
         [Keyword.Deathtouch] = "死触：对随从造成伤害时，将其消灭",
         [Keyword.Lifesteal] = "系命：造成伤害时，为你的英雄回复等量生命值",
+        [Keyword.Spellproof] = "魔免：无法成为法术和英雄技能的目标",
     };
 
     private CardDatabase _db = null!;
@@ -109,6 +110,16 @@ public partial class BattleScene : Node3D
     private Control _choiceOverlay = null!;
     private Label _choiceTitle = null!;
     private HBoxContainer _choiceCardsRow = null!;
+
+    // 进化 11 扇区随机转盘与强运重转弹窗
+    private Control _evolveOverlay = null!;
+    private Label _evolveTitle = null!;
+    private Label _evolveCurrentLabel = null!;
+    private EvolveWheelControl _evolveWheel = null!;
+    private Button _evolvePrimaryBtn = null!;
+    private Button _evolveRerollBtn = null!;
+    private string _activeEvolveKey = "";
+    private float _evolveAutoConfirmTimer = -1f;
 
     // 墓地查看器弹窗
     private Control _graveyardOverlay = null!;
@@ -199,11 +210,16 @@ public partial class BattleScene : Node3D
         _menuOverlay.Visible = false;
         _graveyardOverlay.Visible = false;
         _fusionOverlay.Visible = false;
+        _evolveOverlay.Visible = false;
+        _activeEvolveKey = "";
+        _evolveAutoConfirmTimer = -1f;
 
         var playerDeck = GameApp.ActiveDeck;
         var starters = DeckCodec.CreateStarterDecks(_db);
-        var aiDeck = playerDeck.HeroId == "H-KAIBA" ? starters[1] : starters[0];
+        var oppCandidates = starters.Where(d => d.HeroId != playerDeck.HeroId).ToList();
+        if (oppCandidates.Count == 0) oppCandidates = starters;
         ulong seed = (ulong)Time.GetTicksUsec() ^ 0x9E3779B97F4A7C15UL;
+        var aiDeck = oppCandidates[(int)(seed % (ulong)oppCandidates.Count)];
 
         var engine = new GameEngine(_db);
         var state = GameEngine.Create1v1(_db, seed, playerDeck.HeroId, playerDeck.CardIds, aiDeck.HeroId, aiDeck.CardIds,
@@ -310,6 +326,93 @@ public partial class BattleScene : Node3D
             RebuildAllVisuals();
             OpenGraveyardInspector(mode == "graveyard_opp" ? 1 : 0);
         }
+        else if (mode == "evolve_wheel")
+        {
+            var starters = DeckCodec.CreateStarterDecks(_db);
+            var joeyDeck = starters.FirstOrDefault(d => d.HeroId == "H-JOEY") ?? starters[0];
+            var kaibaDeck = starters.FirstOrDefault(d => d.HeroId == "H-KAIBA") ?? starters[0];
+            var eng = new GameEngine(_db);
+            var st2 = GameEngine.Create1v1(_db, 2026UL, "H-JOEY", joeyDeck.CardIds, "H-KAIBA", kaibaDeck.CardIds,
+                extraDeck0: joeyDeck.ExtraCardIds, extraDeck1: kaibaDeck.ExtraCardIds);
+            eng.Apply(st2, new MulliganCmd(0));
+            eng.Apply(st2, new MulliganCmd(1));
+            st2.Players[0].Mana = 10;
+            st2.Players[0].MaxMana = 10;
+            _session = new LocalBattleSession(eng, st2, localSeat: 0);
+            _session.CommandApplied += OnCommandApplied;
+
+            var tiger = eng.CreateCardEntity(st2, _db.FindByName("独眼白虎")!, 0, Zone.Hand);
+            st2.Players[0].Hand.Add(tiger.Id);
+            eng.Apply(st2, new PlayCardCmd(0, tiger.Id, SlotIndex: 2));
+            RebuildAllVisuals();
+            _evolveWheel.SnapImmediateToTarget();
+            _evolveAutoConfirmTimer = -1f;
+        }
+        else if (mode == "flat_heroes_joey")
+        {
+            var starters = DeckCodec.CreateStarterDecks(_db);
+            var joeyDeck = starters.FirstOrDefault(d => d.HeroId == "H-JOEY") ?? starters[0];
+            var yugiDeck = starters.FirstOrDefault(d => d.HeroId == "H-YUGI") ?? starters[1];
+            var eng = new GameEngine(_db);
+            var st2 = GameEngine.Create1v1(_db, 777UL, "H-JOEY", joeyDeck.CardIds, "H-YUGI", yugiDeck.CardIds,
+                extraDeck0: joeyDeck.ExtraCardIds, extraDeck1: yugiDeck.ExtraCardIds);
+            eng.Apply(st2, new MulliganCmd(0));
+            eng.Apply(st2, new MulliganCmd(1));
+            st2.Players[0].Mana = 10;
+            st2.Players[0].MaxMana = 10;
+            _session = new LocalBattleSession(eng, st2, localSeat: 0);
+            _session.CommandApplied += OnCommandApplied;
+
+            var jinzo = eng.CreateCardEntity(st2, _db.FindByName("人造人-念力震慑者")!, 1, Zone.Board);
+            jinzo.SlotIndex = 2;
+            st2.Players[1].MinionSlots[2] = jinzo.Id;
+
+            var raptor = eng.CreateCardEntity(st2, _db.FindByName("狂野迅猛龙")!, 0, Zone.Board);
+            raptor.SlotIndex = 1;
+            raptor.SummonedThisTurn = false;
+            st2.Players[0].MinionSlots[1] = raptor.Id;
+
+            var harpieGirl = eng.CreateCardEntity(st2, _db.FindByName("鹰身少女")!, 0, Zone.Board);
+            harpieGirl.SlotIndex = 2;
+            harpieGirl.SummonedThisTurn = false;
+            st2.Players[0].MinionSlots[2] = harpieGirl.Id;
+
+            var chick = eng.CreateCardEntity(st2, _db.FindByName("黑龙之雏")!, 0, Zone.Board);
+            chick.SlotIndex = 3;
+            chick.SummonedThisTurn = false;
+            st2.Players[0].MinionSlots[3] = chick.Id;
+
+            RebuildAllVisuals();
+        }
+        else if (mode == "new_keywords")
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                if (s.Players[0].MinionSlots[i] != 0) s.GetEntity(s.Players[0].MinionSlots[i]).Zone = Zone.Removed;
+                if (s.Players[1].MinionSlots[i] != 0) s.GetEntity(s.Players[1].MinionSlots[i]).Zone = Zone.Removed;
+                s.Players[0].MinionSlots[i] = 0;
+                s.Players[1].MinionSlots[i] = 0;
+            }
+
+            var tiger = _session.Engine.CreateCardEntity(s, _db.FindByName("独眼白虎")!, 0, Zone.Board);
+            tiger.SlotIndex = 1;
+            tiger.Enchantments.Add(new Enchantment { Id = s.NextEnchantmentId++, GrantedKeywords = KeywordFlags.Spellproof, MultiStrike = 2 });
+            s.Players[0].MinionSlots[1] = tiger.Id;
+
+            var baby = _session.Engine.CreateCardEntity(s, _db.FindByName("宝贝龙")!, 0, Zone.Board);
+            baby.SlotIndex = 2;
+            s.Players[0].MinionSlots[2] = baby.Id;
+
+            var abyss = _session.Engine.CreateCardEntity(s, _db.FindByName("深渊士兵")!, 0, Zone.Board);
+            abyss.SlotIndex = 3;
+            s.Players[0].MinionSlots[3] = abyss.Id;
+
+            var goddess = _session.Engine.CreateCardEntity(s, _db.FindByName("逆转的女神")!, 1, Zone.Board);
+            goddess.SlotIndex = 2;
+            s.Players[1].MinionSlots[2] = goddess.Id;
+
+            RebuildAllVisuals();
+        }
         else
         {
             RebuildAllVisuals();
@@ -364,6 +467,16 @@ public partial class BattleScene : Node3D
             _touchHoldTimer += dt;
             if (_touchHoldTimer >= 0.36f)
                 _touchHoldShowing = true;
+        }
+
+        if (_evolveOverlay.Visible && _evolveAutoConfirmTimer > 0f)
+        {
+            _evolveAutoConfirmTimer -= dt;
+            if (_evolveAutoConfirmTimer <= 0f)
+            {
+                _evolveAutoConfirmTimer = -1f;
+                ConfirmCurrentEvolveChoice(0);
+            }
         }
 
         if (_animBusyTimer > 0f)
@@ -767,6 +880,7 @@ public partial class BattleScene : Node3D
 
         BuildMulliganOverlay(hud);
         BuildChoiceOverlay(hud);
+        BuildEvolveOverlay(hud);
         BuildGraveyardOverlay(hud);
         BuildFusionOverlay(hud);
         BuildMenuOverlay(hud);
@@ -1125,11 +1239,14 @@ public partial class BattleScene : Node3D
 
         if (card.Type == CardType.Minion && curAtk.HasValue && curMaxHp.HasValue)
         {
-            bool buffed = curAtk.Value > (card.Attack ?? 0) || curMaxHp.Value > (card.Health ?? 0);
+            int baseAtk = card.Attack ?? 0;
+            int baseHp = card.Health ?? 0;
+            bool buffed = curAtk.Value > baseAtk || curMaxHp.Value > baseHp;
+            bool debuffed = !buffed && (curAtk.Value < baseAtk || curMaxHp.Value < baseHp);
             var statLbl = new Label { Text = $"{curAtk.Value}/{curMaxHp.Value}" };
             statLbl.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
             statLbl.AddThemeFontSizeOverride("font_size", 20);
-            statLbl.AddThemeColorOverride("font_color", buffed ? StudioMaterials.PopGreen : StudioMaterials.PopYellow);
+            statLbl.AddThemeColorOverride("font_color", buffed ? StudioMaterials.PopGreen : debuffed ? StudioMaterials.PopRed : StudioMaterials.PopYellow);
             footer.AddChild(statLbl);
         }
 
@@ -1205,6 +1322,105 @@ public partial class BattleScene : Node3D
         _choiceCardsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         _choiceCardsRow.AddThemeConstantOverride("separation", 26);
         center.AddChild(_choiceCardsRow);
+    }
+
+    private void BuildEvolveOverlay(CanvasLayer hud)
+    {
+        _evolveOverlay = new ColorRect { Color = new Color(0.05f, 0.07f, 0.12f, 0.84f), AnchorRight = 1f, AnchorBottom = 1f, Visible = false };
+        hud.AddChild(_evolveOverlay);
+
+        var panel = new PanelContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
+            OffsetLeft = -350f, OffsetRight = 350f, OffsetTop = -365f, OffsetBottom = 365f,
+        };
+        panel.AddThemeStyleboxOverride("panel", MakePopBox(StudioMaterials.InkBlack, StudioMaterials.PopYellow, pad: 22));
+        _evolveOverlay.AddChild(panel);
+
+        var vbox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        vbox.AddThemeConstantOverride("separation", 10);
+        panel.AddChild(vbox);
+
+        _evolveTitle = new Label { Text = "⚡ 进化", HorizontalAlignment = HorizontalAlignment.Center };
+        _evolveTitle.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+        _evolveTitle.AddThemeFontSizeOverride("font_size", 32);
+        _evolveTitle.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
+        vbox.AddChild(_evolveTitle);
+
+        _evolveCurrentLabel = new Label { Text = "点击下方按钮旋转转盘", HorizontalAlignment = HorizontalAlignment.Center };
+        _evolveCurrentLabel.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+        _evolveCurrentLabel.AddThemeFontSizeOverride("font_size", 26);
+        _evolveCurrentLabel.AddThemeColorOverride("font_color", StudioMaterials.TeamACyan);
+        vbox.AddChild(_evolveCurrentLabel);
+
+        _evolveWheel = new EvolveWheelControl
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+        };
+        vbox.AddChild(_evolveWheel);
+
+        var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        btnRow.AddThemeConstantOverride("separation", 16);
+        vbox.AddChild(btnRow);
+
+        _evolvePrimaryBtn = MainMenu.MakePopActionBtn("开始旋转！", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 58f, fontSize: 26);
+        _evolvePrimaryBtn.CustomMinimumSize = new Vector2(250f, 58f);
+        _evolvePrimaryBtn.Pressed += () =>
+        {
+            if (_evolveWheel.IsIdleReady)
+            {
+                _evolvePrimaryBtn.Disabled = true;
+                _evolvePrimaryBtn.Text = "旋转中...";
+                _evolveWheel.StartSpinToTarget();
+            }
+            else if (_evolveWheel.HasLanded)
+            {
+                ConfirmCurrentEvolveChoice(0);
+            }
+        };
+        btnRow.AddChild(_evolvePrimaryBtn);
+
+        _evolveRerollBtn = MainMenu.MakePopActionBtn("🎲 强运重转", StudioMaterials.PopGreen, StudioMaterials.InkBlack, StudioMaterials.PopYellow, height: 58f, fontSize: 26);
+        _evolveRerollBtn.CustomMinimumSize = new Vector2(230f, 58f);
+        _evolveRerollBtn.Visible = false;
+        _evolveRerollBtn.Pressed += () =>
+        {
+            if (_evolveWheel.HasLanded)
+                ConfirmCurrentEvolveChoice(1);
+        };
+        btnRow.AddChild(_evolveRerollBtn);
+
+        _evolveWheel.SliceChanged += idx =>
+        {
+            if (idx < 0 || idx >= _evolveWheel.Labels.Count) return;
+            _evolveCurrentLabel.Text = $"▶ {_evolveWheel.Labels[idx]} ◀";
+        };
+
+        _evolveWheel.SpinLanded += idx =>
+        {
+            string label = _evolveWheel.Labels[idx];
+            _evolveCurrentLabel.Text = $"✦ 落格结果：【{label}】 ✦";
+            _evolvePrimaryBtn.Disabled = false;
+            _evolvePrimaryBtn.Text = $"确认：{label}";
+
+            bool canReroll = _session.State.PendingChoice is { Seat: 0, Kind: ChoiceKind.EvolveWheel } pc && pc.OptionCount >= 2;
+            _evolveRerollBtn.Visible = canReroll;
+            // 无强运重转分支时，展示结果片刻后自动确认（也可直接点击确认立即跳过）
+            _evolveAutoConfirmTimer = canReroll ? -1f : 0.65f;
+        };
+    }
+
+    private void ConfirmCurrentEvolveChoice(int optionIndex)
+    {
+        _evolveAutoConfirmTimer = -1f;
+        if (_session.State.PendingChoice is not { Seat: 0, Kind: ChoiceKind.EvolveWheel }) return;
+        SoundManager.Play(this, SfxId.UiClick);
+        if (optionIndex == 0)
+        {
+            _evolveOverlay.Visible = false;
+            _activeEvolveKey = "";
+        }
+        _session.Submit(new ChooseCmd(0, optionIndex));
     }
 
     private void BuildMenuOverlay(CanvasLayer hud)
@@ -1377,29 +1593,31 @@ public partial class BattleScene : Node3D
 
         var h0Def = _db.GetHero(p0.HeroId);
         var h0Ent = st.GetEntity(p0.HeroEntityId);
-        string fallbackArt0 = _db.FindByName("青眼白龙")?.Art ?? _db.All[0].Art;
+        string fallbackArt0 = GetHeroFallbackArt(h0Def.Id);
         var hero0Node = AcrylicActors.CreateHeroStandee(h0Def, StudioMaterials.TeamACyan, refract,
             armor: h0Ent.Armor, fallbackArtPath: fallbackArt0, entityId: h0Ent.Id,
             currentHp: eng.GetHealth(st, h0Ent), isHighlightedTarget: highlightedTargets.Contains(h0Ent.Id));
         hero0Node.Position = PlayerHeroPos;
         RegisterEntityNode(h0Ent.Id, hero0Node);
 
-        bool hp0Usable = isMyActiveMain && !p0.HeroPowerUsedThisTurn && p0.Mana >= h0Def.HeroPower.Cost
+        bool hp0Usable = !h0Def.HeroPower.Passive && isMyActiveMain && !p0.HeroPowerUsedThisTurn && p0.Mana >= h0Def.HeroPower.Cost
             && eng.GetLegalCommands(st, 0).Any(c => c is HeroPowerCmd);
-        var hp0Node = AcrylicActors.CreateHeroPowerToken(h0Def, 0, hp0Usable, p0.HeroPowerUsedThisTurn);
+        bool hp0Used = h0Def.HeroPower.Passive ? p0.PassiveUsedThisTurn : p0.HeroPowerUsedThisTurn;
+        var hp0Node = AcrylicActors.CreateHeroPowerToken(h0Def, 0, hp0Usable, hp0Used);
         hp0Node.Position = PlayerHeroPowerPos;
         _boardActors.AddChild(hp0Node);
 
         var h1Def = _db.GetHero(p1.HeroId);
         var h1Ent = st.GetEntity(p1.HeroEntityId);
-        string fallbackArt1 = _db.FindByName("黑魔术师")?.Art ?? _db.All[0].Art;
+        string fallbackArt1 = GetHeroFallbackArt(h1Def.Id);
         var hero1Node = AcrylicActors.CreateHeroStandee(h1Def, StudioMaterials.TeamBMagenta, refract,
             armor: h1Ent.Armor, fallbackArtPath: fallbackArt1, entityId: h1Ent.Id,
             currentHp: eng.GetHealth(st, h1Ent), isHighlightedTarget: highlightedTargets.Contains(h1Ent.Id));
         hero1Node.Position = EnemyHeroPos;
         RegisterEntityNode(h1Ent.Id, hero1Node);
 
-        var hp1Node = AcrylicActors.CreateHeroPowerToken(h1Def, 1, false, p1.HeroPowerUsedThisTurn);
+        bool hp1Used = h1Def.HeroPower.Passive ? p1.PassiveUsedThisTurn : p1.HeroPowerUsedThisTurn;
+        var hp1Node = AcrylicActors.CreateHeroPowerToken(h1Def, 1, false, hp1Used);
         hp1Node.Position = EnemyHeroPowerPos;
         _boardActors.AddChild(hp1Node);
 
@@ -1416,7 +1634,12 @@ public partial class BattleScene : Node3D
                     entityId: mEnt.Id,
                     hasTauntOverride: eng.HasKeyword(st, mEnt, KeywordFlags.Taunt),
                     isFrozen: mEnt.IsFrozen,
-                    isHighlightedTarget: highlightedTargets.Contains(mEnt.Id));
+                    isHighlightedTarget: highlightedTargets.Contains(mEnt.Id),
+                    isStealth: eng.HasKeyword(st, mEnt, KeywordFlags.Stealth),
+                    isSpellproof: eng.HasKeyword(st, mEnt, KeywordFlags.Spellproof),
+                    isDeathtouch: eng.HasKeyword(st, mEnt, KeywordFlags.Deathtouch),
+                    isLifesteal: eng.HasKeyword(st, mEnt, KeywordFlags.Lifesteal),
+                    multiStrike: eng.GetMaxAttacks(st, mEnt));
                 node.Position = new Vector3(SlotX(slot), 0.025f, EnemyMinionZ);
                 RegisterEntityNode(mEnt.Id, node);
             }
@@ -1434,7 +1657,12 @@ public partial class BattleScene : Node3D
                     hasTauntOverride: eng.HasKeyword(st, mEnt, KeywordFlags.Taunt),
                     isFrozen: mEnt.IsFrozen,
                     canAct: canAtk,
-                    isHighlightedTarget: highlightedTargets.Contains(mEnt.Id));
+                    isHighlightedTarget: highlightedTargets.Contains(mEnt.Id),
+                    isStealth: eng.HasKeyword(st, mEnt, KeywordFlags.Stealth),
+                    isSpellproof: eng.HasKeyword(st, mEnt, KeywordFlags.Spellproof),
+                    isDeathtouch: eng.HasKeyword(st, mEnt, KeywordFlags.Deathtouch),
+                    isLifesteal: eng.HasKeyword(st, mEnt, KeywordFlags.Lifesteal),
+                    multiStrike: eng.GetMaxAttacks(st, mEnt));
                 node.Position = new Vector3(SlotX(slot), 0.025f, PlayerMinionZ);
                 RegisterEntityNode(mEnt.Id, node);
             }
@@ -1580,6 +1808,18 @@ public partial class BattleScene : Node3D
         SyncPopupsWithState();
     }
 
+    private string GetHeroFallbackArt(string heroId)
+    {
+        string sigName = heroId switch
+        {
+            "H-KAIBA" => "青眼白龙",
+            "H-YUGI" => "黑魔术师",
+            "H-JOEY" => "真红眼黑龙",
+            _ => "青眼白龙",
+        };
+        return _db.FindByName(sigName)?.Art ?? _db.All[0].Art;
+    }
+
     private void RegisterEntityNode(int entityId, Node3D node)
     {
         _boardActors.AddChild(node);
@@ -1714,32 +1954,103 @@ public partial class BattleScene : Node3D
             _mulliganOverlay.Visible = false;
         }
 
-        if (st.PendingChoice is { Seat: 0 } pc)
-        {
-            _choiceOverlay.Visible = true;
-            _choiceTitle.Text = pc.Kind == ChoiceKind.DiscardFromHand ? "选择一张手牌弃置" : "发现一张卡牌";
-            ClearChildrenImmediate(_choiceCardsRow);
-
-            int count = pc.OptionCount;
-            for (int i = 0; i < count; i++)
-            {
-                int optIdx = i;
-                CardDef def = pc.Kind == ChoiceKind.DiscardFromHand
-                    ? _session.Engine.GetCardDef(st.GetEntity(pc.OptionEntityIds[i]).CardId)
-                    : _session.Engine.GetCardDef(pc.OptionCardIds[i]);
-                var btn = CreatePopupCardButton(def, null);
-                btn.Pressed += () =>
-                {
-                    SoundManager.Play(this, SfxId.CardSelect);
-                    _choiceOverlay.Visible = false;
-                    _session.Submit(new ChooseCmd(0, optIdx));
-                };
-                _choiceCardsRow.AddChild(btn);
-            }
-        }
-        else if (_pendingMinionSlot < 0 || !_choiceOverlay.Visible)
+        if (st.PendingChoice is { Seat: 0, Kind: ChoiceKind.EvolveWheel } evoPc)
         {
             _choiceOverlay.Visible = false;
+            int targetId = evoPc.TargetEntityId != 0 ? evoPc.TargetEntityId : evoPc.SourceEntityId;
+            string evoKey = $"{targetId}:{evoPc.RolledOptionIndex}:{evoPc.IsRerolled}";
+            if (!_evolveOverlay.Visible || _activeEvolveKey != evoKey)
+            {
+                _activeEvolveKey = evoKey;
+                _evolveAutoConfirmTimer = -1f;
+                var targetEnt = st.TryGetEntity(targetId);
+                string mName = targetEnt != null ? _session.Engine.GetCardDef(targetEnt.CardId).Name : "随从";
+                string zoneSuffix = targetEnt?.Zone == Zone.Hand ? "（手牌）" : "";
+                _evolveTitle.Text = evoPc.IsRerolled ? $"🎲 强运重转 · {mName}{zoneSuffix}" : $"⚡ 进化 · {mName}{zoneSuffix}";
+                _evolveRerollBtn.Visible = false;
+                _evolvePrimaryBtn.Disabled = evoPc.IsRerolled;
+                _evolvePrimaryBtn.Text = evoPc.IsRerolled ? "重转中..." : "开始旋转！";
+                _evolveOverlay.Visible = true;
+                _evolveWheel.PrepareRoll(evoPc.RolledOptionIndex, autoStartSpin: evoPc.IsRerolled);
+            }
+        }
+        else
+        {
+            _evolveOverlay.Visible = false;
+            _activeEvolveKey = "";
+            _evolveAutoConfirmTimer = -1f;
+
+            if (st.PendingChoice is { Seat: 0, Kind: ChoiceKind.JoustReroll } jpc)
+            {
+                _choiceOverlay.Visible = true;
+                string statusTxt = jpc.JoustWon ? "拼点胜出" : "拼点未胜";
+                _choiceTitle.Text = $"🎲 强运 · {statusTxt}（我方 {jpc.JoustMyCost} 费 vs 敌方 {jpc.JoustEnemyCost} 费）";
+                ClearChildrenImmediate(_choiceCardsRow);
+
+                if (jpc.OptionCardIds.Count >= 1 && !string.IsNullOrEmpty(jpc.OptionCardIds[0]))
+                {
+                    var myBtn = CreatePopupCardButton(_session.Engine.GetCardDef(jpc.OptionCardIds[0]), "我方揭示");
+                    myBtn.Disabled = true;
+                    _choiceCardsRow.AddChild(myBtn);
+                }
+                if (jpc.OptionCardIds.Count >= 2 && !string.IsNullOrEmpty(jpc.OptionCardIds[1]))
+                {
+                    var oppBtn = CreatePopupCardButton(_session.Engine.GetCardDef(jpc.OptionCardIds[1]), "敌方揭示");
+                    oppBtn.Disabled = true;
+                    _choiceCardsRow.AddChild(oppBtn);
+                }
+
+                var actionCol = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+                actionCol.AddThemeConstantOverride("separation", 18);
+                _choiceCardsRow.AddChild(actionCol);
+
+                var keepBtn = MainMenu.MakePopActionBtn("保留当前结果", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 62f, fontSize: 25);
+                keepBtn.CustomMinimumSize = new Vector2(250f, 62f);
+                keepBtn.Pressed += () =>
+                {
+                    SoundManager.Play(this, SfxId.UiClick);
+                    _choiceOverlay.Visible = false;
+                    _session.Submit(new ChooseCmd(0, 0));
+                };
+                actionCol.AddChild(keepBtn);
+
+                var rerollBtn = MainMenu.MakePopActionBtn("🎲 强运重掷", StudioMaterials.PopGreen, StudioMaterials.InkBlack, StudioMaterials.PopYellow, height: 62f, fontSize: 25);
+                rerollBtn.CustomMinimumSize = new Vector2(250f, 62f);
+                rerollBtn.Pressed += () =>
+                {
+                    SoundManager.Play(this, SfxId.Buff, pitchScale: 1.2f);
+                    _choiceOverlay.Visible = false;
+                    _session.Submit(new ChooseCmd(0, 1));
+                };
+                actionCol.AddChild(rerollBtn);
+            }
+            else if (st.PendingChoice is { Seat: 0 } pc)
+            {
+                _choiceOverlay.Visible = true;
+                _choiceTitle.Text = pc.Kind == ChoiceKind.DiscardFromHand ? "选择一张手牌弃置" : "发现一张卡牌";
+                ClearChildrenImmediate(_choiceCardsRow);
+
+                int count = pc.OptionCount;
+                for (int i = 0; i < count; i++)
+                {
+                    int optIdx = i;
+                    CardDef def = pc.Kind == ChoiceKind.DiscardFromHand
+                        ? _session.Engine.GetCardDef(st.GetEntity(pc.OptionEntityIds[i]).CardId)
+                        : _session.Engine.GetCardDef(pc.OptionCardIds[i]);
+                    var btn = CreatePopupCardButton(def, null);
+                    btn.Pressed += () =>
+                    {
+                        SoundManager.Play(this, SfxId.CardSelect);
+                        _choiceOverlay.Visible = false;
+                        _session.Submit(new ChooseCmd(0, optIdx));
+                    };
+                    _choiceCardsRow.AddChild(btn);
+                }
+            }
+            else if (_pendingMinionSlot < 0 || !_choiceOverlay.Visible)
+            {
+                _choiceOverlay.Visible = false;
+            }
         }
 
         if (st.Phase == GamePhase.GameOver)
@@ -1827,6 +2138,25 @@ public partial class BattleScene : Node3D
             if (_fusionOverlay.Visible) { _fusionOverlay.Visible = false; return; }
             if (_graveyardOverlay.Visible) { _graveyardOverlay.Visible = false; return; }
             if (_menuOverlay.Visible) { _menuOverlay.Visible = false; return; }
+        }
+
+        if (_evolveOverlay.Visible)
+        {
+            if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space or Key.Enter or Key.KpEnter })
+            {
+                if (_evolveWheel.IsIdleReady)
+                {
+                    _evolvePrimaryBtn.Disabled = true;
+                    _evolvePrimaryBtn.Text = "旋转中...";
+                    _evolveWheel.StartSpinToTarget();
+                }
+                else if (_evolveWheel.HasLanded)
+                {
+                    ConfirmCurrentEvolveChoice(0);
+                }
+                GetViewport().SetInputAsHandled();
+            }
+            return;
         }
 
         if (_mulliganOverlay.Visible || _choiceOverlay.Visible || _graveyardOverlay.Visible || _fusionOverlay.Visible || _menuOverlay.Visible || _gameOverOverlay.Visible)
@@ -2441,6 +2771,21 @@ public partial class BattleScene : Node3D
                     SpawnFloatingChip(bf.EntityId, $"+{bf.AtkDelta}/+{bf.HpDelta}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, speed);
                     break;
 
+                case StatsSwappedEvt sw:
+                    if (!playedBuffSound) { SoundManager.Play(this, SfxId.Buff, pitchScale: 1.12f); playedBuffSound = true; }
+                    SpawnFloatingChip(sw.EntityId, $"⇄ {sw.NewAtk}/{sw.NewHp}", StudioMaterials.PopBlue, Colors.White, speed);
+                    break;
+
+                case StrongLuckUsedEvt sl:
+                {
+                    SoundManager.Play(this, SfxId.Buff, pitchScale: 1.28f);
+                    string whoLuck = sl.Seat == 0 ? "我方" : "敌方";
+                    AppendLog($"🎲 {whoLuck}发动【强运】重掷！");
+                    int heroEid = _session.State.Players[sl.Seat].HeroEntityId;
+                    SpawnFloatingChip(heroEid, "强运重掷!", StudioMaterials.PopGreen, StudioMaterials.InkBlack, speed);
+                    break;
+                }
+
                 case DivineShieldPoppedEvt ds:
                     SoundManager.Play(this, SfxId.ShieldPop);
                     SpawnFloatingChip(ds.EntityId, "破盾!", StudioMaterials.PopYellow, StudioMaterials.InkBlack, speed);
@@ -2454,6 +2799,20 @@ public partial class BattleScene : Node3D
                     if (_lastKnownEntityPos.TryGetValue(fz.EntityId, out var fzPos))
                         SpawnShockwaveRing(fzPos + new Vector3(0f, 0.1f, 0f), StudioMaterials.IceCyan, 1.9f, 0.34f / speed);
                     break;
+
+                case MinionEvolvedEvt ev:
+                {
+                    if (!playedBuffSound) { SoundManager.Play(this, SfxId.Buff, pitchScale: 1.18f); playedBuffSound = true; }
+                    var eEnt = _session.State.TryGetEntity(ev.EntityId);
+                    string eName = eEnt != null ? _session.Engine.GetCardDef(eEnt.CardId).Name : "随从";
+                    string handTag = eEnt?.Zone == Zone.Hand ? "手牌" : "";
+                    AppendLog($"✦ {handTag}「{eName}」进化获得了【{ev.OptionLabel}】！");
+                    SpawnFloatingChip(ev.EntityId, $"进化·{ev.OptionLabel}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, speed);
+                    if (_lastKnownEntityPos.TryGetValue(ev.EntityId, out var evoPos))
+                        SpawnShockwaveRing(evoPos + new Vector3(0f, 0.12f, 0f), StudioMaterials.PopYellow, 2.3f, 0.36f / speed);
+                    batchDuration = Math.Max(batchDuration, 0.36f / speed);
+                    break;
+                }
             }
         }
 
@@ -2823,6 +3182,10 @@ public partial class BattleScene : Node3D
     {
         if (_session == null || !_session.EnableTurnTimer) return;
         var st = _session.State;
+        // 规则要求：进化转盘旋转期间不计时
+        if (st.PendingChoice?.Kind == ChoiceKind.EvolveWheel || _evolveOverlay.Visible)
+            return;
+
         if (st.Phase != GamePhase.Main || st.CurrentTeam != 0 || st.Players[0].TurnEnded)
         {
             _timerBar.Value = 100;
@@ -2880,7 +3243,7 @@ public partial class BattleScene : Node3D
 
     private void UpdateHoverTooltip()
     {
-        if (_isDragging || _mulliganOverlay.Visible || _choiceOverlay.Visible || _graveyardOverlay.Visible || _fusionOverlay.Visible || _menuOverlay.Visible || _gameOverOverlay.Visible)
+        if (_isDragging || _mulliganOverlay.Visible || _choiceOverlay.Visible || _evolveOverlay.Visible || _graveyardOverlay.Visible || _fusionOverlay.Visible || _menuOverlay.Visible || _gameOverOverlay.Visible)
         {
             _tooltipPanel.Visible = false;
             return;
@@ -2913,6 +3276,9 @@ public partial class BattleScene : Node3D
 
             var keywords = entity == null ? card.Keywords : Enum.GetValues<Keyword>().Where(k => _session.Engine.HasKeyword(_session.State, entity, k.ToFlag()));
             var kwNotes = keywords.Where(KeywordGlossary.ContainsKey).Select(k => KeywordGlossary[k]).ToList();
+            int maxAtk = entity != null ? _session.Engine.GetMaxAttacks(_session.State, entity) : Math.Max(1, card.MultiStrike ?? 1);
+            if (maxAtk > 1 && (entity == null || !_session.Engine.HasKeyword(_session.State, entity, KeywordFlags.Windfury) || maxAtk > 2))
+                kwNotes.Add($"{maxAtk}连击：每回合可以攻击 {maxAtk} 次（多个连击只取最高值）");
             if (card.Burst is { } b) kwNotes.Add($"爆裂{b}：剩余法力≥{b}时可改为支付{b}费触发");
             _tooltipKeywords.Text = string.Join("\n", kwNotes);
             _tooltipKeywords.Visible = kwNotes.Count > 0;

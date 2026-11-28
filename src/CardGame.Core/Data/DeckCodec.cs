@@ -135,25 +135,55 @@ public static class DeckCodec
         }
     }
 
-    /// <summary>生成两套开箱即玩的 30 张主题预组卡组（海马青眼龙卡组 & 游戏黑魔导控制卡组）。</summary>
+    /// <summary>生成三套开箱即玩的 30 张主题预组卡组（海马濑人 / 武藤游戏 / 城之内克也，经 AI 循环对弈平衡调优）。</summary>
     public static List<DeckDefinition> CreateStarterDecks(CardDatabase db)
     {
         return new List<DeckDefinition>
         {
-            BuildThemeDeck(db, "青眼龙魂", "H-KAIBA", new[]
-            {
-                "传说的白石", "太古的白石", "青眼的贤士", "青眼的少女", "海马侠",
-                "调和的宝牌", "诅咒之龙", "电气尾龙", "真红眼黑龙", "青眼亚白龙",
-                "青眼白龙", "毁灭之爆裂疾风弹", "古之规则", "强欲之壶", "栗子球",
-                "精灵剑士", "死者苏生", "暗黑骑士盖亚",
-            }),
-            BuildThemeDeck(db, "黑魔导秘术", "H-YUGI", new[]
-            {
-                "见习魔术师", "熟练的黑魔术师", "黑魔术少女", "黑魔术师", "千把刀",
-                "毁灭咒文-死亡终极咒", "光之护封剑", "魔法筒", "神圣防护罩-反射镜力-", "强欲之壶",
-                "天使的施舍", "闪电风暴", "替罪羊", "栗子球", "精灵剑士",
-                "岩石巨兵", "巨斧袭击者", "死者苏生", "人造人-念力震慑者", "心变",
-            }),
+            BuildCountedDeck(db, "青眼龙魂", "H-KAIBA",
+                mainEntries: new (string Name, int Count)[]
+                {
+                    ("传说的白石", 2), ("栗子球", 1),
+                    ("太古的白石", 2), ("青眼的贤士", 2), ("精灵剑士", 2), ("强欲之壶", 2),
+                    ("宝贝龙", 2), ("海马侠", 2), ("毁灭之爆裂疾风弹", 2),
+                    ("蓝宝石龙", 2), ("飞龙战士", 2), ("狂野迅猛龙", 2), ("大风暴", 1),
+                    ("诅咒之龙", 2),
+                    ("电气尾龙", 1),
+                    ("青眼亚白龙", 2),
+                    ("青眼白龙", 1),
+                },
+                extraEntries: new (string Name, int Count)[]
+                {
+                    ("乘龙的飞龙", 2),
+                }),
+
+            BuildCountedDeck(db, "黑魔导秘术", "H-YUGI",
+                mainEntries: new (string Name, int Count)[]
+                {
+                    ("栗子球", 2), ("火星", 2), ("哥布林暴发户", 2),
+                    ("见习魔术师", 2), ("千把刀", 1), ("落穴", 1), ("魔法石采掘", 1), ("强欲之壶", 1),
+                    ("熟练的黑魔术师", 2), ("岩石巨兵", 2), ("魔法筒", 1), ("神圣防护罩-反射镜力-", 1), ("天使的施舍", 1),
+                    ("王座保卫者", 2), ("暗黑骑士盖亚", 1), ("独眼巨人", 2),
+                    ("光之护封剑", 1), ("毁灭咒文-死亡终极咒", 1), ("死者苏生", 1),
+                    ("黑魔术少女", 1), ("恶魔的召唤", 1),
+                    ("黑魔术师", 1),
+                },
+                extraEntries: Array.Empty<(string Name, int Count)>()),
+
+            BuildCountedDeck(db, "强运逆转", "H-JOEY",
+                mainEntries: new (string Name, int Count)[]
+                {
+                    ("黑龙之雏", 2), ("天使的骰子", 2),
+                    ("精灵剑士", 2), ("鹰身少女", 2), ("强欲之壶", 1), ("落穴", 2),
+                    ("鹰身女郎", 2), ("宝贝龙", 2), ("火焰操纵者", 2), ("战士生还", 1),
+                    ("传说的剑豪", 2), ("飞龙战士", 2), ("狂野迅猛龙", 2), ("替罪羊", 1), ("大风暴", 1),
+                    ("人造人-念力震慑者", 1), ("逆转的女神", 1),
+                    ("真红眼黑龙", 2),
+                },
+                extraEntries: new (string Name, int Count)[]
+                {
+                    ("炎之剑士", 2), ("乘龙的飞龙", 2),
+                }),
         };
     }
 
@@ -183,19 +213,36 @@ public static class DeckCodec
         return copy;
     }
 
-    private static DeckDefinition BuildThemeDeck(CardDatabase db, string name, string heroId, IEnumerable<string> preferredNames)
+    private static DeckDefinition BuildCountedDeck(
+        CardDatabase db,
+        string name,
+        string heroId,
+        IEnumerable<(string Name, int Count)> mainEntries,
+        IEnumerable<(string Name, int Count)>? extraEntries = null)
     {
+        var cfg = new RulesConfig();
         var deck = new DeckDefinition { Name = name, HeroId = heroId };
-        foreach (var cardName in preferredNames)
+        foreach (var (cardName, want) in mainEntries)
         {
-            if (deck.CardIds.Count >= 30) break;
+            if (deck.CardIds.Count >= cfg.DeckSize) break;
             var def = db.FindByName(cardName);
             if (def == null || !def.Collectible || def.IsFusion) continue;
-            var cfg = new RulesConfig();
-            int max = def.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : Math.Min(2, cfg.MaxCopiesPerCard);
-            for (int i = 0; i < max && deck.CardIds.Count < 30; i++)
+            int max = def.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : Math.Min(want, cfg.MaxCopiesPerCard);
+            for (int i = 0; i < max && deck.CardIds.Count < cfg.DeckSize; i++)
                 deck.CardIds.Add(def.Id);
         }
-        return AutoCompleteDeck(db, deck, 30);
+        if (extraEntries != null)
+        {
+            foreach (var (cardName, want) in extraEntries)
+            {
+                if (deck.ExtraCardIds.Count >= cfg.ExtraDeckSize) break;
+                var def = db.FindByName(cardName);
+                if (def == null || !def.Collectible || !def.IsFusion) continue;
+                int max = def.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : Math.Min(want, cfg.MaxCopiesPerCard);
+                for (int i = 0; i < max && deck.ExtraCardIds.Count < cfg.ExtraDeckSize; i++)
+                    deck.ExtraCardIds.Add(def.Id);
+            }
+        }
+        return AutoCompleteDeck(db, deck, cfg.DeckSize);
     }
 }

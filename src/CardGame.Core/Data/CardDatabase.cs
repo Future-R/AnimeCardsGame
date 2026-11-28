@@ -10,7 +10,7 @@ namespace CardGame.Core.Data;
 /// </summary>
 public sealed class CardDatabase
 {
-    public static readonly string[] KnownTribes = { "Dragon", "Undead", "Spellcaster", "Demon", "Warrior", "Mech", "Rock", "Aquatic", "Elemental", "Beast", "Reptile", "Divine" };
+    public static readonly string[] KnownTribes = { "Dragon", "Undead", "Spellcaster", "Demon", "Warrior", "Mech", "Rock", "Aquatic", "Elemental", "Beast", "Reptile", "Divine", "Psychic", "Dinosaur" };
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -81,7 +81,7 @@ public sealed class CardDatabase
                 if (!KnownTribes.Contains(t)) Err($"未知种族 {t}");
             foreach (var e in c.Effects) ValidateEffect(e, Err);
             if (c.Type == CardType.Spell && c.SpellKind == Data.SpellKind.Trap &&
-                !c.Effects.Any(e => e.Trigger.Any(t => t is Trigger.TrapEnemyMinionAttacks or Trigger.TrapHeroAttacked or Trigger.TrapMinionSummoned)))
+                !c.Effects.Any(e => e.Trigger.Any(t => t is Trigger.TrapEnemyMinionAttacks or Trigger.TrapHeroAttacked or Trigger.TrapMinionSummoned or Trigger.TrapEnemyMinionPlayed)))
                 Err("陷阱缺少陷阱触发器");
             if (c.Burst is not null && !c.Effects.Any(e => e.Trigger.Contains(Trigger.Burst)))
                 Err("有爆裂值但没有 Burst 效果");
@@ -95,7 +95,10 @@ public sealed class CardDatabase
     private void ValidateEffect(EffectDef e, Action<string> err)
     {
         if (e.Trigger.Count == 0) err("效果缺少 trigger");
-        bool hasChosenTarget = e.Target?.Who == Who.Chosen;
+        bool hasChosenTarget = e.Target?.Who == Who.Chosen
+            || e.Trigger.Contains(Trigger.TrapEnemyMinionPlayed)
+            || e.Trigger.Contains(Trigger.TrapEnemyMinionAttacks)
+            || e.Trigger.Contains(Trigger.TrapMinionSummoned);
         if (e.Trigger.Contains(Trigger.ChooseOne))
         {
             if (e.Options is not { Count: >= 2 }) err("抉择至少需要 2 个选项");
@@ -129,6 +132,10 @@ public sealed class CardDatabase
                     err("Script 缺少 name"); break;
                 case ActionOp.CostModifier when a.Amount is null || a.Scope is null:
                     err("CostModifier 缺少 amount/scope"); break;
+                case ActionOp.DisableTraps when a.Scope is null:
+                    err("DisableTraps 缺少 scope"); break;
+                case ActionOp.SwapAtkHp when a.Target is null:
+                    err("SwapAtkHp 缺少 target"); break;
             }
             if (a.CardId != null && !_byId.ContainsKey(a.CardId)) err($"引用了不存在的卡牌 {a.CardId}");
             if (a.ThenActions != null) ValidateActions(a.ThenActions, hasChosenTarget, err);

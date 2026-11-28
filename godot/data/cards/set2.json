@@ -22,9 +22,13 @@
             "target": {
               "who": "All",
               "side": "Any",
+              "kind": "Card",
               "zone": "SpellZone",
-              "kind": "Card"
-            }
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -50,11 +54,15 @@
         "target": {
           "who": "Chosen",
           "side": "Friendly",
-          "kind": "Minion"
+          "kind": "Minion",
+          "excludeSelf": false
         },
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "TradeIn"
           }
         ]
@@ -116,7 +124,7 @@
     ],
     "keywords": [],
     "overload": 1,
-    "text": "过载1。元素链：+2/+2。",
+    "text": "过载1。元素链：进化。",
     "art": "res://assets/cards/S2-005.webp",
     "artSource": "rush-duel/17689.png",
     "collectible": true,
@@ -128,12 +136,14 @@
         },
         "actions": [
           {
-            "op": "Buff",
-            "atk": 2,
-            "hp": 2,
+            "op": "Evolve",
             "target": {
-              "who": "Self"
-            }
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -160,6 +170,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "DoubleBarrelDragon"
           }
         ]
@@ -186,13 +199,16 @@
         "actions": [
           {
             "op": "Damage",
-            "spell": true,
             "amount": 3,
             "target": {
               "who": "All",
               "side": "Any",
-              "kind": "Minion"
-            }
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -257,14 +273,19 @@
           {
             "op": "Discover",
             "from": {
+              "who": "All",
               "side": "Any",
               "zone": "Graveyard",
-              "type": "Minion",
               "normalMinion": true,
-              "costLte": 3
+              "costLte": 3,
+              "type": "Minion",
+              "excludeSelf": false
             },
+            "count": 2,
             "then": "AddCopyToHand",
-            "count": 2
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -293,6 +314,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "Jitako"
           }
         ]
@@ -314,7 +338,7 @@
     "keywords": [
       "Taunt"
     ],
-    "text": "嘲讽。",
+    "text": "守护。",
     "art": "res://assets/cards/S2-012.webp",
     "artSource": "rush-duel/17497.png",
     "collectible": true,
@@ -335,7 +359,7 @@
     "keywords": [
       "Taunt"
     ],
-    "text": "嘲讽。每有一张手牌，法力消耗-1。",
+    "text": "守护。每有一张手牌，法力消耗-1。",
     "art": "res://assets/cards/S2-013.webp",
     "artSource": "rush-duel/17343.png",
     "collectible": true,
@@ -363,10 +387,12 @@
       {
         "trigger": "Battlecry",
         "condition": {
+          "elementalChain": false,
           "has": {
+            "who": "All",
             "side": "Friendly",
-            "zone": "Board",
             "kind": "Minion",
+            "zone": "Board",
             "nameContains": "鹰身",
             "excludeSelf": true
           }
@@ -374,18 +400,26 @@
         "actions": [
           {
             "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
             "atk": 1,
             "hp": 1,
-            "target": {
-              "who": "Self"
-            }
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "GiveKeyword",
-            "keyword": "Rush",
             "target": {
-              "who": "Self"
-            }
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "keyword": "Rush",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -414,6 +448,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "BarrelDragon"
           }
         ]
@@ -447,12 +484,17 @@
           {
             "op": "Discover",
             "from": {
+              "who": "All",
               "side": "Friendly",
+              "kind": "Card",
               "zone": "Graveyard",
-              "kind": "Card"
+              "excludeSelf": false
             },
+            "count": 3,
             "then": "ShuffleCopiesIntoDeck",
-            "count": 3
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -478,6 +520,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "Fissure"
           }
         ]
@@ -505,12 +550,17 @@
           {
             "op": "Discover",
             "from": {
+              "who": "All",
               "side": "Friendly",
               "zone": "Graveyard",
+              "excludeCardName": "魔法石采掘",
               "type": "Spell",
-              "excludeCardName": "魔法石采掘"
+              "excludeSelf": false
             },
-            "then": "AddCopyToHand"
+            "then": "AddCopyToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -578,16 +628,20 @@
         "target": {
           "who": "Chosen",
           "side": "Any",
-          "kind": "Character"
+          "kind": "Character",
+          "excludeSelf": false
         },
         "actions": [
           {
             "op": "Damage",
-            "spell": true,
             "amount": 2,
             "target": {
-              "who": "Chosen"
-            }
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -616,6 +670,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "LegendarySwordsman"
           }
         ]
@@ -645,7 +702,10 @@
         "actions": [
           {
             "op": "AddToHand",
-            "cardId": "S2-021"
+            "cardId": "S2-021",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -724,10 +784,598 @@
       "Taunt",
       "DivineShield"
     ],
-    "text": "嘲讽，屏障。",
+    "text": "守护，屏障。",
     "art": "res://assets/cards/S2-027.webp",
     "artSource": "rush-duel/17311.png",
     "collectible": true,
     "effects": []
+  },
+  {
+    "id": "S2-028",
+    "name": "独眼白虎",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 5,
+    "health": 1,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "text": "登场：如果自己没有其他随从，便获得进化。",
+    "art": "res://assets/cards/S2-028.webp",
+    "artSource": "rush-duel/16961.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": false,
+          "not": {
+            "elementalChain": false,
+            "has": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Board",
+              "excludeSelf": true
+            }
+          }
+        },
+        "actions": [
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-029",
+    "name": "红色药剂",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 1,
+    "spellKind": "Amulet",
+    "durability": 1,
+    "tribes": [],
+    "keywords": [],
+    "text": "护符1：回合结束时，为你的英雄恢复5点生命。",
+    "art": "res://assets/cards/S2-029.webp",
+    "artSource": "rush-duel/16916.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Heal",
+            "amount": 5,
+            "target": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Hero",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-030",
+    "name": "宝贝龙",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 3,
+    "health": 4,
+    "tribes": [
+      "Dragon"
+    ],
+    "keywords": [],
+    "text": "",
+    "art": "res://assets/cards/S2-030.webp",
+    "artSource": "rush-duel/15786.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-031",
+    "name": "蓝色药剂",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 1,
+    "spellKind": "Amulet",
+    "durability": 5,
+    "tribes": [],
+    "keywords": [],
+    "text": "护符5：回合结束时，为你的随机受伤角色恢复1点生命。",
+    "art": "res://assets/cards/S2-031.webp",
+    "artSource": "rush-duel/15454.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Heal",
+            "amount": 1,
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Friendly",
+              "kind": "Character",
+              "excludeSelf": false,
+              "damagedOnly": true
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-032",
+    "name": "白骨",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 0,
+    "attack": 1,
+    "health": 1,
+    "tribes": [
+      "Undead"
+    ],
+    "keywords": [],
+    "text": "",
+    "art": "res://assets/cards/S2-032.webp",
+    "artSource": "rush-duel/15225.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-033",
+    "name": "战士生还",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 3,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "从墓地召唤一个法力消耗5以下的战士随从。",
+    "art": "res://assets/cards/S2-033.webp",
+    "artSource": "rush-duel/16932.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Summon",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "zone": "Graveyard",
+              "tribe": "Warrior",
+              "costLte": 5,
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-034",
+    "name": "哥布林暴发户",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 1,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "抽1张牌，恢复对方英雄5点生命。",
+    "art": "res://assets/cards/S2-034.webp",
+    "artSource": "rush-duel/16586.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Heal",
+            "amount": 5,
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Hero",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-035",
+    "name": "狂野迅猛龙",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 3,
+    "health": 3,
+    "tribes": [
+      "Dinosaur"
+    ],
+    "keywords": [
+      "Rush"
+    ],
+    "text": "突袭。对手每比我方多一个随从，该牌法力消耗-1。",
+    "art": "res://assets/cards/S2-035.webp",
+    "artSource": "rush-duel/16580.png",
+    "collectible": true,
+    "effects": [],
+    "costPerEnemyMinionLead": 1
+  },
+  {
+    "id": "S2-036",
+    "name": "左手持剑右手持盾",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 1,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "交换一个随从的攻击和生命。",
+    "art": "res://assets/cards/S2-036.webp",
+    "artSource": "rush-duel/16175.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "SwapAtkHp",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-037",
+    "name": "独眼巨人",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 4,
+    "health": 5,
+    "tribes": [],
+    "keywords": [],
+    "text": "",
+    "art": "res://assets/cards/S2-037.webp",
+    "artSource": "rush-duel/15787.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-038",
+    "name": "恶魔的召唤",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 6,
+    "attack": 6,
+    "health": 4,
+    "tribes": [
+      "Demon"
+    ],
+    "keywords": [
+      "Stealth"
+    ],
+    "text": "潜行。",
+    "art": "res://assets/cards/S2-038.webp",
+    "artSource": "rush-duel/15781.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-039",
+    "name": "鹰身少女",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 2,
+    "attack": 1,
+    "health": 1,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "text": "登场：抽一张野兽牌，如果是「鹰身」牌，使其获得进化。",
+    "art": "res://assets/cards/S2-039.webp",
+    "artSource": "rush-duel/15424.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "tribe": "Beast",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "thenActions": [
+              {
+                "op": "Evolve",
+                "if": {
+                  "elementalChain": false,
+                  "has": {
+                    "who": "Drawn",
+                    "nameContains": "鹰身",
+                    "excludeSelf": false
+                  }
+                },
+                "target": {
+                  "who": "Drawn",
+                  "excludeSelf": false
+                },
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ],
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-040",
+    "name": "黑龙之雏",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 1,
+    "attack": 1,
+    "health": 1,
+    "tribes": [
+      "Dragon"
+    ],
+    "keywords": [],
+    "text": "亡语：抽一张「真红眼」牌，并使其获得进化。",
+    "art": "res://assets/cards/S2-040.webp",
+    "artSource": "rush-duel/15352.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "nameContains": "真红眼",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "thenActions": [
+              {
+                "op": "Evolve",
+                "target": {
+                  "who": "Drawn",
+                  "excludeSelf": false
+                },
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ],
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-041",
+    "name": "天使的骰子",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 1,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "使一个随从获得进化。",
+    "art": "res://assets/cards/S2-041.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4815.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-042",
+    "name": "落穴",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 2,
+    "spellKind": "Trap",
+    "tribes": [],
+    "keywords": [],
+    "text": "陷阱：在你的对手使用一张随从牌后，对该随从造成4点伤害。",
+    "art": "res://assets/cards/S2-042.webp",
+    "artSource": "rush-duel/15913.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionPlayed",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 4,
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-043",
+    "name": "炸裂装甲",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 2,
+    "spellKind": "Trap",
+    "tribes": [],
+    "keywords": [],
+    "text": "陷阱：当一个敌方随从攻击时，对其造成1点伤害4次。",
+    "art": "res://assets/cards/S2-043.webp",
+    "artSource": "rush-duel/16768.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionAttacks",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 1,
+            "target": {
+              "who": "Chosen"
+            },
+            "spell": true
+          },
+          {
+            "op": "Damage",
+            "amount": 1,
+            "target": {
+              "who": "Chosen"
+            },
+            "spell": true
+          },
+          {
+            "op": "Damage",
+            "amount": 1,
+            "target": {
+              "who": "Chosen"
+            },
+            "spell": true
+          },
+          {
+            "op": "Damage",
+            "amount": 1,
+            "target": {
+              "who": "Chosen"
+            },
+            "spell": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-044",
+    "name": "多莉雅德",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 3,
+    "health": 6,
+    "tribes": [],
+    "keywords": [],
+    "text": "冻结任何受到该随从伤害的角色。",
+    "art": "res://assets/cards/S2-044.webp",
+    "artSource": "rush-duel/15788.png",
+    "collectible": true,
+    "effects": [],
+    "freezeOnDamage": true
   }
 ]

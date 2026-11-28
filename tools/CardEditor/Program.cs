@@ -1,0 +1,172 @@
+using System.Diagnostics;
+using CardEditor;
+using CardGame.Core.Data;
+using CardGame.Core.Effects;
+
+string repoRoot = CardRepository.FindRepoRoot();
+var repo = new CardRepository(repoRoot);
+
+// 支持自动化无头自检模式：dotnet run --project tools/CardEditor -- --verify
+if (args.Contains("--verify", StringComparer.OrdinalIgnoreCase))
+{
+    var cards = repo.LoadAllCards();
+    Console.WriteLine($"[CardEditor Verify] 已加载卡牌总数：{cards.Count}（含衍生物 {cards.Count(c => !c.Collectible)} 张）");
+    string nextS2 = repo.NextCardId("S2");
+    Console.WriteLine($"[CardEditor Verify] 下一个 S2 可分配 ID：{nextS2}");
+
+    string heroesJson = File.ReadAllText(repo.HeroesPath);
+    var setFiles = Directory.GetFiles(repo.DataCardsDir, "*.json")
+        .Where(f => !f.EndsWith(".effects.json", StringComparison.OrdinalIgnoreCase))
+        .OrderBy(f => f, StringComparer.Ordinal);
+    var db = CardDatabase.Load(setFiles.Select(File.ReadAllText), heroesJson);
+    var errs = db.Validate();
+    if (errs.Count > 0)
+    {
+        foreach (var e in errs) Console.Error.WriteLine($"[校验错误] {e}");
+        return 1;
+    }
+    Console.WriteLine($"[CardEditor Verify] CardDatabase 语义校验通过（0 错误，英雄 {db.Heroes.Count} 名）。");
+    return 0;
+}
+
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = Path.Combine(repoRoot, "tools", "CardEditor"),
+    WebRootPath = Path.Combine(repoRoot, "tools", "CardEditor", "wwwroot"),
+});
+builder.Logging.ClearProviders();
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.PropertyNamingPolicy = CardRepository.PrettyJson.PropertyNamingPolicy;
+    o.SerializerOptions.DefaultIgnoreCondition = CardRepository.PrettyJson.DefaultIgnoreCondition;
+    foreach (var conv in CardRepository.PrettyJson.Converters)
+        o.SerializerOptions.Converters.Add(conv);
+});
+
+int port = 5189;
+string url = $"http://127.0.0.1:{port}";
+builder.WebHost.UseUrls(url);
+
+var app = builder.Build();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+app.MapGet("/api/meta", () => Results.Ok(new
+{
+    repoRoot = repo.RepoRoot,
+    rushDuelDir = repo.DefaultRushDuelDir,
+    rushDuelExists = Directory.Exists(repo.DefaultRushDuelDir),
+    tribes = CardDatabase.KnownTribes.Select(t => new { key = t, label = CardRepository.TribeToZh.GetValueOrDefault(t, t) }),
+    keywords = Enum.GetValues<Keyword>().Select(k => new { key = k.ToString(), label = CardRepository.KeywordToZh.GetValueOrDefault(k, k.ToString()) }),
+    rarities = Enum.GetValues<Rarity>().Select(r => r.ToString()),
+    triggers = Enum.GetValues<Trigger>().Select(t => t.ToString()),
+    actionOps = Enum.GetValues<ActionOp>().Select(a => a.ToString()),
+}));
+
+app.MapGet("/api/cards", () => Results.Ok(repo.LoadAllCards()));
+
+app.MapGet("/api/next-id/{setCode}", (string setCode) => Results.Ok(new { id = repo.NextCardId(setCode) }));
+
+app.MapGet("/api/art/{cardId}", (string cardId) =>
+{
+    string safe = Path.GetFileName(cardId);
+    string p = Path.Combine(repo.ArtDir, $"{safe}.webp");
+    if (!File.Exists(p)) return Results.NotFound();
+    return Results.File(File.ReadAllBytes(p), "image/webp");
+});
+
+app.MapGet("/api/rush-art/{num}", (string num) =>
+{
+    string safe = Path.GetFileNameWithoutExtension(num);
+    string p = Path.Combine(repo.DefaultRushDuelDir, $"{safe}.png");
+    if (!File.Exists(p)) return Results.NotFound(new { error = $"未找到素材：{p}" });
+    return Results.File(File.ReadAllBytes(p), "image/png");
+});
+
+app.MapPost("/api/art/{cardId}/upload-webp", async (string cardId, HttpRequest req) =>
+{
+    string safe = Path.GetFileName(cardId);
+    if (string.IsNullOrWhiteSpace(safe)) return Results.BadRequest(new { error = "无效卡牌 ID" });
+    Directory.CreateDirectory(repo.ArtDir);
+    using var ms = new MemoryStream();
+    await req.Body.CopyToAsync(ms);
+    if (ms.Length < 16) return Results.BadRequest(new { error = "图片内容为空" });
+    string outPath = Path.Combine(repo.ArtDir, $"{safe}.webp");
+    await File.WriteAllBytesAsync(outPath, ms.ToArray());
+    return Results.Ok(new { art = $"res://assets/cards/{safe}.webp", bytes = ms.Length });
+});
+
+app.MapPost("/api/art/{cardId}/download-url", async (string cardId, UrlArtRequest body) =>
+{
+    string safe = Path.GetFileName(cardId);
+    if (string.IsNullOrWhiteSpace(body.Url) || !body.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new { error = "请输入以 http:// 或 https:// 开头的卡图链接" });
+    try
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (AnimeCardsGame CardEditor)");
+        byte[] bytes = await http.GetByteArrayAsync(body.Url);
+        return Results.File(bytes, "application/octet-stream");
+    }
+    catch (Exception ex)
+    {
+        return Results.BadRequest(new { error = $"下载失败：{ex.Message}" });
+    }
+});
+
+app.MapPost("/api/cards", (EditableCardDto dto) =>
+{
+    var (ok, errors, saved) = repo.UpsertCard(dto);
+    return ok ? Results.Ok(new { ok = true, card = saved }) : Results.BadRequest(new { ok = false, errors });
+});
+
+app.MapDelete("/api/cards/{id}", (string id) =>
+{
+    var (ok, errors) = repo.DeleteCard(id);
+    return ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false, errors });
+});
+
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    Console.WriteLine($"====================================================");
+    Console.WriteLine($"  AnimeCardsGame 独立卡牌编辑器已启动：{url}");
+    Console.WriteLine($"  数据目录：{repo.DataCardsDir}");
+    Console.WriteLine($"  关闭此控制台窗口即可退出编辑器服务。");
+    Console.WriteLine($"====================================================");
+    if (!args.Contains("--no-open", StringComparer.OrdinalIgnoreCase))
+        OpenStandaloneWindow(url);
+});
+
+app.Run();
+return 0;
+
+static void OpenStandaloneWindow(string url)
+{
+    try
+    {
+        string[] edgeCandidates =
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft", "Edge", "Application", "msedge.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft", "Edge", "Application", "msedge.exe"),
+        };
+        string? edge = edgeCandidates.FirstOrDefault(File.Exists);
+        if (edge != null)
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = edge,
+                Arguments = $"--app={url} --window-size=1480,940 --proxy-bypass-list=<-loopback>",
+                UseShellExecute = true,
+            });
+            return;
+        }
+        Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+    }
+    catch
+    {
+        // 忽略无桌面环境下的窗口拉起异常
+    }
+}
+
+public sealed record UrlArtRequest(string Url);

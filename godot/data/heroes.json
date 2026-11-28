@@ -7,10 +7,20 @@
     "heroPower": {
       "name": "压倒性力量",
       "cost": 2,
-      "text": "使一个随从获得+1攻击力。",
+      "text": "直到回合结束，所有友方随从+1攻击。",
       "effects": [
-        { "trigger": "HeroPower", "target": { "who": "Chosen", "side": "Any", "kind": "Minion" }, "actions": [
-          { "op": "Buff", "atk": 1, "hp": 0, "target": { "who": "Chosen" } } ] }
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Buff",
+              "atk": 1,
+              "hp": 0,
+              "temporary": true,
+              "target": { "who": "All", "side": "Friendly", "kind": "Minion" }
+            }
+          ]
+        }
       ]
     }
   },
@@ -22,11 +32,35 @@
     "heroPower": {
       "name": "魔导冲击",
       "cost": 2,
-      "text": "造成1点伤害。",
+      "text": "造成1点法术伤害。",
       "effects": [
-        { "trigger": "HeroPower", "target": { "who": "Chosen", "side": "Any", "kind": "Character" }, "actions": [
-          { "op": "Damage", "amount": 1, "spell": false, "target": { "who": "Chosen" } } ] }
+        {
+          "trigger": "HeroPower",
+          "target": { "who": "Chosen", "side": "Any", "kind": "Character" },
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 1,
+              "spell": true,
+              "target": { "who": "Chosen" }
+            }
+          ]
+        }
       ]
+    }
+  },
+  {
+    "id": "H-JOEY",
+    "name": "城之内克也",
+    "health": 30,
+    "art": "res://assets/heroes/H-JOEY.webp",
+    "heroPower": {
+      "name": "强运",
+      "cost": 0,
+      "passive": true,
+      "passiveId": "StrongLuck",
+      "text": "被动。每回合一次，你可以重掷你发起的不满意的拼点或转盘。",
+      "effects": []
     }
   }
 ]

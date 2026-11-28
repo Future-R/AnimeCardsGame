@@ -37,9 +37,23 @@ public sealed class GreedyAgent : IAgent
 
         int myTeam = state.Players[seat].Team;
 
-        // PendingChoice 时逐项模拟评分
+        // PendingChoice 时逐项模拟评分（进化转盘与拼点重掷采用不窥视未来 RNG 的确定性启发式决策）
         if (state.PendingChoice != null)
         {
+            var pc = state.PendingChoice;
+            if (pc.Kind == ChoiceKind.EvolveWheel)
+            {
+                if (legal.Count >= 2 && ShouldRerollEvolve(engine, state, pc))
+                    return legal[1];
+                return legal[0];
+            }
+            if (pc.Kind == ChoiceKind.JoustReroll)
+            {
+                if (legal.Count >= 2 && ShouldRerollJoust(pc))
+                    return legal[1];
+                return legal[0];
+            }
+
             GameCommand bestChoice = legal[0];
             long bestChoiceScore = long.MinValue;
             for (int i = 0; i < legal.Count; i++)
@@ -126,10 +140,25 @@ public sealed class GreedyAgent : IAgent
                 int mHp = engine.GetHealth(state, m);
                 if (mHp <= 0 || m.IsDestroyed) continue;
 
+                int maxAtks = engine.GetMaxAttacks(state, m);
+                bool canStillAtkThisTurn = p.Team == state.CurrentTeam && !p.TurnEnded && !m.IsFrozen && m.AttacksThisTurn < maxAtks
+                    && (!m.SummonedThisTurn || engine.HasKeyword(state, m, KeywordFlags.Rush) || engine.HasKeyword(state, m, KeywordFlags.Charge));
+                if (!canStillAtkThisTurn)
+                {
+                    int tempAtk = 0;
+                    for (int ei = 0; ei < m.Enchantments.Count; ei++)
+                        if (m.Enchantments[ei].TemporaryThisTurn) tempAtk += m.Enchantments[ei].AtkDelta;
+                    mAtk = Math.Max(0, mAtk - tempAtk);
+                }
+
                 long mVal = 180L + mAtk * 140L + mHp * 110L;
                 if (engine.HasKeyword(state, m, KeywordFlags.DivineShield)) mVal += 220L;
                 if (engine.HasKeyword(state, m, KeywordFlags.Taunt)) mVal += 160L;
-                if (engine.HasKeyword(state, m, KeywordFlags.Windfury)) mVal += mAtk * 90L;
+                if (maxAtks > 1) mVal += mAtk * 90L * (maxAtks - 1);
+                if (engine.HasKeyword(state, m, KeywordFlags.Spellproof)) mVal += 120L;
+                if (engine.HasKeyword(state, m, KeywordFlags.Deathtouch)) mVal += 180L;
+                if (engine.HasKeyword(state, m, KeywordFlags.Lifesteal)) mVal += mAtk * 45L;
+                if (engine.HasKeyword(state, m, KeywordFlags.Stealth)) mVal += 90L;
                 if (m.IsFrozen) mVal -= 140L;
                 var def = engine.GetCardDef(m.CardId);
                 if (def.SpellDamage is { } sd) mVal += sd * 110L;
@@ -150,4 +179,29 @@ public sealed class GreedyAgent : IAgent
         score -= state.Players[mySeat].Mana * 5L;
         return score;
     }
+
+    private static bool ShouldRerollEvolve(GameEngine engine, GameState state, PendingChoice pc)
+    {
+        var target = state.TryGetEntity(pc.TargetEntityId);
+        if (target == null) return false;
+        return pc.RolledOptionIndex switch
+        {
+            0 => engine.HasKeyword(state, target, KeywordFlags.Stealth) || engine.HasKeyword(state, target, KeywordFlags.Taunt),
+            1 => engine.HasKeyword(state, target, KeywordFlags.Deathtouch) || engine.GetAttack(state, target) >= 6,
+            5 => engine.HasKeyword(state, target, KeywordFlags.Spellproof),
+            6 => engine.HasKeyword(state, target, KeywordFlags.Taunt) || engine.HasKeyword(state, target, KeywordFlags.Stealth),
+            7 => engine.GetMaxAttacks(state, target) >= 2,
+            8 => engine.HasKeyword(state, target, KeywordFlags.DivineShield),
+            9 => engine.HasKeyword(state, target, KeywordFlags.Lifesteal),
+            10 => engine.HasKeyword(state, target, KeywordFlags.Rush) || engine.HasKeyword(state, target, KeywordFlags.Charge)
+                  || (target.Zone == Zone.Board && !target.SummonedThisTurn),
+            _ => false,
+        };
+    }
+
+    private static bool ShouldRerollJoust(PendingChoice pc) => pc.JoustScriptName switch
+    {
+        "DoubleBarrelDragon" => Math.Max(pc.JoustMyCost, pc.JoustEnemyCost) <= 2,
+        _ => !pc.JoustWon,
+    };
 }

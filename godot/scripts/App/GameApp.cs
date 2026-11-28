@@ -122,7 +122,17 @@ public static class GameApp
     private static void EnsureStarterDecks()
     {
         if (_save == null) return;
+        var starters = DeckCodec.CreateStarterDecks(Db);
         if (_save.Decks.Count == 0)
-            _save.Decks = DeckCodec.CreateStarterDecks(Db);
+        {
+            _save.Decks = starters;
+            return;
+        }
+        // 为老存档自动补齐新增英雄（如城之内克也）的默认预组
+        foreach (var s in starters)
+        {
+            if (!_save.Decks.Exists(d => d.HeroId == s.HeroId))
+                _save.Decks.Add(s);
+        }
     }
 }

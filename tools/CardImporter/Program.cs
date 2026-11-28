@@ -73,7 +73,9 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
         "传说" => "Legendary",
         var r => Warn($"{name}: 未知稀有度 '{r}'", "Common"),
     };
-    string text = (kv.GetValueOrDefault("效果") ?? "").Replace("圣盾", "屏障", StringComparison.Ordinal);
+    string text = (kv.GetValueOrDefault("效果") ?? "")
+        .Replace("圣盾", "屏障", StringComparison.Ordinal)
+        .Replace("嘲讽", "守护", StringComparison.Ordinal);
     if (text == "无") text = "";
     var fusionMaterials = new JsonArray();
     foreach (Match material in Regex.Matches(kv.GetValueOrDefault("融合") ?? "", @"\[([^\]]+)\]"))
@@ -117,12 +119,17 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
 
     // 静态关键词（只识别单独成句的关键词，避免把"获得突袭"之类误判为静态）
     var keywords = new JsonArray();
+    int? multiStrike = null;
     foreach (var seg in Regex.Split(text, "[。；;，,]"))
     {
-        if (KeywordMap.TryGetValue(seg.Trim(), out var kw) && !keywords.Any(k => k!.GetValue<string>() == kw))
+        var trimmed = seg.Trim();
+        if (KeywordMap.TryGetValue(trimmed, out var kw) && !keywords.Any(k => k!.GetValue<string>() == kw))
             keywords.Add(kw);
+        else if (Regex.Match(trimmed, @"^(\d+)连击$") is { Success: true } ms)
+            multiStrike = Math.Max(multiStrike ?? 1, int.Parse(ms.Groups[1].Value));
     }
     card["keywords"] = keywords;
+    if (multiStrike is > 1) card["multiStrike"] = multiStrike.Value;
     if (Regex.Match(text, @"爆裂(\d+)") is { Success: true } b) card["burst"] = int.Parse(b.Groups[1].Value);
     if (Regex.Match(text, @"过载(\d+)") is { Success: true } o) card["overload"] = int.Parse(o.Groups[1].Value);
     if (Regex.Match(text, @"法术伤害\+(\d+)") is { Success: true } sd) card["spellDamage"] = int.Parse(sd.Groups[1].Value);
@@ -170,7 +177,7 @@ if (downloadArt)
         string url = c!["artSource"]?.GetValue<string>() ?? "";
         string id = c["id"]!.GetValue<string>();
         string path = Path.Combine(artDir, $"{id}.webp");
-        if (url.Length == 0 || File.Exists(path)) continue;
+        if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || File.Exists(path)) continue;
         try
         {
             var bytes = await http.GetByteArrayAsync(url);
@@ -226,13 +233,13 @@ partial class Program
         ["龙"] = "Dragon", ["亡灵"] = "Undead", ["魔法使"] = "Spellcaster", ["恶魔"] = "Demon",
         ["战士"] = "Warrior", ["机械"] = "Mech", ["岩石"] = "Rock",
         ["水生"] = "Aquatic", ["元素"] = "Elemental", ["野兽"] = "Beast",
-        ["爬虫"] = "Reptile", ["神"] = "Divine",
+        ["爬虫"] = "Reptile", ["神"] = "Divine", ["超能"] = "Psychic", ["恐龙"] = "Dinosaur",
     };
 
     static readonly Dictionary<string, string> KeywordMap = new()
     {
-        ["嘲讽"] = "Taunt", ["圣盾"] = "DivineShield", ["屏障"] = "DivineShield", ["突袭"] = "Rush", ["冲锋"] = "Charge",
+        ["守护"] = "Taunt", ["嘲讽"] = "Taunt", ["圣盾"] = "DivineShield", ["屏障"] = "DivineShield", ["突袭"] = "Rush", ["冲锋"] = "Charge",
         ["风怒"] = "Windfury", ["可交易"] = "Tradeable", ["回响"] = "Echo", ["免疫"] = "Immune",
-        ["潜行"] = "Stealth", ["死触"] = "Deathtouch", ["系命"] = "Lifesteal",
+        ["潜行"] = "Stealth", ["死触"] = "Deathtouch", ["系命"] = "Lifesteal", ["魔免"] = "Spellproof",
     };
 }

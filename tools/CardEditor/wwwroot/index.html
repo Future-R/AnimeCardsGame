@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnimeCardsGame 卡牌编辑器</title>
+  <style>
+    :root {
+      --bg: #0f1420;
+      --panel: #171e2e;
+      --panel2: #1f2940;
+      --ink: #0b0e16;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --yellow: #ffd600;
+      --cyan: #00e5ff;
+      --magenta: #ff2e88;
+      --green: #10b981;
+      --red: #ff3b5c;
+      --border: #2e3b59;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+    }
+    header {
+      background: var(--ink); border-bottom: 3px solid var(--yellow); padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { font-size: 20px; font-weight: 900; color: var(--yellow); letter-spacing: 0.5px; }
+    .brand span { color: var(--cyan); font-size: 13px; margin-left: 10px; font-weight: 600; }
+    .top-actions { display: flex; gap: 10px; align-items: center; }
+    button {
+      cursor: pointer; border: 2px solid var(--ink); border-radius: 10px; padding: 7px 14px;
+      font-weight: 800; font-size: 14px; transition: transform 0.08s ease, filter 0.12s;
+    }
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: translateY(1px); }
+    .btn-yellow { background: var(--yellow); color: var(--ink); }
+    .btn-cyan { background: var(--cyan); color: var(--ink); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-ghost { background: var(--panel2); color: var(--text); border-color: var(--border); }
+
+    .workspace { flex: 1; display: grid; grid-template-columns: 380px 1fr 310px; overflow: hidden; }
+    .col-list { background: var(--panel); border-right: 2px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+    .filters { padding: 12px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border); }
+    input, select, textarea {
+      background: var(--ink); color: var(--text); border: 1.5px solid var(--border); border-radius: 8px;
+      padding: 7px 10px; font-size: 14px; font-family: inherit; width: 100%;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--cyan); }
+    .filter-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .card-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .card-item {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px;
+      background: var(--panel2); border: 2px solid transparent; cursor: pointer;
+    }
+    .card-item:hover { border-color: #475569; }
+    .card-item.active { border-color: var(--yellow); background: #26324f; }
+    .card-thumb { width: 46px; height: 46px; border-radius: 7px; background: var(--ink); object-fit: cover; flex-shrink: 0; border: 1.5px solid var(--border); }
+    .card-meta { flex: 1; min-width: 0; }
+    .card-meta-top { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-meta-sub { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cost-dot {
+      background: #2563eb; color: #fff; font-weight: 900; font-size: 12px; min-width: 22px; height: 22px;
+      border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px;
+    }
+
+    .col-form { overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
+    .section { background: var(--panel); border: 1.5px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .section-title { font-size: 14px; font-weight: 900; color: var(--yellow); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
+      background: var(--ink); border: 1.5px solid var(--border); color: var(--muted); user-select: none;
+    }
+    .chip.on { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+    .chip.on-cyan { background: var(--cyan); color: var(--ink); border-color: var(--ink); }
+    textarea.code { font-family: Consolas, "JetBrains Mono", monospace; font-size: 13px; min-height: 210px; line-height: 1.45; }
+
+    .col-preview { background: var(--panel); border-left: 2px solid var(--border); padding: 18px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+    .acrylic-card {
+      background: var(--ink); border: 4px solid var(--yellow); border-radius: 18px; padding: 12px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.45); position: relative;
+    }
+    .acrylic-art-wrap { width: 100%; aspect-ratio: 1 / 1; background: #1c2436; border-radius: 10px; overflow: hidden; position: relative; border: 2px solid #fff; }
+    .acrylic-art-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .badge-cost {
+      position: absolute; top: 8px; left: 8px; width: 40px; height: 40px; border-radius: 999px;
+      background: #2563eb; border: 3px solid var(--ink); color: #fff; font-weight: 900; font-size: 20px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .preview-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; gap: 8px; }
+    .preview-name { font-weight: 900; font-size: 18px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .preview-stats { background: var(--yellow); color: var(--ink); font-weight: 900; padding: 3px 10px; border-radius: 999px; font-size: 16px; }
+    .preview-text { background: var(--panel2); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: #e2e8f0; min-height: 64px; white-space: pre-wrap; }
+    .msg-box { padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; display: none; white-space: pre-wrap; }
+    .msg-ok { display: block; background: rgba(16,185,129,0.18); border: 1.5px solid var(--green); color: #6ee7b7; }
+    .msg-err { display: block; background: rgba(255,59,92,0.18); border: 1.5px solid var(--red); color: #fda4af; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">ANIME CARDS · 独立卡牌编辑器 <span id="countBadge">加载中...</span></div>
+    <div class="top-actions">
+      <button class="btn-cyan" onclick="createNewCard()">＋ 新建卡牌</button>
+      <button class="btn-ghost" onclick="duplicateCurrentCard()">复制当前卡</button>
+      <button class="btn-yellow" onclick="saveCurrentCard()">💾 保存并同步设计稿/JSON</button>
+      <button class="btn-red" onclick="deleteCurrentCard()">删除</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- 左侧列表与检索 -->
+    <div class="col-list">
+      <div class="filters">
+        <input id="qInput" placeholder="搜索卡名 / ID / 效果描述..." oninput="renderList()" />
+        <div class="filter-row">
+          <select id="setFilter" onchange="renderList()">
+            <option value="ALL">全部卡包</option>
+            <option value="S1">第一批 (S1)</option>
+            <option value="S2">第二批 (S2)</option>
+            <option value="TOKEN">衍生物</option>
+          </select>
+          <select id="typeFilter" onchange="renderList()">
+            <option value="ALL">全部类型</option>
+            <option value="Minion">随从</option>
+            <option value="Fusion">融合随从</option>
+            <option value="NormalSpell">普通法术</option>
+            <option value="Trap">陷阱</option>
+            <option value="Amulet">护符</option>
+          </select>
+          <select id="tribeFilter" onchange="renderList()">
+            <option value="ALL">全部标签</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-list" id="cardList"></div>
+    </div>
+
+    <!-- 中间全属性编辑表单 -->
+    <div class="col-form">
+      <div id="msgBox" class="msg-box"></div>
+
+      <div class="section">
+        <div class="section-title">基础信息与数值</div>
+        <div class="grid-4">
+          <div>
+            <label>所属卡包 (Set)</label>
+            <select id="fSet" onchange="onSetChanged()">
+              <option value="S1">S1 (第一批)</option>
+              <option value="S2">S2 (第二批)</option>
+              <option value="S3">S3 (第三批)</option>
+            </select>
+          </div>
+          <div>
+            <label>卡牌 ID</label>
+            <input id="fId" oninput="syncPreview()" />
+          </div>
+          <div>
+            <label>卡牌名称</label>
+            <input id="fName" oninput="syncPreview()" />
+          </div>
+          <div>
+            <label>稀有度</label>
+            <select id="fRarity" onchange="syncPreview()">
+              <option value="Common">普通 (Common)</option>
+              <option value="Rare">稀有 (Rare)</option>
+              <option value="Epic">史诗 (Epic)</option>
+              <option value="Legendary">传说 (Legendary)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-4" style="margin-top:10px;">
+          <div>
+            <label>卡牌种类</label>
+            <select id="fKind" onchange="onKindChanged()">
+              <option value="Minion">随从</option>
+              <option value="Fusion">融合随从</option>
+              <option value="Normal">普通法术</option>
+              <option value="Trap">陷阱法术</option>
+              <option value="Amulet">护符法术</option>
+            </select>
+          </div>
+          <div>
+            <label>法力费用 (Cost)</label>
+            <input type="number" id="fCost" min="0" value="1" oninput="syncPreview()" />
+          </div>
+          <div id="wrapAtk">
+            <label>攻击力 (Attack)</label>
+            <input type="number" id="fAtk" min="0" value="1" oninput="syncPreview()" />
+          </div>
+          <div id="wrapHp">
+            <label>生命值 (Health)</label>
+            <input type="number" id="fHp" min="1" value="1" oninput="syncPreview()" />
+          </div>
+          <div id="wrapDur" style="display:none;">
+            <label>护符耐久 (Durability)</label>
+            <input type="number" id="fDur" min="1" value="1" oninput="syncPreview()" />
+          </div>
+          <div>
+            <label>可收集入构筑</label>
+            <select id="fCollectible">
+              <option value="true">是（正式卡池）</option>
+              <option value="false">否（衍生物 Token）</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="wrapFusion" style="display:none; margin-top:10px;">
+          <label>融合素材卡名（用英文或中文逗号分隔，同名多张请重复填写，如：我方英雄, 我方英雄）</label>
+          <input id="fFusionMats" placeholder="例如：宝贝龙, 飞龙战士" oninput="syncPreview()" />
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">种族标签 (Tribes)</div>
+        <div class="chips" id="tribeChips"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">静态关键词与附加词条</div>
+        <div class="chips" id="kwChips" style="margin-bottom:10px;"></div>
+        <div class="grid-3">
+          <div>
+            <label>X连击 (MultiStrike)</label>
+            <input type="number" id="fMultiStrike" min="1" placeholder="留空表示 1" />
+          </div>
+          <div>
+            <label>爆裂费用 (Burst)</label>
+            <input type="number" id="fBurst" min="1" placeholder="无" />
+          </div>
+          <div>
+            <label>过载水晶 (Overload)</label>
+            <input type="number" id="fOverload" min="1" placeholder="无" />
+          </div>
+          <div>
+            <label>法术伤害+X (SpellDamage)</label>
+            <input type="number" id="fSpellDamage" min="1" placeholder="无" />
+          </div>
+          <div>
+            <label>每张手牌减费</label>
+            <input type="number" id="fCostHand" min="0" value="0" />
+          </div>
+          <div>
+            <label>对手每多1随从减费</label>
+            <input type="number" id="fCostLead" min="0" value="0" />
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">卡面规则描述文本</div>
+        <textarea id="fText" rows="2" placeholder="例如：登场：抽一张野兽牌，如果是「鹰身」牌，使其获得进化。" oninput="syncPreview()"></textarea>
+      </div>
+
+      <div class="section">
+        <div class="section-title">
+          <span>效果 DSL 定义 (Effects JSON 数组)</span>
+          <select id="dslTemplate" style="width:240px; padding:4px 8px; font-size:12px;" onchange="applyDslTemplate()">
+            <option value="">＋ 插入常用效果模板...</option>
+            <option value="empty">清空效果（白板）</option>
+            <option value="bc_dmg">登场：指向造成 3 点伤害</option>
+            <option value="bc_evolve">登场：自身获得进化</option>
+            <option value="spell_dmg">法术：指向造成 2 点法术伤害</option>
+            <option value="spell_evolve">法术：使一个随从获得进化</option>
+            <option value="dr_draw">亡语：按标签检索抽 1 张牌</option>
+            <option value="amulet_heal">护符：回合结束为英雄恢复生命</option>
+            <option value="trap_played">陷阱：对手使用随从后对其造成伤害</option>
+          </select>
+        </div>
+        <textarea id="fEffects" class="code" spellcheck="false">[]</textarea>
+      </div>
+    </div>
+
+    <!-- 右侧亚克力实时预览与卡图导入 -->
+    <div class="col-preview">
+      <div class="section-title" style="margin-bottom:0;">1:1 亚克力卡面实时预览</div>
+      <div class="acrylic-card" id="previewFrame">
+        <div class="acrylic-art-wrap">
+          <img id="previewImg" alt="卡图预览" src="" />
+          <div class="badge-cost" id="previewCost">1</div>
+        </div>
+        <div class="preview-footer">
+          <div class="preview-name" id="previewName">新卡牌</div>
+          <div class="preview-stats" id="previewStats">1/1</div>
+        </div>
+      </div>
+      <div class="preview-text" id="previewText">无特殊效果。</div>
+
+      <div class="section" style="padding:12px;">
+        <div class="section-title">卡图来源与一键转 WebP</div>
+        <label>卡图来源记录 (ArtSource)</label>
+        <input id="fArtSource" placeholder="rush-duel/16932.png 或 URL" style="margin-bottom:8px;" />
+
+        <label>方式 1：输入 Rush Duel 素材号加载</label>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <input id="rushNumInput" placeholder="如 16932" />
+          <button class="btn-cyan" style="white-space:nowrap;" onclick="importRushArt()">转换导入</button>
+        </div>
+
+        <label>方式 2：输入网络图片 URL 下载转换</label>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <input id="urlArtInput" placeholder="http://..." />
+          <button class="btn-ghost" style="white-space:nowrap;" onclick="importUrlArt()">下载</button>
+        </div>
+
+        <label>方式 3：选择本地图片 (PNG/JPG/WebP 自动居中方裁)</label>
+        <input type="file" id="fileArtInput" accept="image/*" onchange="importLocalFile(event)" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let meta = { tribes: [], keywords: [] };
+    let cards = [];
+    let currentId = "";
+    let selectedTribes = new Set();
+    let selectedKeywords = new Set();
+    let artCacheBust = Date.now();
+
+    const TEMPLATES = {
+      empty: [],
+      bc_dmg: [{ trigger: "Battlecry", target: { who: "Chosen", side: "Any", kind: "Character" }, actions: [{ op: "Damage", amount: 3, target: { who: "Chosen" } }] }],
+      bc_evolve: [{ trigger: "Battlecry", actions: [{ op: "Evolve", target: { who: "Self" } }] }],
+      spell_dmg: [{ trigger: "OnPlaySpell", target: { who: "Chosen", side: "Any", kind: "Character" }, actions: [{ op: "Damage", spell: true, amount: 2, target: { who: "Chosen" } }] }],
+      spell_evolve: [{ trigger: "OnPlaySpell", target: { who: "Chosen", side: "Any", kind: "Minion" }, actions: [{ op: "Evolve", target: { who: "Chosen" } }] }],
+      dr_draw: [{ trigger: "Deathrattle", actions: [{ op: "Draw", count: 1, filter: { tribe: "Dragon" } }] }],
+      amulet_heal: [{ trigger: "TurnEndSelf", actions: [{ op: "Heal", amount: 5, target: { who: "All", side: "Friendly", kind: "Hero" } }] }],
+      trap_played: [{ trigger: "TrapEnemyMinionPlayed", actions: [{ op: "Damage", spell: true, amount: 4, target: { who: "Chosen" } }] }]
+    };
+
+    async function init() {
+      meta = await (await fetch('/api/meta')).json();
+      const tf = document.getElementById('tribeFilter');
+      meta.tribes.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.key; opt.textContent = t.label;
+        tf.appendChild(opt);
+      });
+      renderChips();
+      await reloadCards();
+      if (cards.length > 0) selectCard(cards[0].id);
+    }
+
+    function renderChips() {
+      const tc = document.getElementById('tribeChips');
+      tc.innerHTML = '';
+      meta.tribes.forEach(t => {
+        const el = document.createElement('div');
+        el.className = 'chip' + (selectedTribes.has(t.key) ? ' on-cyan' : '');
+        el.textContent = `${t.label} (${t.key})`;
+        el.onclick = () => {
+          if (selectedTribes.has(t.key)) selectedTribes.delete(t.key); else selectedTribes.add(t.key);
+          renderChips(); syncPreview();
+        };
+        tc.appendChild(el);
+      });
+
+      const kc = document.getElementById('kwChips');
+      kc.innerHTML = '';
+      meta.keywords.forEach(k => {
+        const el = document.createElement('div');
+        el.className = 'chip' + (selectedKeywords.has(k.key) ? ' on' : '');
+        el.textContent = k.label;
+        el.onclick = () => {
+          if (selectedKeywords.has(k.key)) selectedKeywords.delete(k.key); else selectedKeywords.add(k.key);
+          renderChips(); syncPreview();
+        };
+        kc.appendChild(el);
+      });
+    }
+
+    async function reloadCards() {
+      cards = await (await fetch('/api/cards')).json();
+      document.getElementById('countBadge').textContent = `共 ${cards.filter(c => c.collectible).length} 张正式卡 + ${cards.filter(c => !c.collectible).length} 张衍生物`;
+      renderList();
+    }
+
+    function renderList() {
+      const q = document.getElementById('qInput').value.trim().toLowerCase();
+      const sf = document.getElementById('setFilter').value;
+      const tyf = document.getElementById('typeFilter').value;
+      const trf = document.getElementById('tribeFilter').value;
+
+      const box = document.getElementById('cardList');
+      box.innerHTML = '';
+
+      const filtered = cards.filter(c => {
+        if (sf === 'TOKEN' && c.collectible) return false;
+        if (sf !== 'ALL' && sf !== 'TOKEN' && (!c.collectible || c.set !== sf)) return false;
+        const isFusion = (c.fusionMaterials || []).length > 0;
+        if (tyf === 'Minion' && (c.type !== 'Minion' || isFusion)) return false;
+        if (tyf === 'Fusion' && !isFusion) return false;
+        if (tyf === 'NormalSpell' && (c.type !== 'Spell' || c.spellKind !== 'Normal')) return false;
+        if (tyf === 'Trap' && c.spellKind !== 'Trap') return false;
+        if (tyf === 'Amulet' && c.spellKind !== 'Amulet') return false;
+        if (trf !== 'ALL' && !(c.tribes || []).includes(trf)) return false;
+        if (q && !(c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || (c.text || '').toLowerCase().includes(q))) return false;
+        return true;
+      });
+
+      filtered.forEach(c => {
+        const item = document.createElement('div');
+        item.className = 'card-item' + (c.id === currentId ? ' active' : '');
+        item.onclick = () => selectCard(c.id);
+        const isFusion = (c.fusionMaterials || []).length > 0;
+        const sub = c.type === 'Minion'
+          ? (isFusion ? `融合 · ${c.fusionMaterials.join('+')}` : `随从 · ${c.attack}/${c.health}`)
+          : (c.spellKind === 'Trap' ? '陷阱法术' : c.spellKind === 'Amulet' ? `护符${c.durability}` : '普通法术');
+        item.innerHTML = `
+          <img class="card-thumb" src="/api/art/${encodeURIComponent(c.id)}?t=${artCacheBust}" onerror="this.style.opacity=0.2" />
+          <div class="card-meta">
+            <div class="card-meta-top"><span class="cost-dot">${c.cost}</span> <span>${c.name}</span></div>
+            <div class="card-meta-sub">${c.id} · ${sub}</div>
+          </div>`;
+        box.appendChild(item);
+      });
+    }
+
+    function selectCard(id) {
+      const c = cards.find(x => x.id === id);
+      if (!c) return;
+      currentId = c.id;
+      hideMsg();
+      populateForm(c);
+      renderList();
+    }
+
+    function populateForm(c) {
+      document.getElementById('fSet').value = c.set || 'S2';
+      document.getElementById('fId').value = c.id || '';
+      document.getElementById('fName').value = c.name || '';
+      document.getElementById('fRarity').value = c.rarity || 'Common';
+      const isFusion = (c.fusionMaterials || []).length > 0;
+      document.getElementById('fKind').value = c.type === 'Minion'
+        ? (isFusion ? 'Fusion' : 'Minion')
+        : (c.spellKind || 'Normal');
+      document.getElementById('fCost').value = c.cost ?? 0;
+      document.getElementById('fAtk').value = c.attack ?? 1;
+      document.getElementById('fHp').value = c.health ?? 1;
+      document.getElementById('fDur').value = c.durability ?? 1;
+      document.getElementById('fCollectible').value = String(c.collectible !== false);
+      document.getElementById('fFusionMats').value = (c.fusionMaterials || []).join(', ');
+      document.getElementById('fMultiStrike').value = c.multiStrike ?? '';
+      document.getElementById('fBurst').value = c.burst ?? '';
+      document.getElementById('fOverload').value = c.overload ?? '';
+      document.getElementById('fSpellDamage').value = c.spellDamage ?? '';
+      document.getElementById('fCostHand').value = c.costPerHandCard ?? 0;
+      document.getElementById('fCostLead').value = c.costPerEnemyMinionLead ?? 0;
+      document.getElementById('fText').value = c.text || '';
+      document.getElementById('fArtSource').value = c.artSource || '';
+      document.getElementById('fEffects').value = JSON.stringify(c.effects || [], null, 2);
+
+      selectedTribes = new Set(c.tribes || []);
+      selectedKeywords = new Set(c.keywords || []);
+      renderChips();
+      onKindChanged();
+      syncPreview();
+    }
+
+    function onKindChanged() {
+      const k = document.getElementById('fKind').value;
+      document.getElementById('wrapAtk').style.display = k === 'Minion' ? '' : 'none';
+      document.getElementById('wrapHp').style.display = k === 'Minion' ? '' : 'none';
+      document.getElementById('wrapFusion').style.display = k === 'Fusion' ? '' : 'none';
+      document.getElementById('wrapDur').style.display = k === 'Amulet' ? '' : 'none';
+      syncPreview();
+    }
+
+    async function onSetChanged() {
+      const setCode = document.getElementById('fSet').value;
+      if (!cards.some(c => c.id === document.getElementById('fId').value)) {
+        const res = await (await fetch(`/api/next-id/${setCode}`)).json();
+        document.getElementById('fId').value = res.id;
+        syncPreview();
+      }
+    }
+
+    async function createNewCard() {
+      const setCode = document.getElementById('fSet').value || 'S2';
+      const res = await (await fetch(`/api/next-id/${setCode}`)).json();
+      currentId = res.id;
+      populateForm({
+        id: res.id, name: '新卡牌', set: setCode, type: 'Minion', rarity: 'Common',
+        cost: 2, attack: 2, health: 3, tribes: [], keywords: [], fusionMaterials: [],
+        text: '', artSource: '', collectible: true, effects: []
+      });
+      showMsg(`已准备新卡槽位 ${res.id}，填写属性并点击「保存并同步」即可写入仓库。`, true);
+    }
+
+    async function duplicateCurrentCard() {
+      const dto = collectDto();
+      if (!dto) return;
+      const res = await (await fetch(`/api/next-id/${dto.set}`)).json();
+      dto.id = res.id;
+      dto.name = dto.name + '_副本';
+      currentId = dto.id;
+      populateForm(dto);
+      showMsg(`已复制为新卡 ${dto.id}，修改卡名后点击保存即可。`, true);
+    }
+
+    function applyDslTemplate() {
+      const sel = document.getElementById('dslTemplate');
+      if (!sel.value) return;
+      document.getElementById('fEffects').value = JSON.stringify(TEMPLATES[sel.value] || [], null, 2);
+      sel.value = '';
+    }
+
+    function collectDto() {
+      let parsedEffects;
+      try {
+        parsedEffects = JSON.parse(document.getElementById('fEffects').value || '[]');
+        if (!Array.isArray(parsedEffects)) throw new Error('Effects 顶层必须是 JSON 数组 []');
+      } catch (e) {
+        showMsg('Effects JSON 语法错误：' + e.message, false);
+        return null;
+      }
+
+      const kind = document.getElementById('fKind').value;
+      const id = document.getElementById('fId').value.trim();
+      const fusionMats = kind === 'Fusion'
+        ? document.getElementById('fFusionMats').value.split(/[,，]/).map(s => s.trim()).filter(Boolean)
+        : [];
+
+      const optInt = idStr => {
+        const v = document.getElementById(idStr).value.trim();
+        return v === '' ? null : parseInt(v, 10);
+      };
+
+      return {
+        id,
+        name: document.getElementById('fName').value.trim(),
+        set: document.getElementById('fSet').value,
+        type: (kind === 'Minion' || kind === 'Fusion') ? 'Minion' : 'Spell',
+        spellKind: (kind === 'Minion' || kind === 'Fusion') ? null : kind,
+        durability: kind === 'Amulet' ? (optInt('fDur') || 1) : null,
+        rarity: document.getElementById('fRarity').value,
+        cost: parseInt(document.getElementById('fCost').value || '0', 10),
+        attack: kind === 'Minion' ? (optInt('fAtk') ?? 0) : null,
+        health: kind === 'Minion' ? (optInt('fHp') ?? 1) : null,
+        tribes: Array.from(selectedTribes),
+        keywords: Array.from(selectedKeywords),
+        multiStrike: optInt('fMultiStrike'),
+        burst: optInt('fBurst'),
+        overload: optInt('fOverload'),
+        spellDamage: optInt('fSpellDamage'),
+        costPerHandCard: parseInt(document.getElementById('fCostHand').value || '0', 10),
+        costPerEnemyMinionLead: parseInt(document.getElementById('fCostLead').value || '0', 10),
+        fusionMaterials: fusionMats,
+        text: document.getElementById('fText').value.trim(),
+        art: `res://assets/cards/${id}.webp`,
+        artSource: document.getElementById('fArtSource').value.trim(),
+        collectible: document.getElementById('fCollectible').value === 'true',
+        effects: parsedEffects
+      };
+    }
+
+    async function saveCurrentCard() {
+      const dto = collectDto();
+      if (!dto) return;
+      const resp = await fetch('/api/cards', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dto)
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        showMsg('保存校验未通过：\n' + (data.errors || ['未知错误']).join('\n'), false);
+        return;
+      }
+      currentId = data.card.id;
+      await reloadCards();
+      selectCard(currentId);
+      showMsg(`✅ 已保存「${data.card.name} (${data.card.id})」并同步更新设计稿 md 与 JSON！`, true);
+    }
+
+    async function deleteCurrentCard() {
+      const id = document.getElementById('fId').value.trim();
+      const name = document.getElementById('fName').value.trim();
+      if (!id || !cards.some(c => c.id === id)) return;
+      if (!confirm(`确定要从仓库中彻底删除卡牌「${name} (${id})」吗？`)) return;
+      const resp = await fetch(`/api/cards/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const data = await resp.json();
+      if (!resp.ok) {
+        showMsg('删除失败（可能被其他卡牌或融合配方引用）：\n' + (data.errors || []).join('\n'), false);
+        return;
+      }
+      await reloadCards();
+      if (cards.length > 0) selectCard(cards[0].id);
+      showMsg(`已删除卡牌 ${name} (${id})。`, true);
+    }
+
+    function syncPreview() {
+      const id = document.getElementById('fId').value.trim();
+      const kind = document.getElementById('fKind').value;
+      const rarity = document.getElementById('fRarity').value;
+      document.getElementById('previewCost').textContent = document.getElementById('fCost').value || '0';
+      document.getElementById('previewName').textContent = document.getElementById('fName').value || '未命名';
+      document.getElementById('previewStats').textContent = kind === 'Minion'
+        ? `${document.getElementById('fAtk').value || 0}/${document.getElementById('fHp').value || 1}`
+        : kind === 'Fusion' ? '融合' : kind === 'Trap' ? '陷阱' : kind === 'Amulet' ? `护符${document.getElementById('fDur').value || 1}` : '法术';
+
+      const borderCol = rarity === 'Legendary' ? '#ffd600' : rarity === 'Epic' ? '#ff2e88' : rarity === 'Rare' ? '#00e5ff' : '#475569';
+      document.getElementById('previewFrame').style.borderColor = borderCol;
+
+      const txt = document.getElementById('fText').value.trim();
+      const mats = document.getElementById('fFusionMats').value.trim();
+      document.getElementById('previewText').textContent = (kind === 'Fusion' && mats ? `[融合素材：${mats}]\n` : '') + (txt || '无特殊效果。');
+
+      const img = document.getElementById('previewImg');
+      if (id) img.src = `/api/art/${encodeURIComponent(id)}?t=${artCacheBust}`;
+    }
+
+    async function convertBlobToSquareWebpAndUpload(blob, artSourceLabel) {
+      const id = document.getElementById('fId').value.trim();
+      if (!id) { showMsg('请先填写卡牌 ID', false); return; }
+      const bmp = await createImageBitmap(blob);
+      const side = Math.min(bmp.width, bmp.height);
+      const outSide = Math.min(512, side);
+      const canvas = document.createElement('canvas');
+      canvas.width = outSide; canvas.height = outSide;
+      const ctx = canvas.getContext('2d');
+      const sx = Math.floor((bmp.width - side) / 2);
+      const sy = Math.floor((bmp.height - side) / 2);
+      ctx.drawImage(bmp, sx, sy, side, side, 0, 0, outSide, outSide);
+
+      const webpBlob = await new Promise(res => canvas.toBlob(res, 'image/webp', 0.90));
+      const up = await fetch(`/api/art/${encodeURIComponent(id)}/upload-webp`, { method: 'POST', body: webpBlob });
+      if (!up.ok) { showMsg('卡图上传保存失败', false); return; }
+      if (artSourceLabel) document.getElementById('fArtSource').value = artSourceLabel;
+      artCacheBust = Date.now();
+      syncPreview();
+      renderList();
+      showMsg(`✅ 卡图已转换为 ${outSide}×${outSide} WebP 并保存至 assets/cards/${id}.webp`, true);
+    }
+
+    async function importRushArt() {
+      const num = document.getElementById('rushNumInput').value.trim();
+      if (!num) return;
+      const resp = await fetch(`/api/rush-art/${encodeURIComponent(num)}`);
+      if (!resp.ok) { showMsg(`未找到 Rush Duel 素材 ${num}.png`, false); return; }
+      await convertBlobToSquareWebpAndUpload(await resp.blob(), `rush-duel/${num}.png`);
+    }
+
+    async function importUrlArt() {
+      const id = document.getElementById('fId').value.trim();
+      const url = document.getElementById('urlArtInput').value.trim();
+      if (!id || !url) return;
+      const resp = await fetch(`/api/art/${encodeURIComponent(id)}/download-url`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url })
+      });
+      if (!resp.ok) {
+        const err = await resp.json();
+        showMsg(err.error || '下载失败', false); return;
+      }
+      await convertBlobToSquareWebpAndUpload(await resp.blob(), url);
+    }
+
+    async function importLocalFile(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      await convertBlobToSquareWebpAndUpload(file, file.name);
+      ev.target.value = '';
+    }
+
+    function showMsg(msg, ok) {
+      const el = document.getElementById('msgBox');
+      el.textContent = msg;
+      el.className = 'msg-box ' + (ok ? 'msg-ok' : 'msg-err');
+    }
+    function hideMsg() { document.getElementById('msgBox').className = 'msg-box'; }
+
+    init();
+  </script>
+</body>
+</html>

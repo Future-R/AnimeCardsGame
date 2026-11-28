@@ -248,7 +248,7 @@ public class RulesEngineTests
         Assert.Equal(0, p0.SpellSlots[1]);
         Assert.Equal(Zone.Graveyard, sword.Zone);
 
-        // 3. 光环：黑魔术少女(-2 己方法术) + 人造人(+3 双方法术) + 黑魔术师(法术伤害+3)
+        // 3. 光环：黑魔术少女(-2 己方法术) + 人造人(+1 双方法术) + 黑魔术师(法术伤害+3)
         var dmgGirl = engine.CreateCardEntity(state, Db.Value.FindByName("黑魔术少女")!, 0, Zone.Board);
         p0.MinionSlots[0] = dmgGirl.Id;
         var jinzo = engine.CreateCardEntity(state, Db.Value.FindByName("人造人-念力震慑者")!, 1, Zone.Board);
@@ -258,7 +258,7 @@ public class RulesEngineTests
 
         var pot = engine.CreateCardEntity(state, Db.Value.FindByName("强欲之壶")!, 0, Zone.Hand); // 基础 2 费
         p0.Hand.Add(pot.Id);
-        Assert.Equal(3, engine.GetCost(state, pot)); // 2 - 2 + 3 = 3
+        Assert.Equal(1, engine.GetCost(state, pot)); // 2 - 2 + 1 = 1
         Assert.Equal(3, engine.GetSpellDamage(state, 0));
 
         // 4. 回响：打出后生成临时复制，回合结束消失
@@ -359,10 +359,11 @@ public class RulesEngineTests
         for (int g = 0; g < totalGames; g++)
         {
             ulong seed = (ulong)(g + 1) * 0x9E3779B97F4A7C15UL;
+            var heroes = new[] { "H-KAIBA", "H-YUGI", "H-JOEY" };
             bool is2v2 = (g % 5) == 0; // 8000 局 1v1 + 2000 局 2v2
             var state = is2v2
-                ? GameEngine.Create2v2(db, seed, "H-KAIBA", d0, "H-YUGI", d1, "H-KAIBA", d2, "H-YUGI", d3)
-                : GameEngine.Create1v1(db, seed, "H-KAIBA", d0, "H-YUGI", d1);
+                ? GameEngine.Create2v2(db, seed, heroes[g % 3], d0, heroes[(g + 1) % 3], d1, heroes[(g + 2) % 3], d2, heroes[g % 3], d3)
+                : GameEngine.Create1v1(db, seed, heroes[g % 3], d0, heroes[(g + 1) % 3], d1);
 
             // 前 50 局同时镜像运行一份 Clone，逐步比对命令序列后的 StateHasher.Hash 完全一致
             bool verifyMirror = g < 50;

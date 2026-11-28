@@ -25,6 +25,7 @@ public sealed class GameEngine
         Rarity = Rarity.Common,
         Cost = 0,
         Text = "在本回合中，获得一个法力水晶。",
+        Art = "res://assets/cards/COIN.webp",
         Collectible = false,
     };
 
@@ -147,10 +148,122 @@ public sealed class GameEngine
         ent.BaseHp = def.Health ?? 0;
         ent.Durability = def.Durability ?? 0;
         ent.Keywords = def.Keywords.ToFlags();
+        ent.BaseMultiStrike = Math.Max(1, def.MultiStrike ?? 1);
         return ent;
     }
 
+    // ======================== 强化流转与复制继承 ========================
+
+    private static int ZoneFlowRank(Zone z) => z switch
+    {
+        Zone.Deck or Zone.ExtraDeck => 0,
+        Zone.Hand => 1,
+        Zone.Board or Zone.SpellZone => 2,
+        Zone.Graveyard => 3,
+        _ => -1,
+    };
+
+    public static bool IsForwardOrLateralMove(Zone fromZone, Zone toZone)
+    {
+        int rFrom = ZoneFlowRank(fromZone);
+        int rTo = ZoneFlowRank(toZone);
+        if (rFrom < 0 || rTo < 0) return false;
+        if (rFrom < rTo) return true; // 正向：牌库(0) → 手牌(1) → 战场(2) → 墓地(3)
+        if (rFrom == rTo && rFrom is 1 or 2) return true; // 平级：手牌↔手牌、战场↔战场
+        return false;
+    }
+
+    /// <summary>
+    /// 强化流转核心规则：正向或平级移动完整保留所有增益/减益强化；
+    /// 其余逆向移动在未显式指定 keepEnchantments 时清除所有强化。
+    /// </summary>
+    public void ApplyZoneTransitionRule(GameState state, Entity ent, Zone fromZone, Zone toZone, bool keepEnchantments = false)
+    {
+        bool preserve = keepEnchantments || IsForwardOrLateralMove(fromZone, toZone);
+        if (preserve)
+        {
+            if (fromZone != toZone)
+            {
+                ent.Damage = 0;
+                ent.IsFrozen = false;
+                ent.FrozenAfterExhausted = false;
+                ent.SummonedThisTurn = false;
+                ent.AttacksThisTurn = 0;
+                ent.IsDestroyed = false;
+                if (toZone != Zone.SpellZone) ent.PlacedTurnNumber = -1;
+            }
+            ent.Zone = toZone;
+            return;
+        }
+
+        var def = GetCardDef(ent.CardId);
+        ent.Zone = toZone;
+        ent.BaseCost = def.Cost;
+        if (!def.IsFusion)
+        {
+            ent.BaseAtk = def.Attack ?? 0;
+            ent.BaseHp = def.Health ?? 0;
+            ent.InheritedKeywords = KeywordFlags.None;
+            ent.InheritedMultiStrike = 1;
+            ent.InheritedCardIds.Clear();
+        }
+        ent.Durability = def.Durability ?? 0;
+        ent.Keywords = def.Keywords.ToFlags() | ent.InheritedKeywords;
+        ent.BaseMultiStrike = Math.Max(1, def.MultiStrike ?? 1);
+        ent.Enchantments.Clear();
+        ent.Damage = 0;
+        ent.Armor = 0;
+        ent.IsFrozen = false;
+        ent.FrozenAfterExhausted = false;
+        ent.SummonedThisTurn = false;
+        ent.AttacksThisTurn = 0;
+        ent.IsDestroyed = false;
+        ent.PaidBurst = false;
+        ent.IsEchoCopy = false;
+        ent.PlacedTurnNumber = -1;
+    }
+
+    /// <summary>「复制」不是移动而是创建，完整继承原实体身上的所有增益与减益强化。</summary>
+    public Entity CloneCardEntityAsCopy(GameState state, Entity source, int ownerSeat, Zone targetZone)
+    {
+        var copy = state.CreateEntity(source.CardId, ownerSeat, targetZone);
+        copy.BaseCost = source.BaseCost;
+        copy.BaseAtk = source.BaseAtk;
+        copy.BaseHp = source.BaseHp;
+        copy.Durability = GetCardDef(source.CardId).Durability ?? source.Durability;
+        copy.Keywords = source.Keywords;
+        copy.InheritedKeywords = source.InheritedKeywords;
+        copy.BaseMultiStrike = source.BaseMultiStrike;
+        copy.InheritedMultiStrike = source.InheritedMultiStrike;
+        copy.InheritedCardIds.AddRange(source.InheritedCardIds);
+        for (int i = 0; i < source.Enchantments.Count; i++)
+        {
+            var srcEnc = source.Enchantments[i];
+            copy.Enchantments.Add(new Enchantment
+            {
+                Id = state.NextEnchantmentId++,
+                SourceCardId = srcEnc.SourceCardId,
+                AtkDelta = srcEnc.AtkDelta,
+                HpDelta = srcEnc.HpDelta,
+                CostDelta = srcEnc.CostDelta,
+                GrantedKeywords = srcEnc.GrantedKeywords,
+                MultiStrike = srcEnc.MultiStrike,
+                TemporaryThisTurn = srcEnc.TemporaryThisTurn,
+            });
+        }
+        return copy;
+    }
+
     // ======================== 派生属性与光环实时计算 ========================
+
+    public int GetMaxAttacks(GameState state, Entity e)
+    {
+        int max = Math.Max(1, Math.Max(e.BaseMultiStrike, e.InheritedMultiStrike));
+        if (HasKeyword(state, e, KeywordFlags.Windfury)) max = Math.Max(max, 2);
+        for (int i = 0; i < e.Enchantments.Count; i++)
+            if (e.Enchantments[i].MultiStrike > max) max = e.Enchantments[i].MultiStrike;
+        return max;
+    }
 
     public int GetAttack(GameState state, Entity e)
     {
@@ -163,7 +276,7 @@ public sealed class GameEngine
     {
         int hp = e.BaseHp;
         for (int i = 0; i < e.Enchantments.Count; i++) hp += e.Enchantments[i].HpDelta;
-        return Math.Max(1, hp);
+        return Math.Max(0, hp);
     }
 
     public int GetHealth(GameState state, Entity e) => GetMaxHealth(state, e) - e.Damage;
@@ -192,6 +305,17 @@ public sealed class GameEngine
         cost -= def.CostPerHandCard * state.Players[cardEntity.OwnerSeat].Hand.Count;
         foreach (var cardId in cardEntity.InheritedCardIds)
             cost -= GetCardDef(cardId).CostPerHandCard * state.Players[cardEntity.OwnerSeat].Hand.Count;
+
+        int perEnemyLead = def.CostPerEnemyMinionLead;
+        foreach (var cardId in cardEntity.InheritedCardIds)
+            perEnemyLead += GetCardDef(cardId).CostPerEnemyMinionLead;
+        if (perEnemyLead > 0)
+        {
+            int myMinions = CountAliveMinionsForSeat(state, cardEntity.OwnerSeat);
+            int enemyMinions = CountAliveEnemyMinions(state, state.Players[cardEntity.OwnerSeat].Team);
+            cost -= perEnemyLead * Math.Max(0, enemyMinions - myMinions);
+        }
+
         for (int i = 0; i < cardEntity.Enchantments.Count; i++)
             cost += cardEntity.Enchantments[i].CostDelta;
 
@@ -249,6 +373,87 @@ public sealed class GameEngine
             foreach (var cardId in mEnt.InheritedCardIds) bonus += GetCardDef(cardId).SpellDamage ?? 0;
         }
         return bonus;
+    }
+
+    private int CountAliveMinionsForSeat(GameState state, int seat)
+    {
+        var p = state.Players[seat];
+        if (!p.IsAlive) return 0;
+        int cnt = 0;
+        for (int i = 0; i < p.MinionSlots.Length; i++)
+        {
+            int mid = p.MinionSlots[i];
+            if (mid == 0) continue;
+            var m = state.GetEntity(mid);
+            if (!m.IsDestroyed && GetHealth(state, m) > 0) cnt++;
+        }
+        return cnt;
+    }
+
+    private int CountAliveEnemyMinions(GameState state, int myTeam)
+    {
+        int cnt = 0;
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            if (state.Players[s].Team != myTeam)
+                cnt += CountAliveMinionsForSeat(state, s);
+        }
+        return cnt;
+    }
+
+    public bool CanUseStrongLuck(GameState state, int seat)
+    {
+        if (seat < 0 || seat >= state.Players.Length) return false;
+        var p = state.Players[seat];
+        if (!p.IsAlive || p.PassiveUsedThisTurn) return false;
+        var heroDef = Db.GetHero(p.HeroId);
+        return heroDef.HeroPower.Passive && heroDef.HeroPower.PassiveId == "StrongLuck";
+    }
+
+    public bool AreTrapsDisabled(GameState state, int trapOwnerSeat)
+    {
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var p = state.Players[s];
+            if (!p.IsAlive) continue;
+            for (int slot = 0; slot < p.MinionSlots.Length; slot++)
+            {
+                int mid = p.MinionSlots[slot];
+                if (mid == 0) continue;
+                var mEnt = state.GetEntity(mid);
+                if (mEnt.IsDestroyed || GetHealth(state, mEnt) <= 0) continue;
+                var effects = GetEffects(state, mEnt);
+                for (int ei = 0; ei < effects.Count; ei++)
+                {
+                    var eff = effects[ei];
+                    if (!eff.Trigger.Contains(Trigger.Aura)) continue;
+                    for (int ai = 0; ai < eff.Actions.Count; ai++)
+                    {
+                        var act = eff.Actions[ai];
+                        if (act.Op != ActionOp.DisableTraps) continue;
+                        bool scopeMatch = act.Scope switch
+                        {
+                            Scope.Friendly => p.Seat == trapOwnerSeat,
+                            Scope.Enemy => p.Team != state.Players[trapOwnerSeat].Team,
+                            Scope.Both or null => true,
+                            _ => false,
+                        };
+                        if (scopeMatch) return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public bool CanTrapTrigger(GameState state, Entity trap)
+    {
+        if (trap.Zone != Zone.SpellZone) return false;
+        if (GetCardDef(trap.CardId).SpellKind != SpellKind.Trap) return false;
+        // 明确规则：陷阱在设置的回合不能发动
+        if (trap.PlacedTurnNumber == state.TurnNumber) return false;
+        if (AreTrapsDisabled(state, trap.OwnerSeat)) return false;
+        return true;
     }
 
     // ======================== 合法性校验与枚举 ========================
@@ -374,7 +579,7 @@ public sealed class GameEngine
                 var spTarget = GetChosenTargetSelector(def.Effects, Trigger.OnPlaySpell);
                 if (spTarget != null)
                 {
-                    var valid = Effects.ResolveEntities(state, spTarget, p.Seat, sourceEntityId: ent.Id, forPlayerTargeting: true);
+                    var valid = Effects.ResolveEntities(state, spTarget, p.Seat, sourceEntityId: ent.Id, forPlayerTargeting: true, isSpellOrHeroPowerTargeting: true);
                     if (!ContainsEntityId(valid, cmd.TargetId)) return "必须选择合法的法术目标";
                 }
                 else if (cmd.TargetId != 0)
@@ -396,7 +601,7 @@ public sealed class GameEngine
         if (attacker.IsFrozen) return "被冻结的角色不能攻击";
         if (GetAttack(state, attacker) <= 0) return "攻击力为 0 不能攻击";
 
-        int maxAttacks = HasKeyword(state, attacker, KeywordFlags.Windfury) ? 2 : 1;
+        int maxAttacks = GetMaxAttacks(state, attacker);
         if (attacker.AttacksThisTurn >= maxAttacks) return "本回合攻击次数已用尽";
 
         bool hasCharge = HasKeyword(state, attacker, KeywordFlags.Charge);
@@ -417,7 +622,7 @@ public sealed class GameEngine
             return "突袭随从在召唤当回合不能攻击英雄";
 
         if (!IsEffectiveTaunt(state, target) && HasAnyBlockingTaunt(state, p.Team, targetOwner.Seat))
-            return "必须先攻击具有嘲讽的随从";
+            return "必须先攻击具有守护的随从";
 
         return null;
     }
@@ -478,14 +683,15 @@ public sealed class GameEngine
 
     private string? ValidateHeroPower(GameState state, PlayerState p, HeroPowerCmd cmd)
     {
-        if (p.HeroPowerUsedThisTurn) return "本回合已使用过英雄技能";
         var heroDef = Db.GetHero(p.HeroId);
+        if (heroDef.HeroPower.Passive) return "被动英雄技能不能主动使用";
+        if (p.HeroPowerUsedThisTurn) return "本回合已使用过英雄技能";
         if (p.Mana < heroDef.HeroPower.Cost) return "法力不足以使用英雄技能";
 
         var hpTarget = GetChosenTargetSelector(heroDef.HeroPower.Effects, Trigger.HeroPower);
         if (hpTarget != null)
         {
-            var valid = Effects.ResolveEntities(state, hpTarget, p.Seat, sourceEntityId: p.HeroEntityId, forPlayerTargeting: true);
+            var valid = Effects.ResolveEntities(state, hpTarget, p.Seat, sourceEntityId: p.HeroEntityId, forPlayerTargeting: true, isSpellOrHeroPowerTargeting: true);
             if (!ContainsEntityId(valid, cmd.TargetId)) return "英雄技能必须选择合法目标";
         }
         else if (cmd.TargetId != 0)
@@ -620,7 +826,7 @@ public sealed class GameEngine
                     else
                     {
                         var spTarget = GetChosenTargetSelector(def.Effects, Trigger.OnPlaySpell);
-                        var targetIds = GetCandidateTargetIds(state, spTarget, p.Seat, ent.Id, allowZeroWhenEmpty: false);
+                        var targetIds = GetCandidateTargetIds(state, spTarget, p.Seat, ent.Id, allowZeroWhenEmpty: false, isSpellOrHeroPowerTargeting: true);
                         for (int ti = 0; ti < targetIds.Count; ti++)
                         {
                             var cmd = new PlayCardCmd(seat, eid, TargetId: targetIds[ti], ChooseIndex: ci, UseBurst: burst);
@@ -650,7 +856,7 @@ public sealed class GameEngine
         // 3. 英雄技能
         var heroDef = Db.GetHero(p.HeroId);
         var hpTarget = GetChosenTargetSelector(heroDef.HeroPower.Effects, Trigger.HeroPower);
-        var hpTargets = GetCandidateTargetIds(state, hpTarget, p.Seat, p.HeroEntityId, allowZeroWhenEmpty: false);
+        var hpTargets = GetCandidateTargetIds(state, hpTarget, p.Seat, p.HeroEntityId, allowZeroWhenEmpty: false, isSpellOrHeroPowerTargeting: true);
         for (int ti = 0; ti < hpTargets.Count; ti++)
         {
             var hpCmd = new HeroPowerCmd(seat, hpTargets[ti]);
@@ -700,10 +906,10 @@ public sealed class GameEngine
         }
     }
 
-    private List<int> GetCandidateTargetIds(GameState state, SelectorDef? sel, int ownerSeat, int sourceId, bool allowZeroWhenEmpty)
+    private List<int> GetCandidateTargetIds(GameState state, SelectorDef? sel, int ownerSeat, int sourceId, bool allowZeroWhenEmpty, bool isSpellOrHeroPowerTargeting = false)
     {
         if (sel == null) return new List<int> { 0 };
-        var matches = Effects.ResolveEntities(state, sel, ownerSeat, sourceEntityId: sourceId, forPlayerTargeting: true);
+        var matches = Effects.ResolveEntities(state, sel, ownerSeat, sourceEntityId: sourceId, forPlayerTargeting: true, isSpellOrHeroPowerTargeting: isSpellOrHeroPowerTargeting);
         if (matches.Count == 0)
             return allowZeroWhenEmpty ? new List<int> { 0 } : new List<int>();
         var ids = new List<int>(matches.Count);
@@ -796,7 +1002,8 @@ public sealed class GameEngine
             foreach (int id in cmd.ReplaceEntityIds)
             {
                 p.Hand.Remove(id);
-                state.GetEntity(id).Zone = Zone.Deck;
+                var tossed = state.GetEntity(id);
+                ApplyZoneTransitionRule(state, tossed, Zone.Hand, Zone.Deck);
                 setAside.Add(id);
             }
             for (int i = 0; i < setAside.Count; i++)
@@ -835,6 +1042,11 @@ public sealed class GameEngine
         state.CurrentTeam = team;
         state.TurnNumber++;
         events.Add(new TurnStartedEvt(team, state.TurnNumber));
+
+        // 被动技能“每回合一次”（如城之内强运）在每个新回合开始时对所有存活玩家刷新
+        for (int s = 0; s < state.Players.Length; s++)
+            if (state.Players[s].IsAlive)
+                state.Players[s].PassiveUsedThisTurn = false;
 
         for (int s = 0; s < state.Players.Length; s++)
         {
@@ -876,7 +1088,7 @@ public sealed class GameEngine
                 if (se.Durability <= 0)
                 {
                     p.SpellSlots[slot] = 0;
-                    se.Zone = Zone.Graveyard;
+                    ApplyZoneTransitionRule(state, se, Zone.SpellZone, Zone.Graveyard);
                     se.SlotIndex = -1;
                     p.Graveyard.Add(se.Id);
                     events.Add(new AmuletExpiredEvt(p.Seat, se.Id, slot));
@@ -919,14 +1131,24 @@ public sealed class GameEngine
 
         if (def.Type == CardType.Minion)
         {
+            ApplyZoneTransitionRule(state, ent, Zone.Hand, Zone.Board);
             EffectExecutor.PlaceMinionIntoSlot(state, p, ent, cmd.SlotIndex, events);
             Effects.OnMinionSummoned(state, ent, events);
 
-            // 登场 / 抉择 / 爆裂依次入队
+            // 登场 / 抉择 / 爆裂依次入队，随后检查敌方“使用一张随从牌后”触发的陷阱（如落穴）
             Effects.EnqueueEffectsForTrigger(state, GetEffects(state, ent), Trigger.Battlecry, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId, preferredSlot: cmd.SlotIndex);
             Effects.EnqueueChooseOne(state, GetEffects(state, ent), cmd.ChooseIndex, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId);
             if (cmd.UseBurst)
                 Effects.EnqueueEffectsForTrigger(state, def.Effects, Trigger.Burst, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId, preferredSlot: cmd.SlotIndex);
+            state.ActionQueue.Add(new QueuedAction
+            {
+                Action = new ActionDef { Op = ActionOp.CheckEnemyMinionPlayedTraps },
+                OwnerSeat = p.Seat,
+                SourceEntityId = ent.Id,
+                SourceCardId = def.Id,
+                ChosenTargetId = ent.Id,
+                PreferredSlot = cmd.SlotIndex,
+            });
         }
         else if (def.Type == CardType.Spell)
         {
@@ -939,9 +1161,10 @@ public sealed class GameEngine
             if (def.SpellKind is SpellKind.Trap or SpellKind.Amulet)
             {
                 p.SpellSlots[cmd.SlotIndex] = ent.Id;
-                ent.Zone = Zone.SpellZone;
+                ApplyZoneTransitionRule(state, ent, Zone.Hand, Zone.SpellZone);
                 ent.SlotIndex = cmd.SlotIndex;
                 ent.PlayOrder = state.NextPlayOrder++;
+                ent.PlacedTurnNumber = state.TurnNumber;
                 if (def.SpellKind == SpellKind.Amulet) ent.Durability = def.Durability ?? 1;
                 events.Add(new SpellPlacedEvt(p.Seat, ent.Id, def.Id, def.SpellKind.Value, cmd.SlotIndex));
             }
@@ -953,9 +1176,17 @@ public sealed class GameEngine
                     events.Add(new ManaUpdatedEvt(p.Seat, p.Mana, p.MaxMana, p.OverloadLocked, p.OverloadNext));
                 }
 
-                ent.Zone = ent.IsEchoCopy ? Zone.Removed : Zone.Graveyard;
-                ent.SlotIndex = -1;
-                if (!ent.IsEchoCopy) p.Graveyard.Add(ent.Id);
+                if (ent.IsEchoCopy)
+                {
+                    ent.Zone = Zone.Removed;
+                    ent.SlotIndex = -1;
+                }
+                else
+                {
+                    ApplyZoneTransitionRule(state, ent, Zone.Hand, Zone.Graveyard);
+                    ent.SlotIndex = -1;
+                    p.Graveyard.Add(ent.Id);
+                }
 
                 Effects.EnqueueEffectsForTrigger(state, def.Effects, Trigger.OnPlaySpell, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId);
                 Effects.EnqueueChooseOne(state, def.Effects, cmd.ChooseIndex, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId);
@@ -966,7 +1197,7 @@ public sealed class GameEngine
 
         if (hadStaticEcho && p.Hand.Count < state.Config.MaxHandSize)
         {
-            var echoCopy = CreateCardEntity(state, def, p.Seat, Zone.Hand);
+            var echoCopy = CloneCardEntityAsCopy(state, ent, p.Seat, Zone.Hand);
             echoCopy.IsEchoCopy = true;
             p.Hand.Add(echoCopy.Id);
             events.Add(new EchoCreatedEvt(p.Seat, echoCopy.Id, def.Id));
@@ -998,16 +1229,17 @@ public sealed class GameEngine
             health += GetHealth(state, material);
             fusion.InheritedKeywords |= material.Keywords;
             foreach (var enchantment in material.Enchantments) fusion.InheritedKeywords |= enchantment.GrantedKeywords;
+            fusion.InheritedMultiStrike = Math.Max(fusion.InheritedMultiStrike, GetMaxAttacks(state, material));
             fusion.InheritedCardIds.Add(material.CardId);
             fusion.InheritedCardIds.AddRange(material.InheritedCardIds);
         }
-        // 融合消耗只是区域移动，不发出死亡、离场触发或死亡历史。
+        // 融合消耗只是区域移动，不发出死亡、离场触发或死亡历史；按正向移动(战场→墓地)保留素材自身强化。
         foreach (int id in cmd.MaterialIds)
         {
             var material = state.GetEntity(id);
             int slot = material.SlotIndex;
             player.MinionSlots[slot] = 0;
-            material.Zone = Zone.Graveyard;
+            ApplyZoneTransitionRule(state, material, Zone.Board, Zone.Graveyard);
             material.SlotIndex = -1;
             player.Graveyard.Add(material.Id);
             events.Add(new FusionMaterialUsedEvt(player.Seat, material.Id, slot));
@@ -1017,6 +1249,7 @@ public sealed class GameEngine
         fusion.Damage = 0;
         fusion.Keywords |= fusion.InheritedKeywords;
         player.ExtraDeck.Remove(fusion.Id);
+        ApplyZoneTransitionRule(state, fusion, Zone.ExtraDeck, Zone.Board);
         EffectExecutor.PlaceMinionIntoSlot(state, player, fusion, cmd.SlotIndex, events);
         Effects.OnMinionSummoned(state, fusion, events);
         var effects = GetEffects(state, fusion);
@@ -1064,8 +1297,8 @@ public sealed class GameEngine
         p.Hand.Remove(ent.Id);
         int? drawnId = DrawOneCard(state, p, events);
 
-        ent.Zone = Zone.Deck;
-        ent.IsEchoCopy = false;
+        // 手牌 → 牌库属于逆向移动，未写“保留强化”故清除身上的强化效果
+        ApplyZoneTransitionRule(state, ent, Zone.Hand, Zone.Deck);
         p.Deck.Add(ent.Id);
         state.Rng.Shuffle(p.Deck);
         events.Add(new CardTradedEvt(p.Seat, ent.Id, drawnId));
@@ -1115,10 +1348,10 @@ public sealed class GameEngine
             }
         }
 
-        // 本回合临时附魔到期
-        ExpireTemporaryEnchantments(state.GetEntity(p.HeroEntityId));
-        for (int slot = 0; slot < p.MinionSlots.Length; slot++)
-            if (p.MinionSlots[slot] != 0) ExpireTemporaryEnchantments(state.GetEntity(p.MinionSlots[slot]));
+        // 本回合临时附魔到期（覆盖该玩家名下所有区域的实体）
+        for (int i = 0; i < state.Entities.Count; i++)
+            if (state.Entities[i].OwnerSeat == p.Seat)
+                ExpireTemporaryEnchantments(state.Entities[i]);
 
         // 冻结解除
         TryUnfreezeAtTurnEnd(state, state.GetEntity(p.HeroEntityId), events);
@@ -1184,13 +1417,13 @@ public sealed class GameEngine
 
         if (p.Hand.Count >= state.Config.MaxHandSize)
         {
-            ent.Zone = Zone.Graveyard;
+            ApplyZoneTransitionRule(state, ent, Zone.Deck, Zone.Graveyard);
             p.Graveyard.Add(ent.Id);
             events.Add(new CardBurnedEvt(p.Seat, ent.Id, ent.CardId));
             return null;
         }
 
-        ent.Zone = Zone.Hand;
+        ApplyZoneTransitionRule(state, ent, Zone.Deck, Zone.Hand);
         p.Hand.Add(ent.Id);
         events.Add(new CardDrawnEvt(p.Seat, ent.Id, ent.CardId));
         return ent.Id;
@@ -1219,6 +1452,10 @@ public sealed class GameEngine
             target.IsDestroyed = true;
             events.Add(new DestroyedEvt(target.Id));
         }
+        if (source != null && HasFreezeOnDamage(state, source) && target.Zone is Zone.Board or Zone.HeroZone)
+        {
+            FreezeEntity(state, target, events);
+        }
         if (source != null && HasKeyword(state, source, KeywordFlags.Lifesteal))
         {
             var hero = state.GetEntity(state.Players[source.OwnerSeat].HeroEntityId);
@@ -1246,10 +1483,19 @@ public sealed class GameEngine
         }
     }
 
+    public bool HasFreezeOnDamage(GameState state, Entity e)
+    {
+        if (e.Zone == Zone.HeroZone) return false;
+        if (GetCardDef(e.CardId).FreezeOnDamage) return true;
+        foreach (var cardId in e.InheritedCardIds)
+            if (GetCardDef(cardId).FreezeOnDamage) return true;
+        return false;
+    }
+
     public void FreezeEntity(GameState state, Entity target, List<GameEvent> events)
     {
         if (HasKeyword(state, target, KeywordFlags.Immune)) return;
-        int maxAttacks = HasKeyword(state, target, KeywordFlags.Windfury) ? 2 : 1;
+        int maxAttacks = GetMaxAttacks(state, target);
         var owner = state.Players[target.OwnerSeat];
         bool onOwnActiveTurn = owner.Team == state.CurrentTeam && !owner.TurnEnded;
         if (onOwnActiveTurn && target.AttacksThisTurn >= maxAttacks)
@@ -1288,9 +1534,8 @@ public sealed class GameEngine
             int oldSlot = m.SlotIndex;
             if (oldSlot >= 0 && oldSlot < owner.MinionSlots.Length && owner.MinionSlots[oldSlot] == m.Id)
                 owner.MinionSlots[oldSlot] = 0;
-            m.Zone = Zone.Graveyard;
+            ApplyZoneTransitionRule(state, m, Zone.Board, Zone.Graveyard);
             m.SlotIndex = -1;
-            m.IsDestroyed = false;
             owner.Graveyard.Add(m.Id);
             state.DeadMinionCardIds.Add(m.CardId);
             events.Add(new EntityDiedEvt(m.Id, m.CardId, m.OwnerSeat, oldSlot));

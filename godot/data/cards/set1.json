@@ -25,18 +25,26 @@
         "actions": [
           {
             "op": "GiveKeyword",
-            "keyword": "DivineShield",
             "target": {
-              "who": "Self"
-            }
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "keyword": "DivineShield",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
             "atk": 3,
             "hp": 3,
-            "target": {
-              "who": "Self"
-            }
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -63,26 +71,37 @@
       {
         "trigger": "Battlecry",
         "condition": {
+          "elementalChain": false,
           "has": {
+            "who": "All",
             "side": "Friendly",
             "zone": "Hand",
-            "tribe": "Dragon"
+            "tribe": "Dragon",
+            "excludeSelf": false
           }
         },
         "actions": [
           {
             "op": "GiveKeyword",
-            "keyword": "Rush",
             "target": {
-              "who": "Self"
-            }
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "keyword": "Rush",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "GiveKeyword",
-            "keyword": "DivineShield",
             "target": {
-              "who": "Self"
-            }
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "keyword": "DivineShield",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -113,11 +132,16 @@
           {
             "op": "Discover",
             "from": {
+              "who": "All",
               "side": "Friendly",
               "zone": "Deck",
-              "tribe": "Dragon"
+              "tribe": "Dragon",
+              "excludeSelf": false
             },
-            "then": "AddCopyToHand"
+            "then": "AddCopyToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -134,7 +158,7 @@
     "health": 3,
     "tribes": [],
     "keywords": [],
-    "text": "弃置或亡语：抽一张龙牌，如果是「青眼」牌，使其获得+2生命和嘲讽。",
+    "text": "弃置或亡语：抽一张龙牌，如果是「青眼」牌，使其获得+2生命和守护。",
     "art": "res://assets/cards/S1-004.webp",
     "artSource": "http://www.ygotoken.com/images/webp/12294.webp",
     "collectible": true,
@@ -147,39 +171,56 @@
         "actions": [
           {
             "op": "Draw",
-            "count": 1,
             "filter": {
-              "tribe": "Dragon"
+              "who": "All",
+              "tribe": "Dragon",
+              "excludeSelf": false
             },
+            "count": 1,
             "thenActions": [
               {
+                "op": "Buff",
                 "if": {
+                  "elementalChain": false,
                   "has": {
                     "who": "Drawn",
-                    "nameContains": "青眼"
+                    "nameContains": "青眼",
+                    "excludeSelf": false
                   }
                 },
-                "op": "Buff",
+                "target": {
+                  "who": "Drawn",
+                  "excludeSelf": false
+                },
                 "atk": 0,
                 "hp": 2,
-                "target": {
-                  "who": "Drawn"
-                }
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
               },
               {
+                "op": "GiveKeyword",
                 "if": {
+                  "elementalChain": false,
                   "has": {
                     "who": "Drawn",
-                    "nameContains": "青眼"
+                    "nameContains": "青眼",
+                    "excludeSelf": false
                   }
                 },
-                "op": "GiveKeyword",
-                "keyword": "Taunt",
                 "target": {
-                  "who": "Drawn"
-                }
+                  "who": "Drawn",
+                  "excludeSelf": false
+                },
+                "keyword": "Taunt",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
               }
-            ]
+            ],
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -203,17 +244,23 @@
     "effects": [
       {
         "trigger": "ChooseOne",
+        "actions": [],
         "options": [
           {
             "text": "抽一张法力消耗大于6的龙牌",
             "actions": [
               {
                 "op": "Draw",
-                "count": 1,
                 "filter": {
+                  "who": "All",
                   "tribe": "Dragon",
-                  "costGte": 7
-                }
+                  "costGte": 7,
+                  "excludeSelf": false
+                },
+                "count": 1,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
               }
             ]
           },
@@ -222,14 +269,18 @@
             "actions": [
               {
                 "op": "Buff",
-                "atk": 2,
-                "hp": 2,
                 "target": {
                   "who": "All",
                   "side": "Friendly",
                   "zone": "Anywhere",
-                  "cardName": "青眼白龙"
-                }
+                  "cardName": "青眼白龙",
+                  "excludeSelf": false
+                },
+                "atk": 2,
+                "hp": 2,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
               }
             ]
           }
@@ -259,13 +310,18 @@
           {
             "op": "Summon",
             "from": {
+              "who": "All",
               "side": "Friendly",
               "zone": "Hand",
+              "tribe": "Dragon",
               "type": "Minion",
-              "tribe": "Dragon"
+              "excludeSelf": false
             },
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -292,11 +348,17 @@
           {
             "op": "Discard",
             "count": 1,
-            "pick": "LowestCost"
+            "pick": "LowestCost",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Draw",
-            "count": 2
+            "count": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -323,7 +385,10 @@
         "actions": [
           {
             "op": "Draw",
-            "count": 2
+            "count": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -349,12 +414,18 @@
         "actions": [
           {
             "op": "Draw",
-            "count": 3
+            "count": 3,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Discard",
             "count": 2,
-            "pick": "Chosen"
+            "pick": "Chosen",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -381,20 +452,27 @@
       {
         "trigger": "Battlecry",
         "condition": {
+          "elementalChain": false,
           "has": {
+            "who": "All",
             "side": "Friendly",
             "zone": "Hand",
-            "tribe": "Dragon"
+            "tribe": "Dragon",
+            "excludeSelf": false
           }
         },
         "actions": [
           {
             "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
             "atk": 1,
             "hp": 1,
-            "target": {
-              "who": "Self"
-            }
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -442,15 +520,20 @@
         "target": {
           "who": "Chosen",
           "side": "Any",
-          "kind": "Character"
+          "kind": "Character",
+          "excludeSelf": false
         },
         "actions": [
           {
             "op": "Damage",
             "amount": 3,
             "target": {
-              "who": "Chosen"
-            }
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -476,14 +559,16 @@
         "actions": [
           {
             "op": "Damage",
-            "spell": true,
             "amount": {
               "base": 1,
               "bonusIf": {
+                "elementalChain": false,
                 "has": {
+                  "who": "All",
                   "side": "Friendly",
                   "zone": "Board",
-                  "tribe": "Dragon"
+                  "tribe": "Dragon",
+                  "excludeSelf": false
                 }
               },
               "bonus": 2
@@ -491,8 +576,12 @@
             "target": {
               "who": "All",
               "side": "Enemy",
-              "kind": "Character"
-            }
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -519,10 +608,15 @@
         "actions": [
           {
             "op": "Draw",
-            "count": 1,
             "filter": {
-              "tribe": "Dragon"
-            }
+              "who": "All",
+              "tribe": "Dragon",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -551,6 +645,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "SkullKnight"
           }
         ]
@@ -572,7 +669,7 @@
     "keywords": [
       "Tradeable"
     ],
-    "text": "可交易。登场：消灭一个具有嘲讽的随从。",
+    "text": "可交易。登场：消灭一个具有守护的随从。",
     "art": "res://assets/cards/S1-016.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4044.webp",
     "collectible": true,
@@ -583,14 +680,19 @@
           "who": "Chosen",
           "side": "Any",
           "kind": "Minion",
-          "keyword": "Taunt"
+          "keyword": "Taunt",
+          "excludeSelf": false
         },
         "actions": [
           {
             "op": "Destroy",
             "target": {
-              "who": "Chosen"
-            }
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -617,13 +719,16 @@
         "actions": [
           {
             "op": "Damage",
-            "spell": true,
             "amount": 3,
             "target": {
               "who": "All",
               "side": "Enemy",
-              "kind": "Minion"
-            }
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -650,13 +755,18 @@
           {
             "op": "Summon",
             "from": {
+              "who": "All",
               "side": "Friendly",
               "zone": "Hand",
+              "costGte": 5,
               "type": "Minion",
-              "costGte": 5
+              "excludeSelf": false
             },
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -682,14 +792,19 @@
         "target": {
           "who": "Chosen",
           "side": "Enemy",
-          "kind": "Minion"
+          "kind": "Minion",
+          "excludeSelf": false
         },
         "actions": [
           {
             "op": "GainControl",
             "target": {
-              "who": "Chosen"
-            }
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -740,9 +855,14 @@
             "op": "CostModifier",
             "amount": -2,
             "filter": {
-              "type": "Spell"
+              "who": "All",
+              "type": "Spell",
+              "excludeSelf": false
             },
-            "scope": "Friendly"
+            "scope": "Friendly",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -771,11 +891,15 @@
         "actions": [
           {
             "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
             "atk": 1,
             "hp": 1,
-            "target": {
-              "who": "Self"
-            }
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -805,9 +929,14 @@
           {
             "op": "Discover",
             "from": {
-              "pool": "SpellsCastThisGame"
+              "who": "All",
+              "pool": "SpellsCastThisGame",
+              "excludeSelf": false
             },
-            "then": "AddCopyToHand"
+            "then": "AddCopyToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -828,7 +957,7 @@
     "keywords": [
       "Taunt"
     ],
-    "text": "嘲讽。亡语：获得3点护甲。",
+    "text": "守护。亡语：获得3点护甲。",
     "art": "res://assets/cards/S1-024.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4064.webp",
     "collectible": true,
@@ -838,7 +967,10 @@
         "actions": [
           {
             "op": "GainArmor",
-            "amount": 3
+            "amount": 3,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -885,23 +1017,32 @@
         "actions": [
           {
             "op": "SplitDamage",
-            "spell": true,
             "amount": 5,
             "target": {
               "who": "Random",
               "side": "Enemy",
-              "kind": "Minion"
-            }
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
+            "op": "EchoCopy",
             "if": {
+              "elementalChain": false,
               "has": {
+                "who": "All",
                 "side": "Friendly",
                 "zone": "Board",
-                "tribe": "Spellcaster"
+                "tribe": "Spellcaster",
+                "excludeSelf": false
               }
             },
-            "op": "EchoCopy"
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -931,8 +1072,12 @@
             "target": {
               "who": "All",
               "side": "Enemy",
-              "kind": "Minion"
-            }
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -959,12 +1104,17 @@
           {
             "op": "Discover",
             "from": {
-              "pool": "DeadMinionsThisGame"
+              "who": "All",
+              "pool": "DeadMinionsThisGame",
+              "excludeSelf": false
             },
-            "then": "Summon",
             "giveKeywords": [
               "Rush"
-            ]
+            ],
+            "then": "Summon",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -980,12 +1130,12 @@
     "attack": 5,
     "health": 6,
     "tribes": [
-      "Mech"
+      "Psychic"
     ],
     "keywords": [
       "Taunt"
     ],
-    "text": "嘲讽。双方法术法力消耗增加（3）点。",
+    "text": "守护。双方法术法力消耗增加（1）点，不能发动陷阱。",
     "art": "res://assets/cards/S1-029.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4758.webp",
     "collectible": true,
@@ -995,11 +1145,23 @@
         "actions": [
           {
             "op": "CostModifier",
-            "amount": 3,
+            "amount": 1,
             "filter": {
-              "type": "Spell"
+              "who": "All",
+              "type": "Spell",
+              "excludeSelf": false
             },
-            "scope": "Both"
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "DisableTraps",
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1015,7 +1177,7 @@
     "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
-    "text": "召唤四个1/1并具有嘲讽的「绵羊」。",
+    "text": "召唤四个1/1并具有守护的「绵羊」。",
     "art": "res://assets/cards/S1-030.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4818.webp",
     "collectible": true,
@@ -1025,8 +1187,11 @@
         "actions": [
           {
             "op": "Summon",
+            "count": 4,
             "cardId": "S1-T01",
-            "count": 4
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1045,7 +1210,7 @@
       "Demon"
     ],
     "keywords": [],
-    "text": "登场：消灭一个友方随从，获得+2/+2。",
+    "text": "登场：消灭一个友方随从，进化。",
     "art": "res://assets/cards/S1-031.webp",
     "artSource": "http://www.ygotoken.com/images/altered/webp/5004-1.webp",
     "collectible": true,
@@ -1061,6 +1226,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "BloodyOrc"
           }
         ]
@@ -1101,7 +1269,7 @@
     "keywords": [
       "Taunt"
     ],
-    "text": "嘲讽。",
+    "text": "守护。",
     "art": "res://assets/cards/S1-033.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4080.webp",
     "collectible": true,
@@ -1127,6 +1295,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "MagicCylinder"
           }
         ]
@@ -1152,18 +1323,27 @@
         "trigger": "TrapHeroAttacked",
         "actions": [
           {
-            "op": "Prevent"
+            "op": "Prevent",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Damage",
             "amount": {
+              "base": 0,
+              "bonus": 0,
               "var": "AttackerAttack"
             },
             "target": {
               "who": "All",
               "side": "Enemy",
-              "kind": "Minion"
-            }
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1189,11 +1369,15 @@
         "target": {
           "who": "Chosen",
           "side": "Any",
-          "kind": "Minion"
+          "kind": "Minion",
+          "excludeSelf": false
         },
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "DeathFinalSpell"
           }
         ]
@@ -1203,19 +1387,21 @@
   {
     "id": "S1-T01",
     "name": "绵羊",
+    "set": "S1",
     "type": "Minion",
     "rarity": "Common",
     "cost": 1,
     "attack": 1,
     "health": 1,
+    "tribes": [],
     "keywords": [
       "Taunt"
     ],
-    "text": "嘲讽。",
+    "fusionMaterials": [],
+    "text": "守护。",
     "art": "res://assets/cards/S1-030.webp",
-    "set": "S1",
+    "artSource": "",
     "collectible": false,
-    "tribes": [],
     "effects": []
   }
 ]

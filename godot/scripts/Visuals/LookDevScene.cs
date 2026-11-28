@@ -15,7 +15,7 @@ public partial class LookDevScene : Node3D
 {
     private static readonly Dictionary<Keyword, string> KeywordGlossary = new()
     {
-        [Keyword.Taunt] = "嘲讽：敌人必须先攻击具有嘲讽的随从",
+        [Keyword.Taunt] = "守护：敌人必须先攻击具有守护的随从",
         [Keyword.DivineShield] = "屏障：抵消下一次受到的伤害",
         [Keyword.Rush] = "突袭：召唤当回合可攻击随从",
         [Keyword.Charge] = "冲锋：召唤当回合可攻击任意目标",

@@ -29,7 +29,8 @@ public class DeckCodecTests
     {
         var db = LoadDb();
         var starters = DeckCodec.CreateStarterDecks(db);
-        Assert.Equal(2, starters.Count);
+        Assert.Equal(3, starters.Count);
+        Assert.Equal(new[] { "H-KAIBA", "H-YUGI", "H-JOEY" }, starters.Select(s => s.HeroId).ToArray());
 
         foreach (var deck in starters)
         {
@@ -40,6 +41,7 @@ public class DeckCodecTests
             Assert.Equal(deck.HeroId, decoded!.HeroId);
             Assert.Equal(deck.Name, decoded.Name);
             Assert.Equal(30, decoded.CardIds.Count);
+            Assert.Equal(deck.ExtraCardIds, decoded.ExtraCardIds);
         }
     }
 
@@ -49,7 +51,8 @@ public class DeckCodecTests
         var db = LoadDb();
         var deck = DeckCodec.CreateStarterDecks(db)[0];
         string bewdId = db.FindByName("青眼白龙")!.Id;
-        deck.CardIds[29] = bewdId; // 第 2 张传说牌
+        int replaceIdx = deck.CardIds.FindIndex(id => id != bewdId);
+        deck.CardIds[replaceIdx] = bewdId; // 第 2 张传说牌
         var errs = DeckCodec.ValidateDeck(db, deck);
         Assert.NotEmpty(errs);
     }
@@ -75,6 +78,7 @@ public class DeckCodecTests
     {
         var db = LoadDb();
         var deck = DeckCodec.CreateStarterDecks(db)[0];
+        deck.ExtraCardIds.Clear();
         string oldCode = DeckCodec.Encode(deck);
         Assert.Equal(4, Encoding.UTF8.GetString(Convert.FromBase64String(oldCode)).Split('|').Length);
         Assert.True(DeckCodec.TryDecode(db, oldCode, out var legacy, out var legacyError), legacyError);

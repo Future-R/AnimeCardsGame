@@ -47,6 +47,7 @@ public class Set2EffectsTests
         {
             case Zone.Hand: player.Hand.Add(entity.Id); break;
             case Zone.Deck: player.Deck.Add(entity.Id); break;
+            case Zone.ExtraDeck: player.ExtraDeck.Add(entity.Id); break;
             case Zone.Graveyard: player.Graveyard.Add(entity.Id); break;
             case Zone.Board: player.MinionSlots[slot] = entity.Id; entity.SlotIndex = slot; entity.PlayOrder = state.NextPlayOrder++; break;
             case Zone.SpellZone: player.SpellSlots[slot] = entity.Id; entity.SlotIndex = slot; entity.PlayOrder = state.NextPlayOrder++; break;
@@ -92,16 +93,28 @@ public class Set2EffectsTests
     }
 
     [Theory]
-    [InlineData(false, 5, 5)]
-    [InlineData(true, 7, 7)]
-    public void ThunderNyanNyan_ElementalChainAndOverload(bool chain, int attack, int health)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ThunderNyanNyan_ElementalChainAndOverload(bool chain)
     {
         var (engine, state) = Board();
         state.Players[0].PlayedElementalLastTurn = chain;
         Play(engine, state, "雷电娘娘", slot: 0);
         var minion = state.GetEntity(state.Players[0].MinionSlots[0]);
-        Assert.Equal(attack, engine.GetAttack(state, minion));
-        Assert.Equal(health, engine.GetHealth(state, minion));
+        if (chain)
+        {
+            Assert.NotNull(state.PendingChoice);
+            Assert.Equal(ChoiceKind.EvolveWheel, state.PendingChoice!.Kind);
+            int rolled = state.PendingChoice.RolledOptionIndex;
+            var evts = engine.Apply(state, new ChooseCmd(0, 0));
+            Assert.Contains(evts, e => e is MinionEvolvedEvt me && me.EntityId == minion.Id && me.OptionIndex == rolled);
+        }
+        else
+        {
+            Assert.Null(state.PendingChoice);
+            Assert.Equal(5, engine.GetAttack(state, minion));
+            Assert.Equal(5, engine.GetHealth(state, minion));
+        }
         Assert.Equal(1, state.Players[0].OverloadNext);
     }
 
@@ -331,5 +344,111 @@ public class Set2EffectsTests
         Assert.Equal(Zone.Board, target.Zone);
         Assert.Equal(0, target.Damage);
         Assert.Equal(Zone.Board, card.Zone);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OneEyedWhiteTiger_EvolvesOnlyWhenControllingNoOtherMinions(bool hasFriendlyMinion)
+    {
+        var (engine, state) = Board();
+        Put(engine, state, 1, "蓝宝石龙", Zone.Board, 0); // 敌方有随从不影响“自己没有其他随从”
+        if (hasFriendlyMinion) Put(engine, state, 0, "白骨", Zone.Board, 1);
+
+        Play(engine, state, "独眼白虎", slot: 0);
+        var tiger = state.GetEntity(state.Players[0].MinionSlots[0]);
+        if (!hasFriendlyMinion)
+        {
+            Assert.NotNull(state.PendingChoice);
+            Assert.Equal(ChoiceKind.EvolveWheel, state.PendingChoice!.Kind);
+            int rolled = state.PendingChoice.RolledOptionIndex;
+            var evts = engine.Apply(state, new ChooseCmd(0, 0));
+            Assert.Contains(evts, e => e is MinionEvolvedEvt me && me.EntityId == tiger.Id && me.OptionIndex == rolled);
+        }
+        else
+        {
+            Assert.Null(state.PendingChoice);
+            Assert.Empty(tiger.Enchantments);
+        }
+    }
+
+    [Fact]
+    public void RedMedicine_Amulet1_HealsHeroFiveAtTurnEndAndExpiresNextTurnStart()
+    {
+        var (engine, state) = Board();
+        for (int i = 0; i < 4; i++)
+        {
+            Put(engine, state, 0, "白骨", Zone.Deck);
+            Put(engine, state, 1, "白骨", Zone.Deck);
+        }
+        var hero = state.GetEntity(state.Players[0].HeroEntityId);
+        hero.Damage = 8;
+
+        Play(engine, state, "红色药剂", slot: 0);
+        var amulet = state.GetEntity(state.Players[0].SpellSlots[0]);
+        Assert.Equal(1, amulet.Durability);
+
+        engine.Apply(state, new EndTurnCmd(0));
+        Assert.Equal(3, hero.Damage); // 恢复 5 点生命
+
+        engine.Apply(state, new EndTurnCmd(1)); // 回到我方回合开始，耐久减为 0 进墓地
+        Assert.Equal(Zone.Graveyard, amulet.Zone);
+        Assert.Equal(0, state.Players[0].SpellSlots[0]);
+    }
+
+    [Fact]
+    public void BlueMedicine_Amulet5_HealsRandomDamagedFriendlyCharacterEachTurnEnd()
+    {
+        var (engine, state) = Board();
+        for (int i = 0; i < 12; i++)
+        {
+            Put(engine, state, 0, "白骨", Zone.Deck);
+            Put(engine, state, 1, "白骨", Zone.Deck);
+        }
+
+        // 我方英雄满血、蓝宝石龙满血，仅宝贝龙受 2 点伤害 → 必定精准治疗受伤的宝贝龙！
+        Put(engine, state, 0, "蓝宝石龙", Zone.Board, 0);
+        var injuredBaby = Put(engine, state, 0, "宝贝龙", Zone.Board, 1);
+        injuredBaby.Damage = 2;
+
+        Play(engine, state, "蓝色药剂", slot: 0);
+        var amulet = state.GetEntity(state.Players[0].SpellSlots[0]);
+        Assert.Equal(5, amulet.Durability);
+
+        engine.Apply(state, new EndTurnCmd(0));
+        Assert.Equal(1, injuredBaby.Damage);
+
+        // 再把英雄打伤、宝贝龙奶满后，后续回合继续治疗受伤角色并在第 5 次自己的回合开始时耗尽耐久
+        var hero = state.GetEntity(state.Players[0].HeroEntityId);
+        hero.Damage = 4;
+        for (int cycle = 0; cycle < 4; cycle++)
+        {
+            engine.Apply(state, new EndTurnCmd(1));
+            engine.Apply(state, new EndTurnCmd(0));
+        }
+        Assert.Equal(0, injuredBaby.Damage);
+        Assert.Equal(1, hero.Damage); // 共计 4 次回合结束：先奶满宝贝龙 1 血，再奶英雄 3 血
+
+        engine.Apply(state, new EndTurnCmd(1)); // 第 5 次回到我方回合开始，耐久 1 -> 0 进墓地
+        Assert.Equal(Zone.Graveyard, amulet.Zone);
+    }
+
+    [Fact]
+    public void BabyDragon_And_SkullServant_CompleteFusionAndNormalMinionSynergies()
+    {
+        var (engine, state) = Board();
+        var baby = Put(engine, state, 0, "宝贝龙", Zone.Board, 0); // 3/4
+        var warrior = Put(engine, state, 0, "飞龙战士", Zone.Board, 1); // 5/4
+        var mounted = Put(engine, state, 0, "乘龙的飞龙", Zone.ExtraDeck);
+
+        state.Players[0].Mana = 0;
+        engine.Apply(state, new FusionSummonCmd(0, mounted.Id, new[] { baby.Id, warrior.Id }, 0));
+        Assert.Equal(8, engine.GetAttack(state, mounted));
+        Assert.Equal(8, engine.GetHealth(state, mounted));
+        Assert.True(engine.HasKeyword(state, mounted, KeywordFlags.Charge));
+
+        var skull = Put(engine, state, 0, "白骨", Zone.Graveyard);
+        Play(engine, state, "暗之量产工厂");
+        Assert.Contains(skull.CardId, state.PendingChoice!.OptionCardIds);
     }
 }

@@ -140,14 +140,20 @@ public class Set1CardsAndAiTests
         Assert.Equal(Zone.Deck, deckBewd.Zone);
         Assert.Contains(state.Players[0].Hand, id => id != deckBewd.Id && state.GetEntity(id).CardId == deckBewd.CardId);
 
-        // 太古的白石亡语：抽牌库顶的青眼白龙并使其获得 +2 生命与嘲讽
+        // 太古的白石亡语：抽牌库顶的青眼白龙并使其获得 +2 生命与嘲讽；血腥魔兽人消灭友方随从后触发进化转盘
         var ancientStone = PutBoard(engine, state, 0, "太古的白石", 0);
-        var orc = GiveHand(engine, state, 0, "血腥魔兽人"); // 顺便测血腥魔兽人吃太古白石获得 +2/+2
+        var orc = GiveHand(engine, state, 0, "血腥魔兽人");
         state.Players[0].Mana = 10;
         engine.Apply(state, new PlayCardCmd(0, orc.Id, SlotIndex: 1, TargetId: ancientStone.Id));
 
-        Assert.Equal(6, engine.GetAttack(state, orc));
-        Assert.Equal(5, engine.GetHealth(state, orc));
+        Assert.NotNull(state.PendingChoice);
+        Assert.Equal(ChoiceKind.EvolveWheel, state.PendingChoice!.Kind);
+        int rolledIdx = state.PendingChoice.RolledOptionIndex;
+        Assert.InRange(rolledIdx, 0, EvolveWheel.OptionCount - 1);
+        var orcEvents = engine.Apply(state, new ChooseCmd(0, 0)); // 确认随机落格结果
+        Assert.Null(state.PendingChoice);
+        Assert.Contains(orcEvents, e => e is MinionEvolvedEvt me && me.EntityId == orc.Id && me.OptionIndex == rolledIdx);
+
         Assert.Equal(Zone.Hand, deckBewd.Zone);
         Assert.Equal(11, engine.GetMaxHealth(state, deckBewd)); // 9 + 2
         Assert.True(engine.HasKeyword(state, deckBewd, KeywordFlags.Taunt));
@@ -288,16 +294,19 @@ public class Set1CardsAndAiTests
         Assert.Equal(Zone.Hand, skull.Zone); // 拼点获胜移回手牌
         Assert.Equal(Zone.Graveyard, enemyBig.Zone);
 
-        // 3. 闪电风暴 + 人造人-念力震慑者：测试全体 3 伤与费用光环
-        var jinzo = PutBoard(engine, state, 1, "人造人-念力震慑者", 2); // 5/6 嘲讽，双方法术+3费
-        var storm = GiveHand(engine, state, 0, "闪电风暴"); // 3 + 3 = 6 费
-        Assert.Equal(6, engine.GetCost(state, storm));
+        // 3. 闪电风暴 + 人造人-念力震慑者（超能）：测试全体 3 伤、双方法术 +1 费光环以及禁陷阱光环
+        var jinzo = PutBoard(engine, state, 1, "人造人-念力震慑者", 2); // 5/6 嘲讽 超能，双方法术+1费，不能发动陷阱
+        Assert.Contains("Psychic", Db.Value.FindByName("人造人-念力震慑者")!.Tribes);
+        Assert.True(engine.AreTrapsDisabled(state, 0));
+        Assert.True(engine.AreTrapsDisabled(state, 1));
+        var storm = GiveHand(engine, state, 0, "闪电风暴"); // 3 + 1 = 4 费
+        Assert.Equal(4, engine.GetCost(state, storm));
         state.Players[0].Mana = 10;
         engine.Apply(state, new PlayCardCmd(0, storm.Id));
         Assert.Equal(3, engine.GetHealth(state, jinzo));
 
-        // 4. 心变：夺取敌方人造人的控制权
-        state.Players[0].Mana = 13; // 心变 10 + 人造人 3 = 13，临时赋 13 费测试效果本身
+        // 4. 心变：夺取敌方人造人的控制权（10 + 1 = 11 费）
+        state.Players[0].Mana = 11;
         var coh = GiveHand(engine, state, 0, "心变");
         engine.Apply(state, new PlayCardCmd(0, coh.Id, TargetId: jinzo.Id));
         Assert.Equal(0, jinzo.OwnerSeat);
@@ -330,7 +339,7 @@ public class Set1CardsAndAiTests
         Assert.Equal(0, enemyKuriboh2.OwnerSeat); // 控制权归属转移后的玩家
         Assert.Equal(myArmorBefore + 3, state.GetEntity(state.Players[0].HeroEntityId).Armor); // 栗子球亡语给我方加了 3 护甲！
 
-        // 8. 待确认 #13 & #14：青眼的贤士可强化墓地中的青眼白龙，死者苏生按墓地实体复活并保留强化！
+        // 8. 强化流转规则：青眼的贤士可强化墓地中的青眼白龙(11/11)；死者苏生为「墓地→战场」逆向移动且未写明“保留强化”，复活时清除旧强化并获得突袭
         state.Players[0].Graveyard.Clear();
         state.Players[1].Graveyard.Clear();
         var deadBewd = engine.CreateCardEntity(state, Db.Value.FindByName("青眼白龙")!, 0, Zone.Graveyard);
@@ -350,8 +359,8 @@ public class Set1CardsAndAiTests
         Assert.Single(state.PendingChoice!.OptionEntityIds);
         engine.Apply(state, new ChooseCmd(0, 0));
         Assert.Equal(Zone.Board, deadBewd.Zone);
-        Assert.Equal(11, engine.GetAttack(state, deadBewd)); // 复活后保留墓地强化 11/11 + 突袭！
-        Assert.Equal(11, engine.GetHealth(state, deadBewd));
+        Assert.Equal(9, engine.GetAttack(state, deadBewd)); // 逆向移动清除墓地旧强化，回归 9/9 + 突袭
+        Assert.Equal(9, engine.GetHealth(state, deadBewd));
         Assert.True(engine.HasKeyword(state, deadBewd, KeywordFlags.Rush));
     }
 
@@ -364,14 +373,13 @@ public class Set1CardsAndAiTests
         GiveDeck(engine, state, 0, "巨斧袭击者");
         GiveDeck(engine, state, 1, "巨斧袭击者");
 
-        // 1. 海马英雄技能：使一个随从获得 +1 攻击力（不限种族，不能指英雄）；武藤游戏英雄技能：造成 1 点伤害（不受法术伤害加成）
+        // 1. 海马新英雄技能：直到回合结束，所有友方随从 +1 攻击（无目标）；武藤游戏新英雄技能：造成 1 点法术伤害（受法术伤害加成）
         var myDragon = PutBoard(engine, state, 0, "电气尾龙", 0); // 7/6 龙
-        var myWarrior = PutBoard(engine, state, 0, "巨斧袭击者", 1); // 4/4 战士（验证非龙随从同样可被海马技能指定）
-        Assert.NotNull(engine.Validate(state, new HeroPowerCmd(0, state.Players[1].HeroEntityId))); // 不能对英雄使用
-        engine.Apply(state, new HeroPowerCmd(0, myWarrior.Id));
+        var myWarrior = PutBoard(engine, state, 0, "巨斧袭击者", 1); // 4/4 战士
+        Assert.NotNull(engine.Validate(state, new HeroPowerCmd(0, myWarrior.Id))); // 群体技能不指定目标
+        engine.Apply(state, new HeroPowerCmd(0, 0));
+        Assert.Equal(8, engine.GetAttack(state, myDragon));
         Assert.Equal(5, engine.GetAttack(state, myWarrior));
-        Assert.Equal(4, engine.GetHealth(state, myWarrior));
-        // 清回测试场面，仅保留电气尾龙继续后续陷阱/护符联测
         state.Players[0].MinionSlots[1] = 0;
         myWarrior.Zone = Zone.Removed;
 
@@ -386,17 +394,18 @@ public class Set1CardsAndAiTests
         state.Players[0].Mana = 10;
         engine.Apply(state, new PlayCardCmd(0, swords.Id, SlotIndex: 2));
 
-        // 结束回合，轮到敌方（武藤游戏）回合
+        // 结束回合：海马的本回合 +1 攻击到期（8 → 7），轮到敌方（武藤游戏）回合
         engine.Apply(state, new EndTurnCmd(0));
+        Assert.Equal(7, engine.GetAttack(state, myDragon));
         // 敌方回合才到场，避免被刚结束的我方回合触发的护封剑冻结。
         var enemyM1 = PutBoard(engine, state, 1, "巨斧袭击者", 0); // 4/4
         var enemyM2 = PutBoard(engine, state, 1, "电气尾龙", 1);   // 7/6
-        var enemyDm = PutBoard(engine, state, 1, "黑魔术师", 3);   // 法术伤害 +3，验证英雄技能不受法强加成
+        var enemyDm = PutBoard(engine, state, 1, "黑魔术师", 3);   // 法术伤害 +3，验证武藤游戏技能造成 1+3=4 点法术伤害！
 
-        // 武藤游戏对我方电气尾龙(7/6)使用英雄技能：固定造成 1 点伤害（6 → 5），不受黑魔术师法强+3影响
+        // 武藤游戏对我方电气尾龙(7/6)使用英雄技能：造成 1 + 法强 3 = 4 点法术伤害（6 → 2）
         state.Players[1].Mana = 10;
         engine.Apply(state, new HeroPowerCmd(1, myDragon.Id));
-        Assert.Equal(5, engine.GetHealth(state, myDragon));
+        Assert.Equal(2, engine.GetHealth(state, myDragon));
         state.Players[1].MinionSlots[3] = 0;
         enemyDm.Zone = Zone.Removed;
 
@@ -449,13 +458,16 @@ public class Set1CardsAndAiTests
             return d;
         }
 
+        var heroes = new[] { "H-KAIBA", "H-YUGI", "H-JOEY" };
         const int games = 1000;
         for (int g = 0; g < games; g++)
         {
             ulong seed = (ulong)(g + 1) * 0xBF58476D1CE4E5B9UL;
             var d0 = MakeDeck(g * 2 + 1);
             var d1 = MakeDeck(g * 2 + 2);
-            var state = GameEngine.Create1v1(db, seed, "H-KAIBA", d0, "H-YUGI", d1);
+            string h0 = heroes[g % heroes.Length];
+            string h1 = heroes[(g + 1) % heroes.Length];
+            var state = GameEngine.Create1v1(db, seed, h0, d0, h1, d1);
 
             // 第 0 局验证完整对局同种子复跑哈希百分百一致
             GameState? replay = g == 0 ? state.Clone() : null;

@@ -219,15 +219,22 @@ public partial class DeckBuilderScene : Control
         importBtn.Pressed += ImportDeckCode;
         codeRow.AddChild(importBtn);
 
-        var autoBtn = MainMenu.MakePopActionBtn("补齐30张", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 20);
-        autoBtn.Pressed += () =>
+        var resetBtn = MainMenu.MakePopActionBtn("重置预组", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 20);
+        resetBtn.Pressed += () =>
         {
-            _working = DeckCodec.AutoCompleteDeck(GameApp.Db, _working, 30);
-            ShowStatus("已自动补齐至 30 张");
-            RefreshDeckList();
-            RefreshCollectionGrid();
+            var starters = DeckCodec.CreateStarterDecks(GameApp.Db);
+            var matched = starters.FirstOrDefault(s => s.HeroId == _working.HeroId) ?? starters[0];
+            _working = new DeckDefinition
+            {
+                Name = matched.Name,
+                HeroId = matched.HeroId,
+                CardIds = new List<string>(matched.CardIds),
+                ExtraCardIds = new List<string>(matched.ExtraCardIds),
+            };
+            ShowStatus($"已载入最新官方预组：{_working.Name}");
+            RefreshAll();
         };
-        codeRow.AddChild(autoBtn);
+        codeRow.AddChild(resetBtn);
 
         var bottomRow = new HBoxContainer();
         bottomRow.AddThemeConstantOverride("separation", 10);

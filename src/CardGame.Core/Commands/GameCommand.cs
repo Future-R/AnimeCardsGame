@@ -9,6 +9,7 @@ namespace CardGame.Core.Commands;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "t")]
 [JsonDerivedType(typeof(MulliganCmd), "Mulligan")]
 [JsonDerivedType(typeof(PlayCardCmd), "PlayCard")]
+[JsonDerivedType(typeof(FusionSummonCmd), "FusionSummon")]
 [JsonDerivedType(typeof(AttackCmd), "Attack")]
 [JsonDerivedType(typeof(HeroPowerCmd), "HeroPower")]
 [JsonDerivedType(typeof(TradeCmd), "Trade")]
@@ -31,6 +32,8 @@ public sealed record PlayCardCmd(
     bool UseBurst = false) : GameCommand(Seat);
 
 public sealed record AttackCmd(int Seat, int AttackerId, int TargetId) : GameCommand(Seat);
+
+public sealed record FusionSummonCmd(int Seat, int EntityId, int[] MaterialIds, int SlotIndex = -1, int TargetId = 0, int ChooseIndex = 0) : GameCommand(Seat);
 
 public sealed record HeroPowerCmd(int Seat, int TargetId = 0) : GameCommand(Seat);
 

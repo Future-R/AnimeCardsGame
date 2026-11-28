@@ -15,7 +15,7 @@
       "Rush"
     ],
     "burst": 10,
-    "text": "突袭；爆裂10：获得圣盾，+3/+3。",
+    "text": "突袭；爆裂10：获得屏障，+3/+3。",
     "art": "res://assets/cards/S1-001.webp",
     "artSource": "http://www.ygotoken.com/images/altered/webp/4007-11.webp",
     "collectible": true,
@@ -55,7 +55,7 @@
       "Dragon"
     ],
     "keywords": [],
-    "text": "登场：如果你手牌中有龙，获得突袭和圣盾。",
+    "text": "登场：如果你手牌中有龙，获得突袭和屏障。",
     "art": "res://assets/cards/S1-002.webp",
     "artSource": "http://www.ygotoken.com/images/altered/webp/4007-11.webp",
     "collectible": true,
@@ -859,7 +859,7 @@
     "keywords": [
       "DivineShield"
     ],
-    "text": "圣盾。",
+    "text": "屏障。",
     "art": "res://assets/cards/S1-025.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4047.webp",
     "collectible": true,
@@ -918,13 +918,13 @@
     "durability": 3,
     "tribes": [],
     "keywords": [],
-    "text": "护符3：失去耐久时，冻结所有敌方随从。",
+    "text": "护符3：你的回合结束时，冻结所有敌方随从。",
     "art": "res://assets/cards/S1-027.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4354.webp",
     "collectible": true,
     "effects": [
       {
-        "trigger": "OnAmuletTick",
+        "trigger": "TurnEndSelf",
         "actions": [
           {
             "op": "Freeze",

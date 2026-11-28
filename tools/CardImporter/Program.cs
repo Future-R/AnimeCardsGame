@@ -73,8 +73,11 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
         "传说" => "Legendary",
         var r => Warn($"{name}: 未知稀有度 '{r}'", "Common"),
     };
-    string text = kv.GetValueOrDefault("效果") ?? "";
+    string text = (kv.GetValueOrDefault("效果") ?? "").Replace("圣盾", "屏障", StringComparison.Ordinal);
     if (text == "无") text = "";
+    var fusionMaterials = new JsonArray();
+    foreach (Match material in Regex.Matches(kv.GetValueOrDefault("融合") ?? "", @"\[([^\]]+)\]"))
+        fusionMaterials.Add(material.Groups[1].Value.Trim());
 
     var card = new JsonObject
     {
@@ -87,8 +90,13 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
     };
     if (type == "Minion")
     {
-        card["attack"] = ParseInt(kv, "攻击", name);
-        card["health"] = ParseInt(kv, "生命", name);
+        if (fusionMaterials.Count > 0)
+            card["fusionMaterials"] = fusionMaterials;
+        else
+        {
+            card["attack"] = ParseInt(kv, "攻击", name);
+            card["health"] = ParseInt(kv, "生命", name);
+        }
     }
     else
     {
@@ -217,11 +225,14 @@ partial class Program
     {
         ["龙"] = "Dragon", ["亡灵"] = "Undead", ["魔法使"] = "Spellcaster", ["恶魔"] = "Demon",
         ["战士"] = "Warrior", ["机械"] = "Mech", ["岩石"] = "Rock",
+        ["水生"] = "Aquatic", ["元素"] = "Elemental", ["野兽"] = "Beast",
+        ["爬虫"] = "Reptile", ["神"] = "Divine",
     };
 
     static readonly Dictionary<string, string> KeywordMap = new()
     {
-        ["嘲讽"] = "Taunt", ["圣盾"] = "DivineShield", ["突袭"] = "Rush", ["冲锋"] = "Charge",
+        ["嘲讽"] = "Taunt", ["圣盾"] = "DivineShield", ["屏障"] = "DivineShield", ["突袭"] = "Rush", ["冲锋"] = "Charge",
         ["风怒"] = "Windfury", ["可交易"] = "Tradeable", ["回响"] = "Echo", ["免疫"] = "Immune",
+        ["潜行"] = "Stealth", ["死触"] = "Deathtouch", ["系命"] = "Lifesteal",
     };
 }

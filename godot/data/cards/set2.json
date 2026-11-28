@@ -1,0 +1,733 @@
+[
+  {
+    "id": "S2-001",
+    "name": "大风暴",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 4,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "消灭所有后援牌。",
+    "art": "res://assets/cards/S2-001.webp",
+    "artSource": "rush-duel/17980.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "All",
+              "side": "Any",
+              "zone": "SpellZone",
+              "kind": "Card"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-002",
+    "name": "抵价购物",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 2,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "消灭一个友方随从，抽法力消耗一半数量的牌（向下取整）。",
+    "art": "res://assets/cards/S2-002.webp",
+    "artSource": "rush-duel/17721.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Friendly",
+          "kind": "Minion"
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "name": "TradeIn"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-003",
+    "name": "蓝宝石龙",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 5,
+    "health": 5,
+    "tribes": [
+      "Dragon"
+    ],
+    "keywords": [],
+    "text": "",
+    "art": "res://assets/cards/S2-003.webp",
+    "artSource": "rush-duel/17847.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-004",
+    "name": "深渊士兵",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 1,
+    "health": 3,
+    "tribes": [
+      "Aquatic"
+    ],
+    "keywords": [
+      "Stealth",
+      "Deathtouch"
+    ],
+    "text": "潜行，死触。",
+    "art": "res://assets/cards/S2-004.webp",
+    "artSource": "rush-duel/17848.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-005",
+    "name": "雷电娘娘",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 5,
+    "health": 5,
+    "tribes": [
+      "Elemental"
+    ],
+    "keywords": [],
+    "overload": 1,
+    "text": "过载1。元素链：+2/+2。",
+    "art": "res://assets/cards/S2-005.webp",
+    "artSource": "rush-duel/17689.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": true
+        },
+        "actions": [
+          {
+            "op": "Buff",
+            "atk": 2,
+            "hp": 2,
+            "target": {
+              "who": "Self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-006",
+    "name": "双管手枪龙",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 2,
+    "health": 4,
+    "tribes": [],
+    "keywords": [],
+    "text": "拼点：其中法力消耗较高的值的伤害分配到所有随从身上。",
+    "art": "res://assets/cards/S2-006.webp",
+    "artSource": "rush-duel/17924.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "DoubleBarrelDragon"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-007",
+    "name": "激流葬",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 3,
+    "spellKind": "Trap",
+    "tribes": [],
+    "keywords": [],
+    "text": "陷阱：召唤随从时，对所有随从造成3点伤害。",
+    "art": "res://assets/cards/S2-007.webp",
+    "artSource": "rush-duel/17928.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TrapMinionSummoned",
+        "actions": [
+          {
+            "op": "Damage",
+            "spell": true,
+            "amount": 3,
+            "target": {
+              "who": "All",
+              "side": "Any",
+              "kind": "Minion"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-008",
+    "name": "杀手熊猫",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 2,
+    "attack": 4,
+    "health": 1,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "text": "",
+    "art": "res://assets/cards/S2-008.webp",
+    "artSource": "rush-duel/17559.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-009",
+    "name": "外星人士兵",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 5,
+    "attack": 6,
+    "health": 5,
+    "tribes": [
+      "Reptile"
+    ],
+    "keywords": [],
+    "text": "",
+    "art": "res://assets/cards/S2-009.webp",
+    "artSource": "rush-duel/17560.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-010",
+    "name": "暗之量产工厂",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 2,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "从双方墓地发现一张法力消耗不高于3的通常随从，获得2张复制。",
+    "art": "res://assets/cards/S2-010.webp",
+    "artSource": "rush-duel/17562.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "side": "Any",
+              "zone": "Graveyard",
+              "type": "Minion",
+              "normalMinion": true,
+              "costLte": 3
+            },
+            "then": "AddCopyToHand",
+            "count": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-011",
+    "name": "阴阳士 姬塔子",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 2,
+    "health": 2,
+    "tribes": [
+      "Warrior"
+    ],
+    "keywords": [],
+    "text": "登场：弃一张牌，从墓地发现一个战士随从，召唤一个3/3的复制。",
+    "art": "res://assets/cards/S2-011.webp",
+    "artSource": "rush-duel/17515.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "Jitako"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-012",
+    "name": "王座保卫者",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 4,
+    "health": 5,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [
+      "Taunt"
+    ],
+    "text": "嘲讽。",
+    "art": "res://assets/cards/S2-012.webp",
+    "artSource": "rush-duel/17497.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-013",
+    "name": "护城翼龙",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 8,
+    "attack": 2,
+    "health": 5,
+    "tribes": [
+      "Dragon"
+    ],
+    "keywords": [
+      "Taunt"
+    ],
+    "text": "嘲讽。每有一张手牌，法力消耗-1。",
+    "art": "res://assets/cards/S2-013.webp",
+    "artSource": "rush-duel/17343.png",
+    "collectible": true,
+    "effects": [],
+    "costPerHandCard": 1
+  },
+  {
+    "id": "S2-014",
+    "name": "鹰身女郎",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 3,
+    "health": 3,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "text": "登场：如果你控制其他「鹰身」随从，获得+1/+1和突袭。",
+    "art": "res://assets/cards/S2-014.webp",
+    "artSource": "rush-duel/17342.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "has": {
+            "side": "Friendly",
+            "zone": "Board",
+            "kind": "Minion",
+            "nameContains": "鹰身",
+            "excludeSelf": true
+          }
+        },
+        "actions": [
+          {
+            "op": "Buff",
+            "atk": 1,
+            "hp": 1,
+            "target": {
+              "who": "Self"
+            }
+          },
+          {
+            "op": "GiveKeyword",
+            "keyword": "Rush",
+            "target": {
+              "who": "Self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-015",
+    "name": "左轮手枪龙",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 7,
+    "attack": 6,
+    "health": 5,
+    "tribes": [
+      "Mech"
+    ],
+    "keywords": [],
+    "text": "拼点：如果你的牌法力值消耗较大，消灭对手随机3个随从；否则消灭我方随机3个随从。",
+    "art": "res://assets/cards/S2-015.webp",
+    "artSource": "rush-duel/17486.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "BarrelDragon"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-016",
+    "name": "惠雷之精灵",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 2,
+    "attack": 1,
+    "health": 2,
+    "tribes": [
+      "Elemental"
+    ],
+    "keywords": [],
+    "text": "元素链：从墓地发现一张牌，将三张复制洗入牌库。",
+    "art": "res://assets/cards/S2-016.webp",
+    "artSource": "rush-duel/17302.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": true
+        },
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "side": "Friendly",
+              "zone": "Graveyard",
+              "kind": "Card"
+            },
+            "then": "ShuffleCopiesIntoDeck",
+            "count": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-017",
+    "name": "地碎",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 5,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "消灭生命最高的随从。",
+    "art": "res://assets/cards/S2-017.webp",
+    "artSource": "rush-duel/17204.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "Fissure"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-018",
+    "name": "魔法石采掘",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 2,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "发现墓地一张非「魔法石采掘」的法术。",
+    "art": "res://assets/cards/S2-018.webp",
+    "artSource": "rush-duel/17211.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "side": "Friendly",
+              "zone": "Graveyard",
+              "type": "Spell",
+              "excludeCardName": "魔法石采掘"
+            },
+            "then": "AddCopyToHand"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-019",
+    "name": "逆转的女神",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 6,
+    "attack": 5,
+    "health": 5,
+    "tribes": [
+      "Divine"
+    ],
+    "keywords": [
+      "Rush",
+      "Lifesteal"
+    ],
+    "text": "突袭，系命。",
+    "art": "res://assets/cards/S2-019.webp",
+    "artSource": "rush-duel/17216.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-020",
+    "name": "火焰操纵者",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 1,
+    "health": 4,
+    "tribes": [
+      "Elemental"
+    ],
+    "keywords": [],
+    "spellDamage": 1,
+    "text": "法术伤害+1。",
+    "art": "res://assets/cards/S2-020.webp",
+    "artSource": "rush-duel/16960.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-021",
+    "name": "火星",
+    "set": "S2",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 1,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "造成2点伤害。",
+    "art": "res://assets/cards/S2-021.webp",
+    "artSource": "rush-duel/15227.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Character"
+        },
+        "actions": [
+          {
+            "op": "Damage",
+            "spell": true,
+            "amount": 2,
+            "target": {
+              "who": "Chosen"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-022",
+    "name": "传说的剑豪",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 5,
+    "health": 4,
+    "tribes": [
+      "Warrior"
+    ],
+    "keywords": [],
+    "text": "在本随从攻击并消灭一个随从后，为本随从恢复所有生命值。",
+    "art": "res://assets/cards/S2-022.webp",
+    "artSource": "rush-duel/16962.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "AfterSelfAttack",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "LegendarySwordsman"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-023",
+    "name": "炎之剑士",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "fusionMaterials": [
+      "火焰操纵者",
+      "传说的剑豪"
+    ],
+    "tribes": [],
+    "keywords": [],
+    "text": "回合结束时，将一张[火星]置入手牌。",
+    "art": "res://assets/cards/S2-023.webp",
+    "artSource": "rush-duel/16956.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "AddToHand",
+            "cardId": "S2-021"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-024",
+    "name": "飞龙战士",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 5,
+    "health": 4,
+    "tribes": [],
+    "keywords": [],
+    "text": "",
+    "art": "res://assets/cards/S2-024.webp",
+    "artSource": "rush-duel/17217.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-025",
+    "name": "乘龙的飞龙",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 5,
+    "fusionMaterials": [
+      "宝贝龙",
+      "飞龙战士"
+    ],
+    "tribes": [],
+    "keywords": [
+      "Charge"
+    ],
+    "text": "冲锋。",
+    "art": "res://assets/cards/S2-025.webp",
+    "artSource": "rush-duel/17269.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-026",
+    "name": "我方英雄",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 1,
+    "attack": 2,
+    "health": 1,
+    "tribes": [
+      "Warrior"
+    ],
+    "keywords": [],
+    "text": "",
+    "art": "res://assets/cards/S2-026.webp",
+    "artSource": "rush-duel/16780.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-027",
+    "name": "同胞英雄",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 2,
+    "fusionMaterials": [
+      "我方英雄",
+      "我方英雄"
+    ],
+    "tribes": [],
+    "keywords": [
+      "Taunt",
+      "DivineShield"
+    ],
+    "text": "嘲讽，屏障。",
+    "art": "res://assets/cards/S2-027.webp",
+    "artSource": "rush-duel/17311.png",
+    "collectible": true,
+    "effects": []
+  }
+]

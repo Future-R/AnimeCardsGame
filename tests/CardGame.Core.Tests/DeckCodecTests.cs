@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 using CardGame.Core.Data;
 
 namespace CardGame.Core.Tests;
@@ -51,5 +52,57 @@ public class DeckCodecTests
         deck.CardIds[29] = bewdId; // 第 2 张传说牌
         var errs = DeckCodec.ValidateDeck(db, deck);
         Assert.NotEmpty(errs);
+    }
+
+    [Fact]
+    public void NonLegendary_ThreeCopiesAllowed_FourRejected()
+    {
+        var db = LoadDb();
+        var deck = DeckCodec.CreateStarterDecks(db)[0];
+        string id = db.FindByName("栗子球")!.Id;
+        deck.CardIds.RemoveAll(x => x == id);
+        while (deck.CardIds.Count > 27) deck.CardIds.RemoveAt(deck.CardIds.Count - 1);
+        while (deck.CardIds.Count < 27)
+            deck.CardIds.Add(db.All.First(c => c.Collectible && !c.IsFusion && c.Rarity != Rarity.Legendary && c.Id != id && deck.CardIds.Count(x => x == c.Id) < 3).Id);
+        deck.CardIds.AddRange(new[] { id, id, id });
+        Assert.Empty(DeckCodec.ValidateDeck(db, deck));
+        deck.CardIds[deck.CardIds.FindIndex(x => x != id)] = id;
+        Assert.Contains(DeckCodec.ValidateDeck(db, deck), e => e.Contains("最多携带 3 张"));
+    }
+
+    [Fact]
+    public void ExtraDeck_RoundTrips_And_LegacyCodesRemainValid()
+    {
+        var db = LoadDb();
+        var deck = DeckCodec.CreateStarterDecks(db)[0];
+        string oldCode = DeckCodec.Encode(deck);
+        Assert.Equal(4, Encoding.UTF8.GetString(Convert.FromBase64String(oldCode)).Split('|').Length);
+        Assert.True(DeckCodec.TryDecode(db, oldCode, out var legacy, out var legacyError), legacyError);
+        Assert.Empty(legacy!.ExtraCardIds);
+
+        string fusionId = db.All.First(c => c.IsFusion).Id;
+        deck.ExtraCardIds.AddRange(new[] { fusionId, fusionId, fusionId });
+        Assert.Empty(DeckCodec.ValidateDeck(db, deck));
+        Assert.True(DeckCodec.TryDecode(db, DeckCodec.Encode(deck), out var decoded, out var error), error);
+        Assert.Equal(deck.ExtraCardIds, decoded!.ExtraCardIds);
+        Assert.Equal(deck.ExtraCardIds, DeckCodec.AutoCompleteDeck(db, deck).ExtraCardIds);
+        Assert.DoesNotContain(DeckCodec.AutoCompleteDeck(db, new DeckDefinition()).CardIds, id => db.Get(id).IsFusion);
+    }
+
+    [Fact]
+    public void ExtraDeck_RejectsWrongZones_CopyLimit_AndCapacity()
+    {
+        var db = LoadDb();
+        var deck = DeckCodec.CreateStarterDecks(db)[0];
+        var fusionIds = db.All.Where(c => c.IsFusion).Select(c => c.Id).ToArray();
+        deck.CardIds[0] = fusionIds[0];
+        deck.ExtraCardIds.Add(db.FindByName("栗子球")!.Id);
+        Assert.Contains(DeckCodec.ValidateDeck(db, deck), e => e.Contains("融合牌只能"));
+        Assert.Contains(DeckCodec.ValidateDeck(db, deck), e => e.Contains("只能放入融合牌"));
+        deck.ExtraCardIds = Enumerable.Repeat(fusionIds[0], 4).ToList();
+        Assert.Contains(DeckCodec.ValidateDeck(db, deck), e => e.Contains("最多携带 3 张"));
+        deck.ExtraCardIds = Enumerable.Range(0, 11).Select(i => fusionIds[i % fusionIds.Length]).ToList();
+        Assert.Contains(DeckCodec.ValidateDeck(db, deck), e => e.Contains("额外卡组最多 10"));
+        Assert.Contains(DeckCodec.ValidateDeck(db, deck, new RulesConfig { ExtraDeckSize = 2 }), e => e.Contains("额外卡组最多 2"));
     }
 }

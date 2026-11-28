@@ -10,7 +10,7 @@ namespace CardGame.Core.Data;
 /// </summary>
 public sealed class CardDatabase
 {
-    public static readonly string[] KnownTribes = { "Dragon", "Undead", "Spellcaster", "Demon", "Warrior", "Mech", "Rock" };
+    public static readonly string[] KnownTribes = { "Dragon", "Undead", "Spellcaster", "Demon", "Warrior", "Mech", "Rock", "Aquatic", "Elemental", "Beast", "Reptile", "Divine" };
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -63,7 +63,13 @@ public sealed class CardDatabase
         {
             void Err(string msg) => errors.Add($"{c}: {msg}");
             if (c.Cost < 0) Err("费用为负");
-            if (c.Type == CardType.Minion && (c.Attack is null || c.Health is null)) Err("随从缺少攻击/生命");
+            if (c.Type == CardType.Minion && !c.IsFusion && (c.Attack is null || c.Health is null)) Err("随从缺少攻击/生命");
+            if (c.IsFusion)
+            {
+                if (c.Type != CardType.Minion) Err("融合牌必须是随从");
+                foreach (var material in c.FusionMaterials)
+                    if (FindByName(material) is not { Type: CardType.Minion }) Err($"融合素材不存在或不是随从：{material}");
+            }
             if (c.Type == CardType.Spell)
             {
                 if (c.SpellKind is null) Err("法术缺少 spellKind");
@@ -75,7 +81,7 @@ public sealed class CardDatabase
                 if (!KnownTribes.Contains(t)) Err($"未知种族 {t}");
             foreach (var e in c.Effects) ValidateEffect(e, Err);
             if (c.Type == CardType.Spell && c.SpellKind == Data.SpellKind.Trap &&
-                !c.Effects.Any(e => e.Trigger.Any(t => t is Trigger.TrapEnemyMinionAttacks or Trigger.TrapHeroAttacked)))
+                !c.Effects.Any(e => e.Trigger.Any(t => t is Trigger.TrapEnemyMinionAttacks or Trigger.TrapHeroAttacked or Trigger.TrapMinionSummoned)))
                 Err("陷阱缺少陷阱触发器");
             if (c.Burst is not null && !c.Effects.Any(e => e.Trigger.Contains(Trigger.Burst)))
                 Err("有爆裂值但没有 Burst 效果");

@@ -137,7 +137,7 @@ public static class StudioMaterials
         };
     }
 
-    /// <summary>高辨识度圣盾力场材质：正面带通透暖金能量光膜，外框发出鲜明电光亮黄双层护盾光环。</summary>
+    /// <summary>高辨识度屏障力场材质：正面带通透暖金能量光膜，外框发出鲜明电光亮黄双层护盾光环。</summary>
     public static (StandardMaterial3D Face, StandardMaterial3D Rim) CreateDivineShieldMaterials()
     {
         _shieldFaceMat ??= new StandardMaterial3D

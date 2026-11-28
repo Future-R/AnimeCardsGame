@@ -6,7 +6,7 @@ using CardGame.Core.Util;
 
 namespace CardGame.Core.Model;
 
-public enum Zone { Deck, Hand, Board, SpellZone, Graveyard, Removed, HeroZone }
+public enum Zone { Deck, Hand, Board, SpellZone, Graveyard, Removed, HeroZone, ExtraDeck }
 public enum GamePhase { Mulligan, Main, GameOver }
 public enum ChoiceKind { Discover, DiscardFromHand }
 
@@ -22,6 +22,9 @@ public enum KeywordFlags
     Tradeable    = 1 << 5,
     Echo         = 1 << 6,
     Immune       = 1 << 7,
+    Stealth      = 1 << 8,
+    Deathtouch   = 1 << 9,
+    Lifesteal    = 1 << 10,
 }
 
 public static class KeywordFlagsExt
@@ -36,6 +39,9 @@ public static class KeywordFlagsExt
         Keyword.Tradeable => KeywordFlags.Tradeable,
         Keyword.Echo => KeywordFlags.Echo,
         Keyword.Immune => KeywordFlags.Immune,
+        Keyword.Stealth => KeywordFlags.Stealth,
+        Keyword.Deathtouch => KeywordFlags.Deathtouch,
+        Keyword.Lifesteal => KeywordFlags.Lifesteal,
         _ => KeywordFlags.None,
     };
 
@@ -77,6 +83,7 @@ public sealed class Entity
     public int Durability { get; set; }
 
     public KeywordFlags Keywords { get; set; }
+    public KeywordFlags InheritedKeywords { get; set; }
     public bool IsFrozen { get; set; }
     /// <summary>本回合已耗尽攻击次数后才被冻结，需留到下回合结束才解冻。</summary>
     public bool FrozenAfterExhausted { get; set; }
@@ -89,10 +96,13 @@ public sealed class Entity
     public int PlayOrder { get; set; }
 
     public List<Enchantment> Enchantments { get; private set; } = new();
+    /// <summary>融合继承的效果来源；保留重复项，使同名素材的效果分别触发。</summary>
+    public List<string> InheritedCardIds { get; private set; } = new();
 
     public Entity Clone()
     {
         var copy = (Entity)MemberwiseClone();
+        copy.InheritedCardIds = new List<string>(InheritedCardIds);
         copy.Enchantments = new List<Enchantment>(Enchantments.Count);
         for (int i = 0; i < Enchantments.Count; i++)
             copy.Enchantments.Add(Enchantments[i].Clone());
@@ -117,8 +127,11 @@ public sealed class PlayerState
     public int OverloadNext { get; set; }
     public int FatigueCounter { get; set; }
     public bool HeroPowerUsedThisTurn { get; set; }
+    public bool PlayedElementalThisTurn { get; set; }
+    public bool PlayedElementalLastTurn { get; set; }
 
     public List<int> Deck { get; private set; } = new();
+    public List<int> ExtraDeck { get; private set; } = new();
     public List<int> Hand { get; private set; } = new();
     public int[] MinionSlots { get; private set; } = new int[5];
     public int[] SpellSlots { get; private set; } = new int[5];
@@ -135,6 +148,7 @@ public sealed class PlayerState
     {
         var copy = (PlayerState)MemberwiseClone();
         copy.Deck = new List<int>(Deck);
+        copy.ExtraDeck = new List<int>(ExtraDeck);
         copy.Hand = new List<int>(Hand);
         copy.MinionSlots = (int[])MinionSlots.Clone();
         copy.SpellSlots = (int[])SpellSlots.Clone();
@@ -167,6 +181,7 @@ public sealed class PendingChoice
     public int SourceEntityId { get; init; }
     public string SourceCardId { get; init; } = "";
     public DiscoverThen DiscoverAction { get; init; }
+    public ActionDef? DiscoverDefinition { get; init; }
     public KeywordFlags GiveKeywords { get; init; }
     public int PreferredSlot { get; init; } = -1;
     public List<string> OptionLabels { get; init; } = new();
@@ -182,6 +197,7 @@ public sealed class PendingChoice
         SourceEntityId = SourceEntityId,
         SourceCardId = SourceCardId,
         DiscoverAction = DiscoverAction,
+        DiscoverDefinition = DiscoverDefinition,
         GiveKeywords = GiveKeywords,
         PreferredSlot = PreferredSlot,
         OptionLabels = new List<string>(OptionLabels),

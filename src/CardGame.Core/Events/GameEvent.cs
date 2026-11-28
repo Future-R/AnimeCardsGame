@@ -18,6 +18,7 @@ public sealed record CardDiscardedEvt(int Seat, int EntityId, string CardId) : G
 public sealed record FatigueEvt(int Seat, int Damage) : GameEvent;
 public sealed record CardPlayedEvt(int Seat, int EntityId, string CardId, int ManaPaid, bool UsedBurst) : GameEvent;
 public sealed record MinionSummonedEvt(int Seat, int EntityId, string CardId, int SlotIndex) : GameEvent;
+public sealed record FusionMaterialUsedEvt(int Seat, int EntityId, int SlotIndex) : GameEvent;
 public sealed record SpellPlacedEvt(int Seat, int EntityId, string CardId, SpellKind Kind, int SlotIndex) : GameEvent;
 public sealed record TrapTriggeredEvt(int Seat, int EntityId, string CardId, int SlotIndex) : GameEvent;
 public sealed record AttackRedirectedEvt(int AttackerId, int OldTargetId, int NewTargetId) : GameEvent;

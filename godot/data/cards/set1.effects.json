@@ -103,7 +103,7 @@
       { "if": { "has": { "side": "Friendly", "zone": "Board", "tribe": "Spellcaster" } }, "op": "EchoCopy" } ] } ] },
 
   "光之护封剑": { "effects": [
-    { "trigger": "OnAmuletTick", "actions": [
+    { "trigger": "TurnEndSelf", "actions": [
       { "op": "Freeze", "target": { "who": "All", "side": "Enemy", "kind": "Minion" } } ] } ] },
 
   "死者苏生": { "effects": [

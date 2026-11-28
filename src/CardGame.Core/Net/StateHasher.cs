@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Text.Json;
+using CardGame.Core.Data;
 using CardGame.Core.Model;
 
 namespace CardGame.Core.Net;
@@ -43,8 +45,11 @@ public static class StateHasher
             Mix(ref h, p.OverloadNext);
             Mix(ref h, p.FatigueCounter);
             MixBool(ref h, p.HeroPowerUsedThisTurn);
+            MixBool(ref h, p.PlayedElementalThisTurn);
+            MixBool(ref h, p.PlayedElementalLastTurn);
 
             MixList(ref h, p.Deck);
+            MixList(ref h, p.ExtraDeck);
             MixList(ref h, p.Hand);
             MixArray(ref h, p.MinionSlots);
             MixArray(ref h, p.SpellSlots);
@@ -70,6 +75,7 @@ public static class StateHasher
             Mix(ref h, e.Armor);
             Mix(ref h, e.Durability);
             Mix(ref h, (int)e.Keywords);
+            Mix(ref h, (int)e.InheritedKeywords);
             MixBool(ref h, e.IsFrozen);
             MixBool(ref h, e.FrozenAfterExhausted);
             MixBool(ref h, e.SummonedThisTurn);
@@ -78,6 +84,8 @@ public static class StateHasher
             MixBool(ref h, e.PaidBurst);
             MixBool(ref h, e.IsDestroyed);
             Mix(ref h, e.PlayOrder);
+            Mix(ref h, e.InheritedCardIds.Count);
+            foreach (var cardId in e.InheritedCardIds) MixStr(ref h, cardId);
 
             Mix(ref h, e.Enchantments.Count);
             for (int j = 0; j < e.Enchantments.Count; j++)
@@ -101,6 +109,7 @@ public static class StateHasher
             Mix(ref h, s.PendingChoice.SourceEntityId);
             MixStr(ref h, s.PendingChoice.SourceCardId);
             Mix(ref h, (int)s.PendingChoice.DiscoverAction);
+            MixStr(ref h, JsonSerializer.Serialize(s.PendingChoice.DiscoverDefinition, CardDatabase.JsonOptions));
             Mix(ref h, (int)s.PendingChoice.GiveKeywords);
             Mix(ref h, s.PendingChoice.PreferredSlot);
             MixList(ref h, s.PendingChoice.OptionEntityIds);
@@ -114,6 +123,7 @@ public static class StateHasher
         {
             var qa = s.ActionQueue[i];
             Mix(ref h, (int)qa.Action.Op);
+            MixStr(ref h, JsonSerializer.Serialize(qa.Action, CardDatabase.JsonOptions));
             Mix(ref h, qa.OwnerSeat);
             Mix(ref h, qa.SourceEntityId);
             MixStr(ref h, qa.SourceCardId);

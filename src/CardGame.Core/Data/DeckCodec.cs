@@ -10,11 +10,12 @@ public sealed class DeckDefinition
     public string Name { get; set; } = "新卡组";
     public string HeroId { get; set; } = "H-KAIBA";
     public List<string> CardIds { get; set; } = new();
+    public List<string> ExtraCardIds { get; set; } = new();
 }
 
 /// <summary>
 /// 卡组构筑合法性校验、预设主题卡组生成与 Base64 卡组码导入/导出（供 UI 与联机大厅共用）。
-/// 格式：ACG1|{heroId}|{cardId}:{count},... 的 UTF-8 Base64 串。
+/// 格式：ACG1|英雄|名称|主卡组条目[|额外卡组条目] 的 UTF-8 Base64 串，兼容旧码。
 /// </summary>
 public static class DeckCodec
 {
@@ -30,39 +31,48 @@ public static class DeckCodec
         if (deck.CardIds.Count != cfg.DeckSize)
             errors.Add($"卡组需要 {cfg.DeckSize} 张牌（当前 {deck.CardIds.Count} 张）");
 
-        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var id in deck.CardIds)
-        {
-            if (!db.TryGet(id, out var card))
-            {
-                errors.Add($"未知卡牌：{id}");
-                continue;
-            }
-            if (!card.Collectible)
-                errors.Add($"不可收集衍生物不能放入卡组：{card.Name}");
+        if (deck.ExtraCardIds.Count > cfg.ExtraDeckSize)
+            errors.Add($"额外卡组最多 {cfg.ExtraDeckSize} 张牌（当前 {deck.ExtraCardIds.Count} 张）");
 
-            counts.TryGetValue(id, out int c);
-            counts[id] = c + 1;
-        }
-
-        foreach (var (id, count) in counts)
-        {
-            if (!db.TryGet(id, out var card)) continue;
-            int max = card.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : cfg.MaxCopiesPerCard;
-            if (count > max)
-                errors.Add($"「{card.Name}」最多携带 {max} 张（当前 {count} 张）");
-        }
-
+        ValidateZone(deck.CardIds, isExtra: false);
+        ValidateZone(deck.ExtraCardIds, isExtra: true);
         return errors;
+
+        void ValidateZone(IReadOnlyList<string> ids, bool isExtra)
+        {
+            var counts = new Dictionary<string, (CardDef Card, int Count)>(StringComparer.Ordinal);
+            foreach (var id in ids)
+            {
+                if (!db.TryGet(id, out var card))
+                {
+                    errors.Add($"未知卡牌：{id}");
+                    continue;
+                }
+                if (!card.Collectible)
+                    errors.Add($"不可收集衍生物不能放入卡组：{card.Name}");
+                if (card.IsFusion != isExtra)
+                    errors.Add(card.IsFusion ? $"融合牌只能放入额外卡组：{card.Name}" : $"额外卡组只能放入融合牌：{card.Name}");
+
+                counts.TryGetValue(card.Name, out var entry);
+                counts[card.Name] = (card, entry.Count + 1);
+            }
+            foreach (var entry in counts.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => x.Value))
+            {
+                int max = entry.Card.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : cfg.MaxCopiesPerCard;
+                if (entry.Count > max)
+                    errors.Add($"「{entry.Card.Name}」最多携带 {max} 张（当前 {entry.Count} 张）");
+            }
+        }
     }
 
     public static string Encode(DeckDefinition deck)
     {
-        var groups = deck.CardIds
+        static string EncodeZone(IEnumerable<string> ids) => string.Join(",", ids
             .GroupBy(id => id, StringComparer.Ordinal)
             .OrderBy(g => g.Key, StringComparer.Ordinal)
-            .Select(g => $"{g.Key}:{g.Count()}");
-        string raw = $"{Prefix}{deck.HeroId}|{deck.Name.Replace('|', ' ')}|{string.Join(",", groups)}";
+            .Select(g => $"{g.Key}:{g.Count()}"));
+        string raw = $"{Prefix}{deck.HeroId}|{deck.Name.Replace('|', ' ')}|{EncodeZone(deck.CardIds)}";
+        if (deck.ExtraCardIds.Count > 0) raw += $"|{EncodeZone(deck.ExtraCardIds)}";
         return Convert.ToBase64String(Encoding.UTF8.GetBytes(raw));
     }
 
@@ -83,14 +93,14 @@ public static class DeckCodec
             }
 
             string[] parts = raw[Prefix.Length..].Split('|');
-            if (parts.Length < 3) { error = "卡组码结构不完整"; return false; }
+            if (parts.Length is not (3 or 4)) { error = "卡组码结构不完整"; return false; }
 
             string heroId = parts[0];
             string name = string.IsNullOrWhiteSpace(parts[1]) ? "导入卡组" : parts[1];
-            var cards = new List<string>();
-            if (!string.IsNullOrWhiteSpace(parts[2]))
+            var zones = new[] { new List<string>(), new List<string>() };
+            for (int zone = 0; zone < parts.Length - 2; zone++)
             {
-                foreach (var pair in parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries))
+                foreach (var pair in parts[zone + 2].Split(',', StringSplitOptions.RemoveEmptyEntries))
                 {
                     var kv = pair.Split(':');
                     if (kv.Length != 2 || !int.TryParse(kv[1], out int cnt) || cnt <= 0 || cnt > 30)
@@ -103,11 +113,11 @@ public static class DeckCodec
                         error = $"包含不存在或不可收集的卡牌：{kv[0]}";
                         return false;
                     }
-                    for (int i = 0; i < cnt; i++) cards.Add(kv[0]);
+                    for (int i = 0; i < cnt; i++) zones[zone].Add(kv[0]);
                 }
             }
 
-            var parsed = new DeckDefinition { Name = name, HeroId = heroId, CardIds = cards };
+            var parsed = new DeckDefinition { Name = name, HeroId = heroId, CardIds = zones[0], ExtraCardIds = zones[1] };
             var errs = ValidateDeck(db, parsed);
             if (errs.Count > 0)
             {
@@ -154,12 +164,14 @@ public static class DeckCodec
             Name = partial.Name,
             HeroId = partial.HeroId,
             CardIds = new List<string>(partial.CardIds),
+            ExtraCardIds = new List<string>(partial.ExtraCardIds),
         };
         var counts = copy.CardIds.GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
-        foreach (var c in db.All.Where(c => c.Collectible).OrderBy(c => c.Cost).ThenBy(c => c.Id, StringComparer.Ordinal))
+        var cfg = new RulesConfig();
+        foreach (var c in db.All.Where(c => c.Collectible && !c.IsFusion).OrderBy(c => c.Cost).ThenBy(c => c.Id, StringComparer.Ordinal))
         {
             if (copy.CardIds.Count >= deckSize) break;
-            int max = c.Rarity == Rarity.Legendary ? 1 : 2;
+            int max = c.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : cfg.MaxCopiesPerCard;
             counts.TryGetValue(c.Id, out int cur);
             while (cur < max && copy.CardIds.Count < deckSize)
             {
@@ -178,8 +190,9 @@ public static class DeckCodec
         {
             if (deck.CardIds.Count >= 30) break;
             var def = db.FindByName(cardName);
-            if (def == null || !def.Collectible) continue;
-            int max = def.Rarity == Rarity.Legendary ? 1 : 2;
+            if (def == null || !def.Collectible || def.IsFusion) continue;
+            var cfg = new RulesConfig();
+            int max = def.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : Math.Min(2, cfg.MaxCopiesPerCard);
             for (int i = 0; i < max && deck.CardIds.Count < 30; i++)
                 deck.CardIds.Add(def.Id);
         }

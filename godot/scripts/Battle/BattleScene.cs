@@ -18,7 +18,7 @@ namespace AnimeCardsGame.Battle;
 /// <summary>
 /// M3 完整 3D 波普亚克力对战场景控制器：
 /// - 根治频闪（RemoveChild 立即卸载旧节点、拉近 Near 裁剪面消除共面闪烁、全局材质缓存池、移除无 TAA 的 SSR）
-/// - 强化圣盾（金色力场罩+底座光环+「盾」徽章）与冻结（4 簇立体冰棱晶柱+冰霜罩+「冰」徽章）
+/// - 强化屏障（金色力场罩+底座光环+「盾」徽章）与冻结（4 簇立体冰棱晶柱+冰霜罩+「冰」徽章）
 /// - 双侧墓地 3D 托盘与墓地查看器弹窗（实时展示墓地随从强化属性）
 /// - 隐藏盖伏陷阱的日志真名（仅触发翻开时揭示）
 /// - 单机模式自动关闭回合倒计时（联机才启用）
@@ -41,17 +41,22 @@ public partial class BattleScene : Node3D
     private static readonly Vector3 EnemyGravePos = new(+6.55f, 0.025f, -0.82f);
     private static readonly Vector3 PlayerGravePos = new(+6.55f, 0.025f, +0.82f);
     private static readonly Vector3 PlayerDeckPos = new(+6.55f, 0.025f, +2.65f);
+    private static readonly Vector3 PlayerExtraDeckPos = new(-6.55f, 0.025f, +4.65f);
+    private static readonly Vector3 EnemyExtraDeckPos = new(-6.55f, 0.025f, -4.65f);
 
     private static readonly Dictionary<Keyword, string> KeywordGlossary = new()
     {
         [Keyword.Taunt] = "嘲讽：敌人必须先攻击具有嘲讽的随从",
-        [Keyword.DivineShield] = "圣盾：抵消下一次受到的伤害",
+        [Keyword.DivineShield] = "屏障：抵消下一次受到的伤害",
         [Keyword.Rush] = "突袭：召唤当回合可攻击随从",
         [Keyword.Charge] = "冲锋：召唤当回合可攻击任意目标",
         [Keyword.Windfury] = "风怒：每回合可攻击两次",
         [Keyword.Tradeable] = "可交易：拖至右侧牌库花 1 费洗回并抽 1 张",
         [Keyword.Echo] = "回响：本回合可重复打出临时复制（最低 1 费）",
         [Keyword.Immune] = "免疫：不会受到伤害",
+        [Keyword.Stealth] = "潜行：不能被敌方选为目标，攻击后失去潜行",
+        [Keyword.Deathtouch] = "死触：对随从造成伤害时，将其消灭",
+        [Keyword.Lifesteal] = "系命：造成伤害时，为你的英雄回复等量生命值",
     };
 
     private CardDatabase _db = null!;
@@ -112,6 +117,20 @@ public partial class BattleScene : Node3D
     private GridContainer _graveGrid = null!;
     private Label _graveDetailLabel = null!;
     private int _viewingGraveSeat = 0;
+
+    private Control _fusionOverlay = null!;
+    private GridContainer _fusionCardsGrid = null!;
+    private HBoxContainer _fusionMaterialsRow = null!;
+    private HBoxContainer _fusionSlotsRow = null!;
+    private HBoxContainer _fusionOptionsRow = null!;
+    private GridContainer _fusionTargetsGrid = null!;
+    private Button _fusionSummonBtn = null!;
+    private Label _fusionTitle = null!;
+    private int _selectedFusionId;
+    private readonly HashSet<int> _fusionMaterialIds = new();
+    private int _fusionSlot = -1;
+    private int _fusionTargetId;
+    private int _fusionChooseIndex;
 
     private Control _menuOverlay = null!;
     private VBoxContainer _logListBox = null!;
@@ -179,6 +198,7 @@ public partial class BattleScene : Node3D
         _gameOverOverlay.Visible = false;
         _menuOverlay.Visible = false;
         _graveyardOverlay.Visible = false;
+        _fusionOverlay.Visible = false;
 
         var playerDeck = GameApp.ActiveDeck;
         var starters = DeckCodec.CreateStarterDecks(_db);
@@ -186,7 +206,8 @@ public partial class BattleScene : Node3D
         ulong seed = (ulong)Time.GetTicksUsec() ^ 0x9E3779B97F4A7C15UL;
 
         var engine = new GameEngine(_db);
-        var state = GameEngine.Create1v1(_db, seed, playerDeck.HeroId, playerDeck.CardIds, aiDeck.HeroId, aiDeck.CardIds);
+        var state = GameEngine.Create1v1(_db, seed, playerDeck.HeroId, playerDeck.CardIds, aiDeck.HeroId, aiDeck.CardIds,
+            extraDeck0: playerDeck.ExtraCardIds, extraDeck1: aiDeck.ExtraCardIds);
         _session = new LocalBattleSession(engine, state, localSeat: 0);
         _session.CommandApplied += OnCommandApplied;
 
@@ -216,9 +237,50 @@ public partial class BattleScene : Node3D
         s.Players[0].Mana = 10;
         s.Players[0].MaxMana = 10;
 
-        if (mode == "shield_freeze")
+        if (mode == "fusion" || mode == "fusion_board")
         {
-            // 在场上同时摆出：带圣盾的青眼白龙(12/12 盾) + 被冻结的黑魔术师(7/7 冰棱) + 嘲讽栗子球，直观检验圣盾与冻结辨识度及右侧双墓地托盘
+            s.Phase = GamePhase.Main;
+            s.CurrentTeam = 0;
+            s.PendingChoice = null;
+            s.WinningTeam = null;
+            s.ActionQueue.Clear();
+            foreach (var player in s.Players)
+            {
+                player.IsAlive = true;
+                s.GetEntity(player.HeroEntityId).Damage = 0;
+            }
+            s.Players[0].TurnEnded = false;
+            s.Players[0].Mana = 0;
+            for (int slot = 0; slot < s.Players[0].MinionSlots.Length; slot++)
+            {
+                int oldId = s.Players[0].MinionSlots[slot];
+                if (oldId != 0) s.GetEntity(oldId).Zone = Zone.Removed;
+                s.Players[0].MinionSlots[slot] = 0;
+            }
+            foreach (int oldId in s.Players[0].ExtraDeck) s.GetEntity(oldId).Zone = Zone.Removed;
+            s.Players[0].ExtraDeck.Clear();
+            var fusion = _session.Engine.CreateCardEntity(s, _db.FindByName("同胞英雄")!, 0, Zone.ExtraDeck);
+            s.Players[0].ExtraDeck.Add(fusion.Id);
+            for (int slot = 1; slot <= 2; slot++)
+            {
+                var material = _session.Engine.CreateCardEntity(s, _db.FindByName("我方英雄")!, 0, Zone.Board);
+                material.SlotIndex = slot;
+                material.PlayOrder = s.NextPlayOrder++;
+                s.Players[0].MinionSlots[slot] = material.Id;
+            }
+            RebuildAllVisuals();
+            if (mode == "fusion")
+            {
+                OpenFusionInspector();
+                _selectedFusionId = fusion.Id;
+                foreach (int id in s.Players[0].MinionSlots.Where(id => id != 0)) _fusionMaterialIds.Add(id);
+                _fusionSlot = 1;
+                RefreshFusionInspector();
+            }
+        }
+        else if (mode == "shield_freeze")
+        {
+            // 在场上同时摆出：带屏障的青眼白龙(12/12 盾) + 被冻结的黑魔术师(7/7 冰棱) + 嘲讽栗子球，直观检验屏障与冻结辨识度及右侧双墓地托盘
             for (int i = 0; i < 5; i++) { s.Players[0].MinionSlots[i] = 0; s.Players[1].MinionSlots[i] = 0; }
 
             var bewd = _session.Engine.CreateCardEntity(s, _db.FindByName("青眼白龙")!, 0, Zone.Board);
@@ -257,6 +319,7 @@ public partial class BattleScene : Node3D
     public override void _Notification(int what)
     {
         if (what != NotificationWMGoBackRequest) return;
+        if (_fusionOverlay.Visible) { _fusionOverlay.Visible = false; return; }
         if (_graveyardOverlay.Visible) { _graveyardOverlay.Visible = false; return; }
         if (_menuOverlay.Visible) { _menuOverlay.Visible = false; return; }
         if (_selectedHandCardId > 0 || _selectedAttackerId > 0 || _selectedHeroPower)
@@ -705,8 +768,198 @@ public partial class BattleScene : Node3D
         BuildMulliganOverlay(hud);
         BuildChoiceOverlay(hud);
         BuildGraveyardOverlay(hud);
+        BuildFusionOverlay(hud);
         BuildMenuOverlay(hud);
         BuildGameOverOverlay(hud);
+    }
+
+    private void BuildFusionOverlay(CanvasLayer hud)
+    {
+        _fusionOverlay = new ColorRect { Color = new Color(0.05f, 0.07f, 0.12f, 0.86f), AnchorRight = 1f, AnchorBottom = 1f, Visible = false };
+        hud.AddChild(_fusionOverlay);
+        var panel = new PanelContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
+            OffsetLeft = -670f, OffsetRight = 670f, OffsetTop = -440f, OffsetBottom = 440f,
+        };
+        panel.AddThemeStyleboxOverride("panel", MakePopBox(StudioMaterials.InkBlack, StudioMaterials.TeamACyan, pad: 20));
+        _fusionOverlay.AddChild(panel);
+        var col = new VBoxContainer();
+        col.AddThemeConstantOverride("separation", 12);
+        panel.AddChild(col);
+
+        var header = new HBoxContainer();
+        col.AddChild(header);
+        _fusionTitle = new Label { Text = "额外卡组", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
+        _fusionTitle.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+        _fusionTitle.AddThemeFontSizeOverride("font_size", 28);
+        _fusionTitle.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
+        header.AddChild(_fusionTitle);
+        var close = MainMenu.MakePopActionBtn("关闭", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 24);
+        close.Pressed += () => { _fusionOverlay.Visible = false; SoundManager.Play(this, SfxId.UiClick); };
+        header.AddChild(close);
+
+        var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        col.AddChild(scroll);
+        _fusionCardsGrid = new GridContainer { Columns = 5, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _fusionCardsGrid.AddThemeConstantOverride("h_separation", 10);
+        _fusionCardsGrid.AddThemeConstantOverride("v_separation", 10);
+        scroll.AddChild(_fusionCardsGrid);
+
+        _fusionMaterialsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        _fusionMaterialsRow.AddThemeConstantOverride("separation", 12);
+        col.AddChild(_fusionMaterialsRow);
+        _fusionSlotsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        _fusionSlotsRow.AddThemeConstantOverride("separation", 12);
+        col.AddChild(_fusionSlotsRow);
+        _fusionOptionsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        col.AddChild(_fusionOptionsRow);
+        _fusionTargetsGrid = new GridContainer { Columns = 4 };
+        _fusionTargetsGrid.AddThemeConstantOverride("h_separation", 10);
+        _fusionTargetsGrid.AddThemeConstantOverride("v_separation", 6);
+        col.AddChild(_fusionTargetsGrid);
+        _fusionSummonBtn = MainMenu.MakePopActionBtn("融合召唤", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 54f, fontSize: 24);
+        _fusionSummonBtn.Pressed += () =>
+        {
+            var cmd = GetSelectedFusionCommand();
+            if (cmd == null) return;
+            _fusionOverlay.Visible = false;
+            SoundManager.Play(this, SfxId.CardSelect);
+            _session.Submit(cmd);
+        };
+        col.AddChild(_fusionSummonBtn);
+    }
+
+    private void OpenFusionInspector()
+    {
+        ClearSelection();
+        _selectedFusionId = 0;
+        _fusionMaterialIds.Clear();
+        _fusionSlot = -1;
+        _fusionTargetId = 0;
+        _fusionChooseIndex = 0;
+        _fusionOverlay.Visible = true;
+        RefreshFusionInspector();
+    }
+
+    private FusionSummonCmd? GetSelectedFusionCommand() => _session.Engine.GetLegalCommands(_session.State, 0)
+        .OfType<FusionSummonCmd>().FirstOrDefault(c => c.EntityId == _selectedFusionId
+            && c.SlotIndex == _fusionSlot && c.TargetId == _fusionTargetId && c.ChooseIndex == _fusionChooseIndex
+            && _fusionMaterialIds.SetEquals(c.MaterialIds));
+
+    private void RefreshFusionInspector()
+    {
+        var st = _session.State;
+        var eng = _session.Engine;
+        var legal = eng.GetLegalCommands(st, 0).OfType<FusionSummonCmd>().ToList();
+        _fusionTitle.Text = $"额外卡组 · {st.Players[0].ExtraDeck.Count}";
+        ClearChildrenImmediate(_fusionCardsGrid);
+        ClearChildrenImmediate(_fusionMaterialsRow);
+        ClearChildrenImmediate(_fusionSlotsRow);
+        ClearChildrenImmediate(_fusionOptionsRow);
+        ClearChildrenImmediate(_fusionTargetsGrid);
+
+        foreach (int id in st.Players[0].ExtraDeck)
+        {
+            var card = eng.GetCardDef(st.GetEntity(id).CardId);
+            var btn = CreateFusionPickerCard(card, $"[{eng.GetCost(st, st.GetEntity(id))}] {card.Name}", 196f, id == _selectedFusionId);
+            btn.Modulate = legal.Any(c => c.EntityId == id) ? Colors.White : new Color("8F97A8");
+            btn.Pressed += () =>
+            {
+                _selectedFusionId = id;
+                _fusionMaterialIds.Clear();
+                _fusionSlot = -1;
+                _fusionTargetId = 0;
+                _fusionChooseIndex = 0;
+                SoundManager.Play(this, SfxId.CardSelect);
+                RefreshFusionInspector();
+            };
+            _fusionCardsGrid.AddChild(btn);
+        }
+
+        var cardCommands = legal.Where(c => c.EntityId == _selectedFusionId).ToList();
+        foreach (int id in st.Players[0].MinionSlots.Where(id => id != 0))
+        {
+            var entity = st.GetEntity(id);
+            var card = eng.GetCardDef(entity.CardId);
+            bool selected = _fusionMaterialIds.Contains(id);
+            bool compatible = selected || cardCommands.Any(c => c.MaterialIds.Contains(id) && _fusionMaterialIds.All(c.MaterialIds.Contains));
+            var btn = CreateFusionPickerCard(card, $"#{entity.SlotIndex + 1}  {eng.GetAttack(st, entity)}/{eng.GetHealth(st, entity)}", 120f, selected);
+            btn.Disabled = !compatible;
+            btn.Modulate = compatible ? Colors.White : new Color("727987");
+            btn.Pressed += () =>
+            {
+                if (!_fusionMaterialIds.Remove(id)) _fusionMaterialIds.Add(id);
+                _fusionSlot = -1;
+                _fusionTargetId = 0;
+                RefreshFusionInspector();
+            };
+            _fusionMaterialsRow.AddChild(btn);
+        }
+        for (int slot = 0; slot < st.Players[0].MinionSlots.Length; slot++)
+        {
+            int selectedSlot = slot;
+            bool valid = cardCommands.Any(c => c.SlotIndex == slot && _fusionMaterialIds.SetEquals(c.MaterialIds));
+            var btn = MainMenu.MakePopActionBtn((slot + 1).ToString(), _fusionSlot == slot ? StudioMaterials.PopYellow : new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 44f, fontSize: 24);
+            btn.CustomMinimumSize = new Vector2(64f, 44f);
+            btn.Disabled = !valid;
+            btn.Pressed += () => { _fusionSlot = selectedSlot; _fusionTargetId = 0; RefreshFusionInspector(); };
+            _fusionSlotsRow.AddChild(btn);
+        }
+        var placedCommands = cardCommands.Where(c => c.SlotIndex == _fusionSlot && _fusionMaterialIds.SetEquals(c.MaterialIds)).ToList();
+        var choices = placedCommands.Select(c => c.ChooseIndex).Distinct().OrderBy(i => i).ToList();
+        if (choices.Count > 1)
+        {
+            var effectSources = new List<Entity>();
+            if (_selectedFusionId > 0) effectSources.Add(st.GetEntity(_selectedFusionId));
+            effectSources.AddRange(_fusionMaterialIds.OrderBy(id => id).Select(st.GetEntity));
+            var options = effectSources.SelectMany(e => eng.GetEffects(st, e)).FirstOrDefault(e => e.Trigger.Contains(Trigger.ChooseOne))?.Options;
+            foreach (int choiceIndex in choices)
+            {
+                string text = options != null && choiceIndex < options.Count ? options[choiceIndex].Text : $"{choiceIndex + 1}";
+                var btn = MainMenu.MakePopActionBtn(text, _fusionChooseIndex == choiceIndex ? StudioMaterials.PopYellow : new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 44f, fontSize: 24);
+                btn.Pressed += () => { _fusionChooseIndex = choiceIndex; _fusionTargetId = 0; RefreshFusionInspector(); };
+                _fusionOptionsRow.AddChild(btn);
+            }
+        }
+        foreach (int targetId in placedCommands.Where(c => c.ChooseIndex == _fusionChooseIndex).Select(c => c.TargetId).Where(id => id != 0).Distinct().OrderBy(id => id))
+        {
+            var entity = st.GetEntity(targetId);
+            string side = entity.OwnerSeat == 0 ? "我方" : "敌方";
+            string name = entity.Zone == Zone.HeroZone ? _db.GetHero(entity.CardId).Name : eng.GetCardDef(entity.CardId).Name;
+            string text = $"{side}{(entity.Zone == Zone.Board ? $"#{entity.SlotIndex + 1}" : "")} {name}";
+            var btn = MainMenu.MakePopActionBtn(text, _fusionTargetId == targetId ? StudioMaterials.PopYellow : new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 44f, fontSize: 24);
+            btn.ClipText = true;
+            btn.CustomMinimumSize = new Vector2(300f, 44f);
+            btn.TooltipText = text;
+            btn.Pressed += () => { _fusionTargetId = targetId; RefreshFusionInspector(); };
+            _fusionTargetsGrid.AddChild(btn);
+        }
+        _fusionSummonBtn.Disabled = GetSelectedFusionCommand() == null || _animBusyTimer > 0f;
+    }
+
+    private static Button CreateFusionPickerCard(CardDef card, string caption, float artSize, bool selected)
+    {
+        var btn = new Button { CustomMinimumSize = new Vector2(artSize + 32f, artSize + 70f), FocusMode = Control.FocusModeEnum.None,
+            TooltipText = card.Name + (card.IsFusion ? $"\n{string.Join(" + ", card.FusionMaterials)}" : "") + (card.Text.Length > 0 ? $"\n{card.Text}" : "") };
+        var style = MakePopBox(StudioMaterials.InkBlack, selected ? StudioMaterials.PopYellow : StudioMaterials.TeamACyan, pad: 8);
+        btn.AddThemeStyleboxOverride("normal", style);
+        btn.AddThemeStyleboxOverride("hover", style);
+        btn.AddThemeStyleboxOverride("pressed", style);
+        var box = new VBoxContainer { AnchorRight = 1f, AnchorBottom = 1f, OffsetLeft = 8f, OffsetTop = 8f, OffsetRight = -8f, OffsetBottom = -8f, MouseFilter = Control.MouseFilterEnum.Ignore };
+        btn.AddChild(box);
+        box.AddChild(new TextureRect
+        {
+            Texture = AcrylicActors.LoadCardArt(card.Art), CustomMinimumSize = new Vector2(artSize, artSize),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore,
+        });
+        var label = new Label { Text = caption, ClipText = true, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+        label.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+        label.AddThemeFontSizeOverride("font_size", 24);
+        label.AddThemeColorOverride("font_color", selected ? StudioMaterials.PopYellow : Colors.White);
+        box.AddChild(label);
+        return btn;
     }
 
     private void BuildGraveyardOverlay(CanvasLayer hud)
@@ -1230,6 +1483,26 @@ public partial class BattleScene : Node3D
         d0.Position = PlayerDeckPos;
         _boardActors.AddChild(d0);
 
+        if (p0.ExtraDeck.Count > 0)
+        {
+            var extra = AcrylicActors.CreateCardStack(p0.ExtraDeck.Count, seat: 0);
+            extra.Position = PlayerExtraDeckPos;
+            extra.Scale = Vector3.One * 0.86f;
+            AcrylicActors.AttachSlotPickArea(extra, PickTargetKind.ExtraDeckZone, 0, new Vector3(1.65f, 1f, 1.65f));
+            extra.GetChildren().OfType<CardPickArea3D>().First().Card = new CardDef
+            {
+                Id = "EXTRA_0", Name = "额外卡组", Type = CardType.Spell,
+            };
+            _boardActors.AddChild(extra);
+        }
+        if (p1.ExtraDeck.Count > 0)
+        {
+            var extra = AcrylicActors.CreateCardStack(p1.ExtraDeck.Count, seat: 1);
+            extra.Position = EnemyExtraDeckPos;
+            extra.Scale = Vector3.One * 0.86f;
+            _boardActors.AddChild(extra);
+        }
+
         if (_tradePickArea != null)
         {
             _tradePickArea.Card = new CardDef
@@ -1416,6 +1689,7 @@ public partial class BattleScene : Node3D
     private void SyncPopupsWithState()
     {
         var st = _session.State;
+        if (st.Phase != GamePhase.Main || st.PendingChoice != null) _fusionOverlay.Visible = false;
 
         if (st.Phase == GamePhase.Mulligan && !st.Players[0].MulliganDone)
         {
@@ -1550,11 +1824,12 @@ public partial class BattleScene : Node3D
     {
         if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
         {
+            if (_fusionOverlay.Visible) { _fusionOverlay.Visible = false; return; }
             if (_graveyardOverlay.Visible) { _graveyardOverlay.Visible = false; return; }
             if (_menuOverlay.Visible) { _menuOverlay.Visible = false; return; }
         }
 
-        if (_mulliganOverlay.Visible || _choiceOverlay.Visible || _graveyardOverlay.Visible || _menuOverlay.Visible || _gameOverOverlay.Visible)
+        if (_mulliganOverlay.Visible || _choiceOverlay.Visible || _graveyardOverlay.Visible || _fusionOverlay.Visible || _menuOverlay.Visible || _gameOverOverlay.Visible)
             return;
 
         // 移动端触控长按查看详情跟踪（任何时刻包括敌方回合均可长按卡牌/墓地/牌库查看详情）
@@ -1598,6 +1873,12 @@ public partial class BattleScene : Node3D
             {
                 SoundManager.Play(this, SfxId.UiClick);
                 OpenGraveyardInspector(hit.EntityId);
+                return;
+            }
+            if (hit is { Kind: PickTargetKind.ExtraDeckZone } && _animBusyTimer <= 0f)
+            {
+                SoundManager.Play(this, SfxId.UiClick);
+                OpenFusionInspector();
                 return;
             }
         }
@@ -1863,7 +2144,7 @@ public partial class BattleScene : Node3D
         var st = _session.State;
         var eng = _session.Engine;
 
-        var chooseEff = def.Effects.FirstOrDefault(e => e.Trigger.Contains(Trigger.ChooseOne));
+        var chooseEff = eng.GetEffects(st, ent).FirstOrDefault(e => e.Trigger.Contains(Trigger.ChooseOne));
         if (chooseEff?.Options is { Count: >= 2 } opts)
         {
             _pendingMinionSlot = slot;
@@ -2007,7 +2288,7 @@ public partial class BattleScene : Node3D
             {
                 var def = _session.Engine.GetCardDef(ent.CardId);
                 bool needsSpellTarget = def.Type == CardType.Spell && def.SpellKind == SpellKind.Normal
-                    && def.Effects.Any(e => e.Target?.Who == Who.Chosen);
+                    && _session.Engine.GetEffects(_session.State, ent).Any(e => e.Target?.Who == Who.Chosen);
                 if (needsSpellTarget && _entityNodes.TryGetValue(_selectedHandCardId, out var hcNode))
                     arrowStart = hcNode.Position + new Vector3(0f, 0.3f, -0.3f);
             }
@@ -2491,6 +2772,10 @@ public partial class BattleScene : Node3D
                     AppendLog($"{who}「{aName}」攻击「{tName}」");
                 }
                 break;
+            case FusionSummonCmd fusion:
+                var fused = _session.State.TryGetEntity(fusion.EntityId);
+                if (fused != null) AppendLog($"{who}融合召唤「{_session.Engine.GetCardDef(fused.CardId).Name}」");
+                break;
             case HeroPowerCmd:
                 AppendLog($"{who}使用了英雄技能");
                 break;
@@ -2595,7 +2880,7 @@ public partial class BattleScene : Node3D
 
     private void UpdateHoverTooltip()
     {
-        if (_isDragging || _mulliganOverlay.Visible || _choiceOverlay.Visible || _graveyardOverlay.Visible || _menuOverlay.Visible || _gameOverOverlay.Visible)
+        if (_isDragging || _mulliganOverlay.Visible || _choiceOverlay.Visible || _graveyardOverlay.Visible || _fusionOverlay.Visible || _menuOverlay.Visible || _gameOverOverlay.Visible)
         {
             _tooltipPanel.Visible = false;
             return;
@@ -2613,11 +2898,21 @@ public partial class BattleScene : Node3D
         var picked = PickAtScreen(mp);
         if (picked?.Card is { } card)
         {
+            var entity = _session.State.TryGetEntity(picked.EntityId);
             _tooltipTitle.Text = card.Name;
-            _tooltipBody.Text = card.Text;
-            _tooltipBody.Visible = !string.IsNullOrEmpty(card.Text);
+            var descriptions = new List<string>();
+            if (card.Text.Length > 0) descriptions.Add(card.Text);
+            if (entity != null)
+                foreach (string inheritedId in entity.InheritedCardIds)
+                {
+                    var inherited = _session.Engine.GetCardDef(inheritedId);
+                    if (inherited.Text.Length > 0) descriptions.Add($"{inherited.Name}：{inherited.Text}");
+                }
+            _tooltipBody.Text = string.Join("\n", descriptions);
+            _tooltipBody.Visible = descriptions.Count > 0;
 
-            var kwNotes = card.Keywords.Where(KeywordGlossary.ContainsKey).Select(k => KeywordGlossary[k]).ToList();
+            var keywords = entity == null ? card.Keywords : Enum.GetValues<Keyword>().Where(k => _session.Engine.HasKeyword(_session.State, entity, k.ToFlag()));
+            var kwNotes = keywords.Where(KeywordGlossary.ContainsKey).Select(k => KeywordGlossary[k]).ToList();
             if (card.Burst is { } b) kwNotes.Add($"爆裂{b}：剩余法力≥{b}时可改为支付{b}费触发");
             _tooltipKeywords.Text = string.Join("\n", kwNotes);
             _tooltipKeywords.Visible = kwNotes.Count > 0;

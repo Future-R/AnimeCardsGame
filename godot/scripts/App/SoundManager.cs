@@ -136,7 +136,7 @@ public static class SoundManager
             return (punch + crack) * 0.72f;
         }),
 
-        // 圣盾破碎：高频晶莹清脆散落声
+        // 屏障破碎：高频晶莹清脆散落声
         SfxId.ShieldPop => Render(0.28f, (t, p) =>
         {
             float c1 = Sin(t * 2093f) * MathF.Exp(-p * 9f);

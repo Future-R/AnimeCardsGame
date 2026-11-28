@@ -1,0 +1,67 @@
+{
+  "大风暴": { "effects": [
+    { "trigger": "OnPlaySpell", "actions": [
+      { "op": "Destroy", "target": { "who": "All", "side": "Any", "zone": "SpellZone", "kind": "Card" } }
+    ] }
+  ] },
+  "抵价购物": { "effects": [
+    { "trigger": "OnPlaySpell", "target": { "who": "Chosen", "side": "Friendly", "kind": "Minion" }, "actions": [
+      { "op": "Script", "name": "TradeIn" }
+    ] }
+  ] },
+  "雷电娘娘": { "effects": [
+    { "trigger": "Battlecry", "condition": { "elementalChain": true }, "actions": [
+      { "op": "Buff", "atk": 2, "hp": 2, "target": { "who": "Self" } }
+    ] }
+  ] },
+  "双管手枪龙": { "effects": [
+    { "trigger": "Battlecry", "actions": [ { "op": "Script", "name": "DoubleBarrelDragon" } ] }
+  ] },
+  "激流葬": { "effects": [
+    { "trigger": "TrapMinionSummoned", "actions": [
+      { "op": "Damage", "spell": true, "amount": 3, "target": { "who": "All", "side": "Any", "kind": "Minion" } }
+    ] }
+  ] },
+  "暗之量产工厂": { "effects": [
+    { "trigger": "OnPlaySpell", "actions": [
+      { "op": "Discover", "from": { "side": "Any", "zone": "Graveyard", "type": "Minion", "normalMinion": true, "costLte": 3 }, "then": "AddCopyToHand", "count": 2 }
+    ] }
+  ] },
+  "阴阳士 姬塔子": { "effects": [
+    { "trigger": "Battlecry", "actions": [ { "op": "Script", "name": "Jitako" } ] }
+  ] },
+  "护城翼龙": { "costPerHandCard": 1 },
+  "鹰身女郎": { "effects": [
+    { "trigger": "Battlecry", "condition": { "has": { "side": "Friendly", "zone": "Board", "kind": "Minion", "nameContains": "鹰身", "excludeSelf": true } }, "actions": [
+      { "op": "Buff", "atk": 1, "hp": 1, "target": { "who": "Self" } },
+      { "op": "GiveKeyword", "keyword": "Rush", "target": { "who": "Self" } }
+    ] }
+  ] },
+  "左轮手枪龙": { "effects": [
+    { "trigger": "Battlecry", "actions": [ { "op": "Script", "name": "BarrelDragon" } ] }
+  ] },
+  "惠雷之精灵": { "effects": [
+    { "trigger": "Battlecry", "condition": { "elementalChain": true }, "actions": [
+      { "op": "Discover", "from": { "side": "Friendly", "zone": "Graveyard", "kind": "Card" }, "then": "ShuffleCopiesIntoDeck", "count": 3 }
+    ] }
+  ] },
+  "地碎": { "effects": [
+    { "trigger": "OnPlaySpell", "actions": [ { "op": "Script", "name": "Fissure" } ] }
+  ] },
+  "魔法石采掘": { "effects": [
+    { "trigger": "OnPlaySpell", "actions": [
+      { "op": "Discover", "from": { "side": "Friendly", "zone": "Graveyard", "type": "Spell", "excludeCardName": "魔法石采掘" }, "then": "AddCopyToHand" }
+    ] }
+  ] },
+  "火星": { "effects": [
+    { "trigger": "OnPlaySpell", "target": { "who": "Chosen", "side": "Any", "kind": "Character" }, "actions": [
+      { "op": "Damage", "spell": true, "amount": 2, "target": { "who": "Chosen" } }
+    ] }
+  ] },
+  "传说的剑豪": { "effects": [
+    { "trigger": "AfterSelfAttack", "actions": [ { "op": "Script", "name": "LegendarySwordsman" } ] }
+  ] },
+  "炎之剑士": { "effects": [
+    { "trigger": "TurnEndSelf", "actions": [ { "op": "AddToHand", "cardId": "S2-021" } ] }
+  ] }
+}

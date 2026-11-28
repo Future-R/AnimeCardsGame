@@ -6,7 +6,7 @@ using Godot;
 namespace AnimeCardsGame.Visuals;
 
 /// <summary>
-/// 程序化组装 3D 波普亚克力模玩实体（1:1 正方形立牌、拍立得式方图手牌砖、高对比锁色徽章、立体圣盾护罩与冰棱冻结、墓地交互摞）。
+/// 程序化组装 3D 波普亚克力模玩实体（1:1 正方形立牌、拍立得式方图手牌砖、高对比锁色徽章、立体屏障护罩与冰棱冻结、墓地交互摞）。
 /// 内部各平面留足 10mm 纵深间距，彻底杜绝远距俯视下的深度缓冲共面频闪（Z-Fighting）。
 /// </summary>
 public static class AcrylicActors
@@ -289,7 +289,7 @@ public static class AcrylicActors
                 outlineSize: 0);
         }
 
-        // ================= 强化圣盾表现：金色通透力场外罩 + 外扩光环圈 + 右上角「盾」波普徽章 =================
+        // ================= 强化屏障表现：金色通透力场外罩 + 外扩光环圈 + 右上角「盾」波普徽章 =================
         if (hasShield)
         {
             var (sFace, sRim) = StudioMaterials.CreateDivineShieldMaterials();
@@ -299,7 +299,7 @@ public static class AcrylicActors
             shield.SetSurfaceOverrideMaterial(1, sRim);
             standee.AddChild(shield);
 
-            // 底座外围金色圣盾光环圈（一眼与普通传说卡牌的金切边区分开！）
+            // 底座外围金色屏障光环圈（一眼与普通传说卡牌的金切边区分开！）
             root.AddChild(new MeshInstance3D
             {
                 Mesh = new TorusMesh { InnerRadius = 0.86f, OuterRadius = 0.96f, Rings = 32, RingSegments = 10 },
@@ -887,6 +887,7 @@ public enum PickTargetKind
     FriendlyDeckTrade,
     DeckInfo,
     GraveyardZone,
+    ExtraDeckZone,
 }
 
 public sealed partial class CardPickArea3D : Area3D

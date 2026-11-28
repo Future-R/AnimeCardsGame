@@ -10,7 +10,8 @@ public sealed class RulesConfig
 
     public int HeroHealth { get; init; } = 30;
     public int DeckSize { get; init; } = 30;
-    public int MaxCopiesPerCard { get; init; } = 2;
+    public int ExtraDeckSize { get; init; } = 10;
+    public int MaxCopiesPerCard { get; init; } = 3;
     public int MaxCopiesLegendary { get; init; } = 1;
     public int MaxHandSize { get; init; } = 10;
     public int MaxMana { get; init; } = 10;

@@ -387,10 +387,11 @@ public class Set1CardsAndAiTests
         engine.Apply(state, new PlayCardCmd(0, swords.Id, SlotIndex: 2));
 
         // 结束回合，轮到敌方（武藤游戏）回合
+        engine.Apply(state, new EndTurnCmd(0));
+        // 敌方回合才到场，避免被刚结束的我方回合触发的护封剑冻结。
         var enemyM1 = PutBoard(engine, state, 1, "巨斧袭击者", 0); // 4/4
         var enemyM2 = PutBoard(engine, state, 1, "电气尾龙", 1);   // 7/6
         var enemyDm = PutBoard(engine, state, 1, "黑魔术师", 3);   // 法术伤害 +3，验证英雄技能不受法强加成
-        engine.Apply(state, new EndTurnCmd(0));
 
         // 武藤游戏对我方电气尾龙(7/6)使用英雄技能：固定造成 1 点伤害（6 → 5），不受黑魔术师法强+3影响
         state.Players[1].Mana = 10;
@@ -414,10 +415,12 @@ public class Set1CardsAndAiTests
             Assert.Equal(Zone.Graveyard, enemyM2.Zone);
         }
 
-        // 敌方再上一个新随从，结束回合 → 我方回合开始「光之护封剑」掉 1 耐久并冻结敌方全体随从
+        // 掉耐久不冻结；仅拥有者回合结束时冻结。
         var enemyM3 = PutBoard(engine, state, 1, "岩石巨兵", 2);
         engine.Apply(state, new EndTurnCmd(1));
         Assert.Equal(2, swords.Durability);
+        Assert.False(enemyM3.IsFrozen);
+        engine.Apply(state, new EndTurnCmd(0));
         Assert.True(enemyM3.IsFrozen);
     }
 
@@ -428,7 +431,7 @@ public class Set1CardsAndAiTests
         var engine = new GameEngine(db);
         var agent = new GreedyAgent();
 
-        var pool = db.All.Where(c => c.Collectible).ToList();
+        var pool = db.All.Where(c => c.Collectible && !c.IsFusion).ToList();
         List<string> MakeDeck(int s)
         {
             var rng = new DeterministicRng((ulong)s);

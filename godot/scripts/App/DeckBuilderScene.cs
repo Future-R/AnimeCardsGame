@@ -14,12 +14,15 @@ public partial class DeckBuilderScene : Control
 {
     private DeckDefinition _working = null!;
     private string _activeFilter = "ALL";
+    private bool _editingExtra;
+    private readonly RulesConfig _rules = new();
 
     private GridContainer _cardGrid = null!;
     private VBoxContainer _deckListBox = null!;
-    private Label _countLabel = null!;
     private Button _heroBtn = null!;
     private Button _deckSlotBtn = null!;
+    private Button _mainDeckTab = null!;
+    private Button _extraDeckTab = null!;
     private Label _statusToast = null!;
     private Label _detailTitle = null!;
     private Label _detailText = null!;
@@ -31,6 +34,12 @@ public partial class DeckBuilderScene : Control
     public override void _Ready()
     {
         LoadWorkingDeck(GameApp.EditingDeckIndex);
+        if (System.Environment.GetEnvironmentVariable("DECK_CAPTURE_MODE") == "extra")
+        {
+            _working.ExtraCardIds = GameApp.Db.All.Where(c => c.IsFusion).SelectMany(c => Enumerable.Repeat(c.Id, 3)).Take(_rules.ExtraDeckSize).ToList();
+            _editingExtra = true;
+            _activeFilter = "Fusion";
+        }
         BuildUi();
         RefreshAll();
 
@@ -70,6 +79,7 @@ public partial class DeckBuilderScene : Control
             Name = src.Name,
             HeroId = src.HeroId,
             CardIds = new List<string>(src.CardIds),
+            ExtraCardIds = new List<string>(src.ExtraCardIds),
         };
     }
 
@@ -100,7 +110,7 @@ public partial class DeckBuilderScene : Control
 
         (string Key, string Label)[] filters =
         {
-            ("ALL", "全部"), ("Minion", "随从"), ("Spell", "法术"), ("Dragon", "龙"), ("Spellcaster", "魔法使"),
+            ("ALL", "全部"), ("Minion", "随从"), ("Spell", "法术"), ("Fusion", "融合"), ("Dragon", "龙"), ("Spellcaster", "魔法使"),
         };
         _filterBtns.Clear();
         foreach (var (key, text) in filters)
@@ -173,14 +183,20 @@ public partial class DeckBuilderScene : Control
         _deckSlotBtn.Pressed += CycleEditingDeck;
         topDeckRow.AddChild(_deckSlotBtn);
 
-        _countLabel = new Label { VerticalAlignment = VerticalAlignment.Center };
-        _countLabel.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _countLabel.AddThemeFontSizeOverride("font_size", 26);
-        topDeckRow.AddChild(_countLabel);
-
         _heroBtn = MainMenu.MakePopActionBtn("", StudioMaterials.InkBlack, StudioMaterials.PopYellow, StudioMaterials.InkBlack, height: 46f, fontSize: 22);
         _heroBtn.Pressed += CycleHero;
         rightCol.AddChild(_heroBtn);
+
+        var deckTabs = new HBoxContainer();
+        rightCol.AddChild(deckTabs);
+        _mainDeckTab = MainMenu.MakePopActionBtn("", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 24);
+        _extraDeckTab = MainMenu.MakePopActionBtn("", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 24);
+        _mainDeckTab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _extraDeckTab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _mainDeckTab.Pressed += () => { _editingExtra = false; RefreshDeckList(); };
+        _extraDeckTab.Pressed += () => { _editingExtra = true; RefreshDeckList(); };
+        deckTabs.AddChild(_mainDeckTab);
+        deckTabs.AddChild(_extraDeckTab);
 
         var deckScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         rightCol.AddChild(deckScroll);
@@ -231,7 +247,8 @@ public partial class DeckBuilderScene : Control
     {
         RefreshCollectionGrid();
         RefreshDeckList();
-        if (_working.CardIds.Count > 0 && GameApp.Db.TryGet(_working.CardIds[0], out var first))
+        var visibleCards = _editingExtra ? _working.ExtraCardIds : _working.CardIds;
+        if (visibleCards.Count > 0 && GameApp.Db.TryGet(visibleCards[0], out var first))
             ShowCardDetail(first);
     }
 
@@ -255,7 +272,7 @@ public partial class DeckBuilderScene : Control
         }
         foreach (var child in _cardGrid.GetChildren()) child.QueueFree();
 
-        var counts = _working.CardIds.GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        var counts = _working.CardIds.Concat(_working.ExtraCardIds).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         var cards = GameApp.Db.All
             .Where(c => c.Collectible && MatchesFilter(c))
             .OrderBy(c => c.Cost)
@@ -329,7 +346,7 @@ public partial class DeckBuilderScene : Control
         nameLbl.AddThemeColorOverride("font_color", Colors.White);
         footer.AddChild(nameLbl);
 
-        if (card.Type == CardType.Minion)
+        if (card.Type == CardType.Minion && !card.IsFusion)
         {
             footer.AddChild(MakeBadgeLabel($"{card.Attack}/{card.Health}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, 66f, height: 32f, fontSize: 19));
         }
@@ -359,10 +376,13 @@ public partial class DeckBuilderScene : Control
         var hero = GameApp.Db.GetHero(_working.HeroId);
         _deckSlotBtn.Text = $"{_working.Name}  ▸";
         _heroBtn.Text = $"英雄：{hero.Name}（{hero.HeroPower.Name}） ▸";
-        _countLabel.Text = $"{_working.CardIds.Count} / 30";
-        _countLabel.AddThemeColorOverride("font_color", _working.CardIds.Count == 30 ? StudioMaterials.InkBlack : StudioMaterials.TeamBMagenta);
+        var visibleCards = _editingExtra ? _working.ExtraCardIds : _working.CardIds;
+        _mainDeckTab.Text = $"主卡组 {_working.CardIds.Count}/{_rules.DeckSize}";
+        _extraDeckTab.Text = $"额外 {_working.ExtraCardIds.Count}/{_rules.ExtraDeckSize}";
+        _mainDeckTab.Modulate = _editingExtra ? new Color("CBD5E8") : Colors.White;
+        _extraDeckTab.Modulate = _editingExtra ? Colors.White : new Color("CBD5E8");
 
-        var grouped = _working.CardIds
+        var grouped = visibleCards
             .GroupBy(id => id, StringComparer.Ordinal)
             .Select(g => (Card: GameApp.Db.Get(g.Key), Count: g.Count()))
             .OrderBy(x => x.Card.Cost)
@@ -381,7 +401,7 @@ public partial class DeckBuilderScene : Control
             rowBtn.MouseEntered += () => ShowCardDetail(card);
             rowBtn.Pressed += () =>
             {
-                _working.CardIds.Remove(card.Id);
+                visibleCards.Remove(card.Id);
                 RefreshDeckList();
                 RefreshCollectionGrid();
             };
@@ -391,19 +411,22 @@ public partial class DeckBuilderScene : Control
 
     private void TryAddCard(CardDef card)
     {
-        if (_working.CardIds.Count >= 30)
+        var target = card.IsFusion ? _working.ExtraCardIds : _working.CardIds;
+        int capacity = card.IsFusion ? _rules.ExtraDeckSize : _rules.DeckSize;
+        if (target.Count >= capacity)
         {
-            ShowStatus("卡组已满 30 张，请先点击右侧移除卡牌");
+            ShowStatus(card.IsFusion ? "额外卡组已满" : "主卡组已满");
             return;
         }
-        int max = card.Rarity == Rarity.Legendary ? 1 : 2;
-        int cur = _working.CardIds.Count(id => id == card.Id);
+        int max = card.Rarity == Rarity.Legendary ? _rules.MaxCopiesLegendary : _rules.MaxCopiesPerCard;
+        int cur = target.Count(id => GameApp.Db.Get(id).Name == card.Name);
         if (cur >= max)
         {
             ShowStatus($"「{card.Name}」已达携带上限 ({max} 张)");
             return;
         }
-        _working.CardIds.Add(card.Id);
+        target.Add(card.Id);
+        _editingExtra = card.IsFusion;
         SoundManager.Play(this, SfxId.CardSelect);
         RefreshDeckList();
         RefreshCollectionGrid();
@@ -411,9 +434,11 @@ public partial class DeckBuilderScene : Control
 
     private void ShowCardDetail(CardDef card)
     {
-        string stats = card.Type == CardType.Minion ? $" · {card.Attack}/{card.Health}" : "";
+        string stats = card.Type == CardType.Minion && !card.IsFusion ? $" · {card.Attack}/{card.Health}" : "";
         _detailTitle.Text = $"{card.Name}  （{card.Cost} 费{stats}）";
-        _detailText.Text = string.IsNullOrEmpty(card.Text) ? "无特殊效果。" : card.Text;
+        _detailText.Text = card.IsFusion
+            ? string.Join(" + ", card.FusionMaterials.Select(name => $"[{name}]")) + (card.Text.Length > 0 ? $"\n{card.Text}" : "")
+            : string.IsNullOrEmpty(card.Text) ? "无特殊效果。" : card.Text;
     }
 
     private void CycleEditingDeck()
@@ -479,6 +504,7 @@ public partial class DeckBuilderScene : Control
     {
         "Minion" => c.Type == CardType.Minion,
         "Spell" => c.Type == CardType.Spell,
+        "Fusion" => c.IsFusion,
         "Dragon" => c.HasTribe("Dragon"),
         "Spellcaster" => c.HasTribe("Spellcaster"),
         _ => true,

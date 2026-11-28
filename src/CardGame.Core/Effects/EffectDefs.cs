@@ -11,7 +11,7 @@ public enum Trigger
 {
     Battlecry, Deathrattle, OnDiscard, Burst, ChooseOne, OnSpellCastFriendly, AfterSelfAttack,
     TurnStartSelf, TurnEndSelf, OnAmuletTick, OnAmuletExpire, Aura,
-    TrapEnemyMinionAttacks, TrapHeroAttacked, OnPlaySpell, HeroPower,
+    TrapEnemyMinionAttacks, TrapHeroAttacked, OnPlaySpell, HeroPower, TrapMinionSummoned,
 }
 
 public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }
@@ -21,7 +21,7 @@ public enum ZoneFilter { Board, Hand, Deck, Graveyard, SpellZone, Anywhere }
 public enum Pool { SpellsCastThisGame, DeadMinionsThisGame }
 public enum Pick { Random, LowestCost, Chosen, HandOrder }
 public enum Scope { Friendly, Enemy, Both }
-public enum DiscoverThen { AddCopyToHand, AddToHand, Summon }
+public enum DiscoverThen { AddCopyToHand, AddToHand, Summon, SummonCopy, ShuffleCopiesIntoDeck }
 
 public enum ActionOp
 {
@@ -57,6 +57,8 @@ public sealed class SelectorDef
     public string? Tribe { get; init; }
     public Keyword? Keyword { get; init; }
     public string? CardName { get; init; }
+    public string? ExcludeCardName { get; init; }
+    public bool? NormalMinion { get; init; }
     public string? NameContains { get; init; }
     public int? CostGte { get; init; }
     public int? CostLte { get; init; }
@@ -66,6 +68,7 @@ public sealed class SelectorDef
 
 public sealed class ConditionDef
 {
+    public bool ElementalChain { get; init; }
     public SelectorDef? Has { get; init; }
     public ConditionDef? Not { get; init; }
     public List<ConditionDef>? All { get; init; }

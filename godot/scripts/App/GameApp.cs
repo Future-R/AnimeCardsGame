@@ -73,9 +73,12 @@ public static class GameApp
                 continue;
             texts.Add(FileAccess.GetFileAsString($"{cardsDir}/{f}"));
         }
-        // 安卓 APK 封包兜底：若目录枚举为空则直接读取 set1.json
-        if (texts.Count == 0 && FileAccess.FileExists("res://data/cards/set1.json"))
-            texts.Add(FileAccess.GetFileAsString("res://data/cards/set1.json"));
+        // 安卓 APK 封包兜底：目录枚举不可用时读取连续编号卡池。
+        if (texts.Count == 0)
+        {
+            for (int set = 1; FileAccess.FileExists($"res://data/cards/set{set}.json"); set++)
+                texts.Add(FileAccess.GetFileAsString($"res://data/cards/set{set}.json"));
+        }
 
         return CardDatabase.Load(texts, FileAccess.GetFileAsString("res://data/heroes.json"));
     }

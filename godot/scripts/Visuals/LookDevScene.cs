@@ -16,7 +16,7 @@ public partial class LookDevScene : Node3D
     private static readonly Dictionary<Keyword, string> KeywordGlossary = new()
     {
         [Keyword.Taunt] = "嘲讽：敌人必须先攻击具有嘲讽的随从",
-        [Keyword.DivineShield] = "圣盾：抵消下一次受到的伤害",
+        [Keyword.DivineShield] = "屏障：抵消下一次受到的伤害",
         [Keyword.Rush] = "突袭：召唤当回合可攻击随从",
         [Keyword.Charge] = "冲锋：召唤当回合可攻击任意目标",
         [Keyword.Windfury] = "风怒：每回合可攻击两次",
@@ -227,7 +227,7 @@ public partial class LookDevScene : Node3D
         heroActor.Position = new Vector3(0f, 0.030f, -3.58f);
         _actorsRoot.AddChild(heroActor);
 
-        // 2. 三个随从 1:1 正方形立牌（Z = -0.85f：嘲讽黑黄护盾栗子球、爆裂 12/12 圣盾青眼白龙、传说金边黑魔术师）
+        // 2. 三个随从 1:1 正方形立牌（Z = -0.85f：嘲讽黑黄护盾栗子球、爆裂 12/12 屏障青眼白龙、传说金边黑魔术师）
         var m0 = AcrylicActors.CreateMinionStandee(kuriboh, StudioMaterials.TeamACyan, enableRefraction);
         m0.Position = new Vector3(-2.05f, 0.030f, -0.85f);
         _actorsRoot.AddChild(m0);

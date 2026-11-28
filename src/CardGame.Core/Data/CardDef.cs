@@ -8,7 +8,7 @@ public enum SpellKind { Normal, Trap, Amulet }
 public enum Rarity { Common, Rare, Epic, Legendary }
 
 /// <summary>引擎内建的静态关键词（不走 DSL）。</summary>
-public enum Keyword { Taunt, DivineShield, Rush, Charge, Windfury, Tradeable, Echo, Immune }
+public enum Keyword { Taunt, DivineShield, Rush, Charge, Windfury, Tradeable, Echo, Immune, Stealth, Deathtouch, Lifesteal }
 
 /// <summary>卡牌静态定义，对应 godot/data/cards/setN.json 中的一项。只读数据，运行时不修改。</summary>
 public sealed class CardDef
@@ -29,6 +29,10 @@ public sealed class CardDef
     public int? Burst { get; init; }
     public int? Overload { get; init; }
     public int? SpellDamage { get; init; }
+    public int CostPerHandCard { get; init; }
+    public List<string> FusionMaterials { get; init; } = new();
+    [JsonIgnore]
+    public bool IsFusion => FusionMaterials.Count > 0;
     public string Text { get; init; } = "";
     public string Art { get; init; } = "";
     public string ArtSource { get; init; } = "";

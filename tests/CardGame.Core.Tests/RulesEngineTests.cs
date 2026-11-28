@@ -33,7 +33,7 @@ public class RulesEngineTests
 
     private static List<string> BuildStandardDeck(CardDatabase db, int seed = 1)
     {
-        var pool = db.All.Where(c => c.Collectible).ToList();
+        var pool = db.All.Where(c => c.Collectible && !c.IsFusion).ToList();
         var rng = new DeterministicRng((ulong)seed);
         var deck = new List<string>(30);
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);

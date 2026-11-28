@@ -514,18 +514,23 @@ public static class AcrylicActors
         return root;
     }
 
-    public static Node3D CreateTrapTile(CardDef trapCard, Color teamColor)
+    public static Node3D CreateTrapTile(CardDef trapCard, Color teamColor, bool showOwnerArt = false)
     {
         var root = new Node3D { Name = $"Trap_{trapCard.Id}" };
 
-        var printBack = new MeshInstance3D
+        Texture2D? ownerTex = showOwnerArt && !string.IsNullOrEmpty(trapCard.Art) ? LoadCardArt(trapCard.Art) : null;
+        Material faceMat = ownerTex != null
+            ? StudioMaterials.CreateSquareArtMaterial(ownerTex, new Color("2B223C"))
+            : StudioMaterials.CreatePopCardBackMaterial(StudioMaterials.TeamBMagenta, StudioMaterials.PopYellow);
+
+        var printFace = new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(0.98f, 0.98f) },
             RotationDegrees = new Vector3(-90f, 0f, 0f),
             Position = new Vector3(0f, 0.052f, 0f),
-            MaterialOverride = StudioMaterials.CreatePopCardBackMaterial(StudioMaterials.TeamBMagenta, StudioMaterials.PopYellow),
+            MaterialOverride = faceMat,
         };
-        root.AddChild(printBack);
+        root.AddChild(printFace);
 
         var shell = new MeshInstance3D
         {
@@ -534,8 +539,17 @@ public static class AcrylicActors
             Position = new Vector3(0f, 0.045f, 0f),
         };
         shell.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateClearAcrylicFace(false));
-        shell.SetSurfaceOverrideMaterial(1, StudioMaterials.CreateAcrylicEdge(Rarity.Epic));
+        shell.SetSurfaceOverrideMaterial(1, StudioMaterials.CreateAcrylicEdge(showOwnerArt ? Rarity.Rare : Rarity.Epic));
         root.AddChild(shell);
+
+        // 己方盖放陷阱右上角保留醒目「陷」圆标，既能一眼辨认具体卡图，又能与直立护符清晰区分
+        if (showOwnerArt)
+        {
+            var badgeRig = new Node3D { Position = new Vector3(+0.42f, 0.14f, -0.42f), RotationDegrees = new Vector3(-52f, 0f, 0f) };
+            root.AddChild(badgeRig);
+            AddPopDiscBadge(badgeRig, "陷", Vector3.Zero, radius: 0.19f,
+                fillColor: StudioMaterials.TeamBMagenta, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 5);
+        }
 
         AttachPickArea(root, trapCard, new Vector3(1.14f, 0.22f, 1.14f), new Vector3(0f, 0.08f, 0f));
         return root;

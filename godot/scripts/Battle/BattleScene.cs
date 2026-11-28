@@ -67,7 +67,7 @@ public partial class BattleScene : Node3D
     // 3D 舞台节点
     private WorldEnvironment _worldEnv = null!;
     private DirectionalLight3D _keyLight = null!;
-    private ReflectionProbe _probe = null!;
+    private ReflectionProbe? _probe;
     private Node3D _cameraRig = null!;
     private Camera3D _camera = null!;
     private Node3D _boardActors = null!;
@@ -100,6 +100,7 @@ public partial class BattleScene : Node3D
     private ProgressBar _timerBar = null!;
     private PanelContainer _tooltipPanel = null!;
     private Label _tooltipTitle = null!;
+    private Label _tooltipMeta = null!;
     private Label _tooltipBody = null!;
     private Label _tooltipKeywords = null!;
 
@@ -215,7 +216,7 @@ public partial class BattleScene : Node3D
         _evolveAutoConfirmTimer = -1f;
 
         var playerDeck = GameApp.ActiveDeck;
-        var starters = DeckCodec.CreateStarterDecks(_db);
+        var starters = GameApp.LoadStarterDecks();
         var oppCandidates = starters.Where(d => d.HeroId != playerDeck.HeroId).ToList();
         if (oppCandidates.Count == 0) oppCandidates = starters;
         ulong seed = (ulong)Time.GetTicksUsec() ^ 0x9E3779B97F4A7C15UL;
@@ -384,6 +385,41 @@ public partial class BattleScene : Node3D
 
             RebuildAllVisuals();
         }
+        else if (mode == "m7_showcase")
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                if (s.Players[0].MinionSlots[i] != 0) s.GetEntity(s.Players[0].MinionSlots[i]).Zone = Zone.Removed;
+                if (s.Players[1].MinionSlots[i] != 0) s.GetEntity(s.Players[1].MinionSlots[i]).Zone = Zone.Removed;
+                s.Players[0].MinionSlots[i] = 0;
+                s.Players[1].MinionSlots[i] = 0;
+            }
+            var cannon = _session.Engine.CreateCardEntity(s, _db.FindByName("加农炮兵")!, 0, Zone.Board);
+            cannon.SlotIndex = 1;
+            s.Players[0].MinionSlots[1] = cannon.Id;
+
+            var bewd = _session.Engine.CreateCardEntity(s, _db.FindByName("青眼白龙")!, 0, Zone.Board);
+            bewd.SlotIndex = 2;
+            s.Players[0].MinionSlots[2] = bewd.Id;
+
+            var trap0 = _session.Engine.CreateCardEntity(s, _db.FindByName("炸裂装甲")!, 0, Zone.SpellZone);
+            trap0.SlotIndex = 1;
+            s.Players[0].SpellSlots[1] = trap0.Id;
+
+            var trap1 = _session.Engine.CreateCardEntity(s, _db.FindByName("落穴")!, 0, Zone.SpellZone);
+            trap1.SlotIndex = 2;
+            s.Players[0].SpellSlots[2] = trap1.Id;
+
+            var enemyTrap = _session.Engine.CreateCardEntity(s, _db.FindByName("落穴")!, 1, Zone.SpellZone);
+            enemyTrap.SlotIndex = 2;
+            s.Players[1].SpellSlots[2] = enemyTrap.Id;
+
+            var doriado = _session.Engine.CreateCardEntity(s, _db.FindByName("多莉雅德")!, 1, Zone.Board);
+            doriado.SlotIndex = 2;
+            s.Players[1].MinionSlots[2] = doriado.Id;
+
+            RebuildAllVisuals();
+        }
         else if (mode == "new_keywords")
         {
             for (int i = 0; i < 5; i++)
@@ -501,8 +537,8 @@ public partial class BattleScene : Node3D
         _keyLight = new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-58f, -24f, 0f),
-            LightColor = new Color(1.0f, 0.99f, 0.96f),
-            LightEnergy = 1.05f,
+            LightColor = new Color(1.0f, 0.99f, 0.97f),
+            LightEnergy = 0.66f,
             ShadowEnabled = true,
             ShadowBlur = 1.6f,
             DirectionalShadowMaxDistance = 42f,
@@ -512,15 +548,15 @@ public partial class BattleScene : Node3D
         AddChild(new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-36f, 54f, 0f),
-            LightColor = new Color(0.82f, 0.95f, 1.0f),
-            LightEnergy = 0.42f,
+            LightColor = new Color(0.84f, 0.94f, 1.0f),
+            LightEnergy = 0.20f,
         });
 
         AddChild(new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-34f, 160f, 0f),
-            LightColor = new Color(1.0f, 0.86f, 0.92f),
-            LightEnergy = 0.55f,
+            LightColor = new Color(1.0f, 0.88f, 0.93f),
+            LightEnergy = 0.24f,
         });
 
         _cameraRig = new Node3D
@@ -622,15 +658,19 @@ public partial class BattleScene : Node3D
             MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.TeamACyan),
         });
 
-        _probe = new ReflectionProbe
+        // 移动端 Mobile Vulkan 渲染器禁用 ReflectionProbe（防止盒投影烘焙异常产生巨型黑圆块）
+        if (!OS.HasFeature("mobile"))
         {
-            Position = new Vector3(0f, 3.0f, 0f),
-            Size = new Vector3(22f, 10f, 16f),
-            UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
-            Intensity = 0.72f,
-            BoxProjection = true,
-        };
-        AddChild(_probe);
+            _probe = new ReflectionProbe
+            {
+                Position = new Vector3(0f, 3.0f, 0f),
+                Size = new Vector3(22f, 10f, 16f),
+                UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
+                Intensity = 0.28f,
+                BoxProjection = false,
+            };
+            AddChild(_probe);
+        }
 
         _boardActors = new Node3D { Name = "BoardActors" };
         AddChild(_boardActors);
@@ -778,10 +818,15 @@ public partial class BattleScene : Node3D
         AddChild(hud);
 
         float safeX = GameApp.GetHorizontalSafeInset(GetViewport());
+        bool isMobile = OS.HasFeature("mobile");
+        float hudScale = isMobile ? 1.28f : 1.0f;
 
         var menuBtn = MainMenu.MakePopActionBtn("≡ 菜单", StudioMaterials.InkBlack, Colors.White, StudioMaterials.TeamACyan, height: 54f, fontSize: 23);
         menuBtn.AnchorLeft = 1f; menuBtn.AnchorRight = 1f;
-        menuBtn.OffsetLeft = -(156f + safeX); menuBtn.OffsetTop = 20f; menuBtn.OffsetRight = -(24f + safeX); menuBtn.OffsetBottom = 74f;
+        menuBtn.OffsetLeft = -(Mathf.Round(156f * hudScale) + safeX);
+        menuBtn.OffsetTop = 20f;
+        menuBtn.OffsetRight = -(24f + safeX);
+        menuBtn.OffsetBottom = 20f + Mathf.Round(54f * hudScale);
         menuBtn.Pressed += () =>
         {
             SoundManager.Play(this, SfxId.UiClick);
@@ -795,7 +840,10 @@ public partial class BattleScene : Node3D
         var endBox = new VBoxContainer
         {
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -(202f + safeX), OffsetTop = -48f, OffsetRight = -(24f + safeX), OffsetBottom = 42f,
+            OffsetLeft = -(Mathf.Round(202f * hudScale) + safeX),
+            OffsetTop = -Mathf.Round(48f * hudScale),
+            OffsetRight = -(24f + safeX),
+            OffsetBottom = Mathf.Round(42f * hudScale),
         };
         endBox.AddThemeConstantOverride("separation", 6);
         hud.AddChild(endBox);
@@ -809,7 +857,7 @@ public partial class BattleScene : Node3D
             MinValue = 0, MaxValue = 100, Value = 100,
             ShowPercentage = false,
             Visible = false, // 默认仅联机开启时显示
-            CustomMinimumSize = new Vector2(0f, 12f),
+            CustomMinimumSize = new Vector2(0f, isMobile ? 15f : 12f),
         };
         _timerBar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = StudioMaterials.InkBlack, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6 });
         _timerBar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = StudioMaterials.TeamACyan, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6 });
@@ -818,7 +866,10 @@ public partial class BattleScene : Node3D
         var manaRow = new HBoxContainer
         {
             AnchorLeft = 1f, AnchorRight = 1f, AnchorTop = 1f, AnchorBottom = 1f,
-            OffsetLeft = -(450f + safeX), OffsetTop = -86f, OffsetRight = -(24f + safeX), OffsetBottom = -22f,
+            OffsetLeft = -(Mathf.Round(450f * hudScale) + safeX),
+            OffsetTop = -Mathf.Round(86f * hudScale),
+            OffsetRight = -(24f + safeX),
+            OffsetBottom = -22f,
             Alignment = BoxContainer.AlignmentMode.End,
         };
         manaRow.AddThemeConstantOverride("separation", 12);
@@ -834,7 +885,7 @@ public partial class BattleScene : Node3D
         };
         manaRow.AddChild(_burstToggleBtn);
 
-        var manaPanel = new PanelContainer { CustomMinimumSize = new Vector2(210f, 60f) };
+        var manaPanel = new PanelContainer { CustomMinimumSize = new Vector2(Mathf.Round(210f * hudScale), Mathf.Round(60f * hudScale)) };
         manaPanel.AddThemeStyleboxOverride("panel", MakePopBox(StudioMaterials.InkBlack, StudioMaterials.PopBlue));
         manaRow.AddChild(manaPanel);
 
@@ -845,7 +896,7 @@ public partial class BattleScene : Node3D
             VerticalAlignment = VerticalAlignment.Center,
         };
         _manaLabel.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _manaLabel.AddThemeFontSizeOverride("font_size", 26);
+        _manaLabel.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(26 * (isMobile ? 1.18f : 1.0f)));
         _manaLabel.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
         manaPanel.AddChild(_manaLabel);
 
@@ -867,6 +918,11 @@ public partial class BattleScene : Node3D
         _tooltipTitle.AddThemeFontSizeOverride("font_size", 26);
         _tooltipTitle.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
         tipBox.AddChild(_tooltipTitle);
+
+        _tooltipMeta = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(330f, 0f) };
+        _tooltipMeta.AddThemeFontSizeOverride("font_size", 20);
+        _tooltipMeta.AddThemeColorOverride("font_color", new Color("A8E6FF"));
+        tipBox.AddChild(_tooltipMeta);
 
         _tooltipBody = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(330f, 0f) };
         _tooltipBody.AddThemeFontSizeOverride("font_size", 23);
@@ -1055,7 +1111,7 @@ public partial class BattleScene : Node3D
     private static Button CreateFusionPickerCard(CardDef card, string caption, float artSize, bool selected)
     {
         var btn = new Button { CustomMinimumSize = new Vector2(artSize + 32f, artSize + 70f), FocusMode = Control.FocusModeEnum.None,
-            TooltipText = card.Name + (card.IsFusion ? $"\n{string.Join(" + ", card.FusionMaterials)}" : "") + (card.Text.Length > 0 ? $"\n{card.Text}" : "") };
+            TooltipText = card.Name + (card.IsFusion ? $"\n{card.FormatFusionRecipe()}" : "") + (card.Text.Length > 0 ? $"\n{card.Text}" : "") };
         var style = MakePopBox(StudioMaterials.InkBlack, selected ? StudioMaterials.PopYellow : StudioMaterials.TeamACyan, pad: 8);
         btn.AddThemeStyleboxOverride("normal", style);
         btn.AddThemeStyleboxOverride("hover", style);
@@ -1695,7 +1751,7 @@ public partial class BattleScene : Node3D
                 var sEnt = st.GetEntity(s0Id);
                 var sDef = eng.GetCardDef(sEnt.CardId);
                 var node = sDef.SpellKind == SpellKind.Trap
-                    ? AcrylicActors.CreateTrapTile(sDef, StudioMaterials.TeamACyan)
+                    ? AcrylicActors.CreateTrapTile(sDef, StudioMaterials.TeamACyan, showOwnerArt: true)
                     : AcrylicActors.CreateAmuletStandee(sDef, StudioMaterials.TeamACyan, refract, sEnt.Durability);
                 node.Position = new Vector3(SlotX(slot), 0.025f, PlayerSpellZ);
                 RegisterEntityNode(sEnt.Id, node);
@@ -3263,6 +3319,10 @@ public partial class BattleScene : Node3D
         {
             var entity = _session.State.TryGetEntity(picked.EntityId);
             _tooltipTitle.Text = card.Name;
+            string metaText = BuildCardMetaLine(card, entity);
+            _tooltipMeta.Text = metaText;
+            _tooltipMeta.Visible = metaText.Length > 0;
+
             var descriptions = new List<string>();
             if (card.Text.Length > 0) descriptions.Add(card.Text);
             if (entity != null)
@@ -3297,6 +3357,68 @@ public partial class BattleScene : Node3D
         }
     }
 
+    private string BuildCardMetaLine(CardDef card, Entity? entity)
+    {
+        if (card.Id.StartsWith("DECK_", StringComparison.Ordinal)
+            || card.Id.StartsWith("GRAVE_", StringComparison.Ordinal)
+            || card.Id.StartsWith("EXTRA_", StringComparison.Ordinal))
+            return "";
+        if (card.Id == "HIDDEN")
+            return "陷阱 · 盖放中";
+        if (card.Id.EndsWith("_HP", StringComparison.Ordinal))
+            return card.Cost > 0 ? $"{card.Cost}费 · 英雄技能" : "被动 · 英雄技能";
+        if (card.Type == CardType.Hero)
+            return "英雄 · 传说";
+
+        var parts = new List<string>();
+        int cost = entity != null ? _session.Engine.GetCost(_session.State, entity) : card.Cost;
+        parts.Add($"{cost}费");
+        parts.Add(FormatRarityZh(card.Rarity));
+
+        string kindLabel = card.Type == CardType.Minion
+            ? (card.IsFusion ? "融合随从" : "随从")
+            : card.SpellKind switch
+            {
+                SpellKind.Trap => "陷阱",
+                SpellKind.Amulet => "护符",
+                _ => "法术",
+            };
+        parts.Add(kindLabel);
+
+        if (card.Tribes.Count > 0)
+            parts.Add(string.Join(" / ", card.Tribes.Select(FormatTribeZh)));
+
+        return string.Join(" · ", parts);
+    }
+
+    public static string FormatRarityZh(Rarity r) => r switch
+    {
+        Rarity.Common => "普通",
+        Rarity.Rare => "稀有",
+        Rarity.Epic => "史诗",
+        Rarity.Legendary => "传说",
+        _ => r.ToString(),
+    };
+
+    public static string FormatTribeZh(string tribe) => tribe switch
+    {
+        "Dragon" => "龙",
+        "Spellcaster" => "魔法使",
+        "Warrior" => "战士",
+        "Mech" or "Machine" => "机械",
+        "Demon" or "Fiend" => "恶魔",
+        "Beast" => "野兽",
+        "Undead" or "Zombie" => "亡灵",
+        "Dinosaur" => "恐龙",
+        "Psychic" => "超能",
+        "Aquatic" or "Aqua" => "水生",
+        "Elemental" => "元素",
+        "Rock" => "岩石",
+        "Reptile" => "爬虫",
+        "Divine" => "神",
+        _ => tribe,
+    };
+
     private void ApplyQuality(QualityTier tier)
     {
         _worldEnv.Environment = StudioMaterials.CreateStudioEnvironment(tier);
@@ -3313,7 +3435,11 @@ public partial class BattleScene : Node3D
             QualityTier.Medium => Viewport.Msaa.Msaa2X,
             _ => Viewport.Msaa.Disabled,
         };
-        _probe.UpdateMode = ReflectionProbe.UpdateModeEnum.Once;
+        if (_probe != null)
+        {
+            _probe.Visible = tier == QualityTier.High;
+            _probe.UpdateMode = ReflectionProbe.UpdateModeEnum.Once;
+        }
     }
 
     private static StyleBoxFlat MakePopBox(Color bg, Color border, int pad = 16) => new()

@@ -69,6 +69,14 @@ public sealed class CardDatabase
                 if (c.Type != CardType.Minion) Err("融合牌必须是随从");
                 foreach (var material in c.FusionMaterials)
                     if (FindByName(material) is not { Type: CardType.Minion }) Err($"融合素材不存在或不是随从：{material}");
+                foreach (var rule in c.FusionRules)
+                {
+                    if (rule.Count <= 0) Err("融合素材规则 count 必须大于 0");
+                    if (!string.IsNullOrEmpty(rule.CardName) && FindByName(rule.CardName) is not { Type: CardType.Minion })
+                        Err($"融合素材不存在或不是随从：{rule.CardName}");
+                    if (!string.IsNullOrEmpty(rule.Tribe) && !KnownTribes.Contains(rule.Tribe))
+                        Err($"融合素材规则未知种族：{rule.Tribe}");
+                }
             }
             if (c.Type == CardType.Spell)
             {

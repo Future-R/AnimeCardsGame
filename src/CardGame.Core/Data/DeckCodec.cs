@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 
 namespace CardGame.Core.Data;
 
@@ -135,6 +136,33 @@ public static class DeckCodec
         }
     }
 
+    /// <summary>从 JSON 文本加载预组卡组列表；若 JSON 为空或无效则回退到内置预组。</summary>
+    public static List<DeckDefinition> LoadStarterDecks(CardDatabase db, string? starterDecksJson)
+    {
+        if (!string.IsNullOrWhiteSpace(starterDecksJson))
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<List<DeckDefinition>>(starterDecksJson, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true,
+                    ReadCommentHandling = JsonCommentHandling.Skip,
+                    AllowTrailingCommas = true,
+                });
+                if (parsed is { Count: > 0 })
+                {
+                    var valid = parsed.Where(d => ValidateDeck(db, d).Count == 0).ToList();
+                    if (valid.Count > 0) return valid;
+                }
+            }
+            catch
+            {
+                // 回退到内置预组
+            }
+        }
+        return CreateStarterDecks(db);
+    }
+
     /// <summary>生成三套开箱即玩的 30 张主题预组卡组（海马濑人 / 武藤游戏 / 城之内克也，经 AI 循环对弈平衡调优）。</summary>
     public static List<DeckDefinition> CreateStarterDecks(CardDatabase db)
     {
@@ -154,7 +182,7 @@ public static class DeckCodec
                 },
                 extraEntries: new (string Name, int Count)[]
                 {
-                    ("乘龙的飞龙", 2),
+                    ("乘龙的飞龙", 2), ("青眼究极龙", 1),
                 }),
 
             BuildCountedDeck(db, "黑魔导秘术", "H-YUGI",

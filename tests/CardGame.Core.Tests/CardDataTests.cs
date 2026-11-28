@@ -31,7 +31,7 @@ public class CardDataTests
     [Fact]
     public void Set1_HasExpectedCards()
     {
-        Assert.Equal(36, Db.Value.All.Count(c => c.Set == "S1" && c.Collectible));
+        Assert.Equal(82, Db.Value.All.Count(c => c.Set == "S1" && c.Collectible));
         Assert.Equal(3, Db.Value.Heroes.Count);
         Assert.Contains(Db.Value.Heroes, h => h.Id == "H-JOEY" && h.Name == "城之内克也" && h.HeroPower.Passive);
     }

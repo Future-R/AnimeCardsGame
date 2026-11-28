@@ -195,11 +195,11 @@ public class Set1CardsAndAiTests
         Assert.Equal(1, state.Players[0].MinionSlots.Count(id => id != 0));
         Assert.Single(state.Players[0].Hand); // 另一张高费龙仍留在手牌
 
-        // 真红眼黑龙登场：造成 3 点伤害
+        // 真红眼黑龙登场：造成 6 点伤害
         state.Players[0].Mana = 10;
         var redEyes = GiveHand(engine, state, 0, "真红眼黑龙");
         engine.Apply(state, new PlayCardCmd(0, redEyes.Id, SlotIndex: 2, TargetId: state.Players[1].HeroEntityId));
-        Assert.Equal(27, engine.GetHealth(state, state.GetEntity(state.Players[1].HeroEntityId)));
+        Assert.Equal(24, engine.GetHealth(state, state.GetEntity(state.Players[1].HeroEntityId)));
 
         // 毁灭之爆裂疾风弹：控制龙随从时对所有敌人造成 1+2=3 点伤害
         var enemyAxe = PutBoard(engine, state, 1, "巨斧袭击者", 0);
@@ -207,7 +207,7 @@ public class Set1CardsAndAiTests
         state.Players[0].Mana = 10;
         engine.Apply(state, new PlayCardCmd(0, stream.Id));
         Assert.Equal(1, engine.GetHealth(state, enemyAxe));
-        Assert.Equal(24, engine.GetHealth(state, state.GetEntity(state.Players[1].HeroEntityId)));
+        Assert.Equal(21, engine.GetHealth(state, state.GetEntity(state.Players[1].HeroEntityId)));
 
         // 海马侠攻击后抽一张龙牌
         var deckDragon = GiveDeck(engine, state, 0, "电气尾龙");

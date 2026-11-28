@@ -19,7 +19,7 @@ public static class StudioMaterials
     public static readonly Color PopBlue = new("0077FF");
     public static readonly Color PopGreen = new("00E070");
     public static readonly Color IceCyan = new("38ECFF");
-    public static readonly Color StudioBackdrop = new("E6ECF7");
+    public static readonly Color StudioBackdrop = new("DCE4F2");
 
     private static readonly Dictionary<uint, StandardMaterial3D> BadgeFillCache = new();
     private static readonly Dictionary<Rarity, StandardMaterial3D> EdgeCache = new();
@@ -78,10 +78,10 @@ public static class StudioMaterials
 
         var (edgeCol, emitCol, emitEnergy) = rarity switch
         {
-            Rarity.Rare => (new Color(0.00f, 0.85f, 1.00f, 0.82f), new Color("00D8FF"), 0.55f),
-            Rarity.Epic => (new Color(1.00f, 0.16f, 0.78f, 0.82f), new Color("FF2AE0"), 0.55f),
-            Rarity.Legendary => (new Color(1.00f, 0.82f, 0.00f, 0.86f), new Color("FFC800"), 0.62f),
-            _ => (new Color(0.70f, 0.94f, 1.00f, 0.68f), new Color("8CEBFF"), 0.28f),
+            Rarity.Rare => (new Color(0.00f, 0.85f, 1.00f, 0.82f), new Color("00D8FF"), 0.36f),
+            Rarity.Epic => (new Color(1.00f, 0.16f, 0.78f, 0.82f), new Color("FF2AE0"), 0.36f),
+            Rarity.Legendary => (new Color(1.00f, 0.82f, 0.00f, 0.86f), new Color("FFC800"), 0.42f),
+            _ => (new Color(0.70f, 0.94f, 1.00f, 0.68f), new Color("8CEBFF"), 0.18f),
         };
         var mat = new StandardMaterial3D
         {
@@ -196,7 +196,7 @@ public static class StudioMaterials
         var mat = new StandardMaterial3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            AlbedoColor = art != null ? new Color(0.95f, 0.95f, 0.96f) : fallbackColor,
+            AlbedoColor = art != null ? new Color(0.92f, 0.92f, 0.93f) : fallbackColor,
             AlbedoTexture = art,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
             CullMode = BaseMaterial3D.CullModeEnum.Back,
@@ -267,11 +267,11 @@ public static class StudioMaterials
     {
         if (_playmatMaterial != null) return _playmatMaterial;
 
-        const int w = 1024, h = 680;
+        const int w = 1024, h = 512;
         var img = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
-        var baseWhite = new Color("F3F6FC");
-        var cyanDot = new Color("5CE1FF");
-        var pinkDot = new Color("FF7AA8");
+        var baseWhite = new Color("DCE4F2");
+        var cyanDot = new Color("4AD4F5");
+        var pinkDot = new Color("F56B9A");
         var yellowStripe = PopYellow;
         var cyanStripe = TeamACyan;
         var pinkStripe = TeamBMagenta;
@@ -285,40 +285,40 @@ public static class StudioMaterials
                 float nx = (float)x / w;
                 var col = baseWhite;
 
-                if (ny < 0.45f) col = col.Lerp(new Color("FFEAF1"), 0.36f);
-                else if (ny > 0.55f) col = col.Lerp(new Color("E6F7FF"), 0.40f);
+                if (ny < 0.45f) col = col.Lerp(new Color("F5D8E4"), 0.34f);
+                else if (ny > 0.55f) col = col.Lerp(new Color("D2ECFA"), 0.38f);
 
-                const int cell = 22;
+                const int cell = 20;
                 float cx = (x % cell) - cell * 0.5f + 0.5f;
                 float cy = (y % cell) - cell * 0.5f + 0.5f;
                 float dist = Mathf.Sqrt(cx * cx + cy * cy);
 
                 float topIntensity = Mathf.Clamp(1.15f - (nx * 1.35f + ny * 1.55f), 0f, 1f);
                 float botIntensity = Mathf.Clamp(1.15f - ((1f - nx) * 1.35f + (1f - ny) * 1.55f), 0f, 1f);
-                if (topIntensity > 0.05f && dist < topIntensity * 7.8f)
+                if (topIntensity > 0.05f && dist < topIntensity * 7.2f)
                     col = pinkDot;
-                else if (botIntensity > 0.05f && dist < botIntensity * 7.8f)
+                else if (botIntensity > 0.05f && dist < botIntensity * 7.2f)
                     col = cyanDot;
 
                 int sumXY = x + y;
-                if (sumXY < 155) col = pinkStripe;
-                else if (sumXY is >= 155 and < 170) col = ink;
-                else if (sumXY is >= 170 and < 218) col = yellowStripe;
-                else if (sumXY is >= 218 and < 230) col = ink;
+                if (sumXY < 135) col = pinkStripe;
+                else if (sumXY is >= 135 and < 148) col = ink;
+                else if (sumXY is >= 148 and < 190) col = yellowStripe;
+                else if (sumXY is >= 190 and < 200) col = ink;
 
                 int revSum = (w - 1 - x) + (h - 1 - y);
-                if (revSum < 155) col = cyanStripe;
-                else if (revSum is >= 155 and < 170) col = ink;
-                else if (revSum is >= 170 and < 218) col = yellowStripe;
-                else if (revSum is >= 218 and < 230) col = ink;
+                if (revSum < 135) col = cyanStripe;
+                else if (revSum is >= 135 and < 148) col = ink;
+                else if (revSum is >= 148 and < 190) col = yellowStripe;
+                else if (revSum is >= 190 and < 200) col = ink;
 
-                if (Mathf.Abs(y - h / 2) <= 3 && ((x / 24) % 2 == 0) && x is > 70 and < w - 70)
-                    col = new Color("9AA8C7");
+                if (Mathf.Abs(y - h / 2) <= 2 && ((x / 24) % 2 == 0) && x is > 70 and < w - 70)
+                    col = new Color("7D8EB0");
 
-                bool frame = (x is >= 16 and <= 23 && y is >= 16 and <= h - 17)
-                    || (x is >= w - 24 and <= w - 17 && y is >= 16 and <= h - 17)
-                    || (y is >= 16 and <= 23 && x is >= 16 and <= w - 17)
-                    || (y is >= h - 24 and <= h - 17 && x is >= 16 and <= w - 17);
+                bool frame = (x is >= 14 and <= 21 && y is >= 12 and <= h - 13)
+                    || (x is >= w - 22 and <= w - 15 && y is >= 12 and <= h - 13)
+                    || (y is >= 12 and <= 19 && x is >= 14 and <= w - 15)
+                    || (y is >= h - 20 and <= h - 13 && x is >= 14 and <= w - 15);
                 if (frame) col = ink;
 
                 img.SetPixel(x, y, col);
@@ -326,15 +326,14 @@ public static class StudioMaterials
         }
         img.GenerateMipmaps();
 
+        // 哑光缎面桌垫：关闭 Clearcoat（消除高光过曝与移动端 Vulkan FP16 反射 NaN 巨型黑块）
         _playmatMaterial = new StandardMaterial3D
         {
             AlbedoTexture = ImageTexture.CreateFromImage(img),
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-            Roughness = 0.22f,
-            MetallicSpecular = 0.35f,
-            ClearcoatEnabled = true,
-            Clearcoat = 0.30f,
-            ClearcoatRoughness = 0.08f,
+            Roughness = 0.56f,
+            MetallicSpecular = 0.16f,
+            ClearcoatEnabled = false,
         };
         return _playmatMaterial;
     }
@@ -370,7 +369,8 @@ public static class StudioMaterials
         if (_cachedStudioSky == null)
         {
             const int w = 256, h = 128;
-            var img = Image.CreateEmpty(w, h, false, Image.Format.Rgbaf);
+            // 使用安全钳位的 Rgba8/Rgbah 柔和摄影棚柔光箱，避免移动端 FP16 HDR 溢出导致黑块与桌面过曝
+            var img = Image.CreateEmpty(w, h, false, Image.Format.Rgbah);
             for (int y = 0; y < h; y++)
             {
                 float v = (y + 0.5f) / h;
@@ -385,22 +385,26 @@ public static class StudioMaterials
                     var dir = new Vector3(sinT * Mathf.Sin(phi), cosT, sinT * Mathf.Cos(phi));
 
                     float hemi = Mathf.Clamp(dir.Y * 0.5f + 0.5f, 0f, 1f);
-                    var col = new Color(0.38f, 0.41f, 0.48f).Lerp(new Color(0.82f, 0.86f, 0.94f), hemi);
+                    var col = new Color(0.32f, 0.35f, 0.42f).Lerp(new Color(0.68f, 0.72f, 0.80f), hemi);
 
                     if (dir.Y > 0.38f)
                     {
-                        float sx = dir.X / Mathf.Max(0.2f, dir.Y);
-                        float sz = (dir.Z + 0.18f) / Mathf.Max(0.2f, dir.Y);
-                        col += new Color(2.8f, 2.85f, 2.95f) * SoftBox(sx, sz, 0.85f, 0.40f, 0.10f);
+                        float sx = dir.X / Mathf.Max(0.25f, dir.Y);
+                        float sz = (dir.Z + 0.18f) / Mathf.Max(0.25f, dir.Y);
+                        col += new Color(1.15f, 1.18f, 1.22f) * SoftBox(sx, sz, 0.85f, 0.40f, 0.14f);
                     }
 
-                    float leftCyan = SoftBox(dir.X + 0.72f, dir.Y - 0.32f, 0.22f, 0.30f, 0.10f) * (dir.Z > -0.2f ? 1f : 0f);
-                    col += new Color(0.9f, 1.8f, 2.4f) * leftCyan;
+                    float leftCyan = SoftBox(dir.X + 0.72f, dir.Y - 0.32f, 0.22f, 0.30f, 0.12f) * (dir.Z > -0.2f ? 1f : 0f);
+                    col += new Color(0.45f, 0.85f, 1.10f) * leftCyan;
 
-                    float rightPink = SoftBox(dir.X - 0.68f, dir.Y - 0.36f, 0.20f, 0.32f, 0.10f) * (dir.Z < 0.2f ? 1f : 0f);
-                    col += new Color(2.3f, 1.1f, 1.7f) * rightPink;
+                    float rightPink = SoftBox(dir.X - 0.68f, dir.Y - 0.36f, 0.20f, 0.32f, 0.12f) * (dir.Z < 0.2f ? 1f : 0f);
+                    col += new Color(1.05f, 0.52f, 0.78f) * rightPink;
 
-                    col.A = 1f;
+                    col = new Color(
+                        Mathf.Clamp(col.R, 0f, 1.55f),
+                        Mathf.Clamp(col.G, 0f, 1.55f),
+                        Mathf.Clamp(col.B, 0f, 1.55f),
+                        1f);
                     img.SetPixel(x, y, col);
                 }
             }
@@ -408,7 +412,7 @@ public static class StudioMaterials
             _cachedStudioSky = new Sky
             {
                 SkyMaterial = new PanoramaSkyMaterial { Panorama = ImageTexture.CreateFromImage(img) },
-                RadianceSize = Sky.RadianceSizeEnum.Size256,
+                RadianceSize = Sky.RadianceSizeEnum.Size128,
             };
         }
 
@@ -418,18 +422,18 @@ public static class StudioMaterials
             BackgroundColor = StudioBackdrop,
             Sky = _cachedStudioSky,
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightSkyContribution = 0.82f,
-            AmbientLightEnergy = 0.80f,
+            AmbientLightSkyContribution = 0.72f,
+            AmbientLightEnergy = 0.48f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
-            TonemapExposure = 0.98f,
+            TonemapExposure = 0.82f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.07f,
-            AdjustmentSaturation = 1.22f,
-            SsaoEnabled = tier == QualityTier.High,
+            AdjustmentContrast = 1.04f,
+            AdjustmentSaturation = 1.12f,
+            SsaoEnabled = tier == QualityTier.High && !OS.HasFeature("mobile"),
             SsaoRadius = 0.35f,
-            SsaoIntensity = 1.20f,
-            SsrEnabled = false, // 关闭无 TAA 下随镜头微晃闪烁的屏幕空间步进反射，由 ReflectionProbe 提供稳定桌面倒影
+            SsaoIntensity = 1.05f,
+            SsrEnabled = false,
             GlowEnabled = false,
         };
     }

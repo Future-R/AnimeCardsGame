@@ -222,7 +222,7 @@ public partial class DeckBuilderScene : Control
         var resetBtn = MainMenu.MakePopActionBtn("重置预组", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 20);
         resetBtn.Pressed += () =>
         {
-            var starters = DeckCodec.CreateStarterDecks(GameApp.Db);
+            var starters = GameApp.LoadStarterDecks();
             var matched = starters.FirstOrDefault(s => s.HeroId == _working.HeroId) ?? starters[0];
             _working = new DeckDefinition
             {

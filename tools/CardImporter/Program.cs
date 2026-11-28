@@ -92,9 +92,10 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
     };
     if (type == "Minion")
     {
+        bool hasOverlayFusionRules = overlay[name] is JsonObject ovCheck && ovCheck.ContainsKey("fusionRules");
         if (fusionMaterials.Count > 0)
             card["fusionMaterials"] = fusionMaterials;
-        else
+        else if (!hasOverlayFusionRules)
         {
             card["attack"] = ParseInt(kv, "攻击", name);
             card["health"] = ParseInt(kv, "生命", name);

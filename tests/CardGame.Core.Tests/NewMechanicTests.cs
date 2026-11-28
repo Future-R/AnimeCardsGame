@@ -96,7 +96,9 @@ public class NewMechanicTests
         Assert.Equal(12, hero.Damage);
         engine.Apply(state, new AttackCmd(0, source.Id, target.Id));
         Assert.Equal(7, hero.Damage);
-        Assert.Equal(Zone.Graveyard, source.Zone);
+        // 逆转的女神自带屏障，反击伤害被屏障抵挡，因此仍留在场上且失去屏障
+        Assert.Equal(Zone.Board, source.Zone);
+        Assert.False(engine.HasKeyword(state, source, KeywordFlags.DivineShield));
 
         var defender = Board(engine, state, 1, "逆转的女神", 1);
         var enemyHero = state.GetEntity(state.Players[1].HeroEntityId);
@@ -376,12 +378,16 @@ public class NewMechanicTests
         Assert.NotNull(engine.Validate(state, new PlayCardCmd(0, mars.Id, TargetId: myProof.Id)));
         Assert.NotNull(engine.Validate(state, new PlayCardCmd(0, coh.Id, TargetId: enemyProof.Id)));
 
-        // 2. 切到敌方武藤游戏回合，验证指向型英雄技能无法选中魔免随从，但可选中普通随从
+        // 2. 随从登场效果（真红眼黑龙造成6点伤害）不受魔免阻挡，可直接击杀5血蓝宝石龙；非指向全体法术（闪电风暴）同样能命中魔免随从
+        var enemyProof2 = Board(engine, state, 1, "青眼白龙", 1);
+        enemyProof2.SummonedThisTurn = false;
+        enemyProof2.Keywords |= KeywordFlags.Spellproof;
+
         var redEyes = engine.CreateCardEntity(state, Db.Value.FindByName("真红眼黑龙")!, 0, Zone.Hand);
         state.Players[0].Hand.Add(redEyes.Id);
-        Assert.Null(engine.Validate(state, new PlayCardCmd(0, redEyes.Id, SlotIndex: 1, TargetId: enemyProof.Id)));
-        engine.Apply(state, new PlayCardCmd(0, redEyes.Id, SlotIndex: 1, TargetId: enemyProof.Id));
-        Assert.Equal(2, engine.GetHealth(state, enemyProof));
+        Assert.Null(engine.Validate(state, new PlayCardCmd(0, redEyes.Id, SlotIndex: 1, TargetId: enemyProof2.Id)));
+        engine.Apply(state, new PlayCardCmd(0, redEyes.Id, SlotIndex: 1, TargetId: enemyProof2.Id));
+        Assert.Equal(3, engine.GetHealth(state, enemyProof2));
 
         Assert.Null(engine.Validate(state, new AttackCmd(0, myProof.Id, enemyProof.Id)));
 
@@ -390,7 +396,7 @@ public class NewMechanicTests
         var storm = engine.CreateCardEntity(state, Db.Value.FindByName("闪电风暴")!, 0, Zone.Hand);
         state.Players[0].Hand.Add(storm.Id);
         engine.Apply(state, new PlayCardCmd(0, storm.Id));
-        Assert.Equal(Zone.Graveyard, enemyProof.Zone);
+        Assert.Equal(Zone.Graveyard, enemyProof2.Zone);
 
         // 4. 切到敌方武藤游戏回合，验证伤害型英雄技能同样无法点魔免随从，但可点普通随从
         engine.Apply(state, new EndTurnCmd(0));

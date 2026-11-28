@@ -37,8 +37,39 @@ public sealed class CardDef
     /// <summary>是否冻结任何受到该随从伤害的角色（如多莉雅德）。</summary>
     public bool FreezeOnDamage { get; init; }
     public List<string> FusionMaterials { get; init; } = new();
+    /// <summary>条件型融合素材规则（如「3个法力消耗7以上的青眼随从融合」）。</summary>
+    public List<FusionMaterialRule> FusionRules { get; init; } = new();
     [JsonIgnore]
-    public bool IsFusion => FusionMaterials.Count > 0;
+    public bool IsFusion => FusionMaterials.Count > 0 || FusionRules.Count > 0;
+
+    public IReadOnlyList<FusionMaterialRule> GetExpandedFusionSlots()
+    {
+        var slots = new List<FusionMaterialRule>();
+        foreach (var name in FusionMaterials)
+            slots.Add(new FusionMaterialRule { Count = 1, CardName = name });
+        foreach (var rule in FusionRules)
+        {
+            int cnt = Math.Max(1, rule.Count);
+            for (int i = 0; i < cnt; i++)
+                slots.Add(new FusionMaterialRule
+                {
+                    Count = 1,
+                    CardName = rule.CardName,
+                    NameContains = rule.NameContains,
+                    CostGte = rule.CostGte,
+                    CostLte = rule.CostLte,
+                    Tribe = rule.Tribe,
+                });
+        }
+        return slots;
+    }
+
+    public string FormatFusionRecipe()
+    {
+        var parts = new List<string>(FusionMaterials);
+        foreach (var rule in FusionRules) parts.Add(rule.Describe());
+        return string.Join(" + ", parts);
+    }
     public string Text { get; init; } = "";
     public string Art { get; init; } = "";
     public string ArtSource { get; init; } = "";
@@ -48,6 +79,30 @@ public sealed class CardDef
 
     public bool HasTribe(string tribe) => Tribes.Contains(tribe);
     public override string ToString() => $"{Id} {Name}";
+}
+
+/// <summary>融合素材匹配规则（可按精确卡名、名称包含、费用区间、种族筛选场上友方随从）。</summary>
+public sealed class FusionMaterialRule
+{
+    public int Count { get; init; } = 1;
+    public string? CardName { get; init; }
+    public string? NameContains { get; init; }
+    public int? CostGte { get; init; }
+    public int? CostLte { get; init; }
+    public string? Tribe { get; init; }
+
+    public string Describe()
+    {
+        if (!string.IsNullOrEmpty(CardName))
+            return Count > 1 ? $"{Count}×{CardName}" : CardName;
+        var parts = new List<string>();
+        if (CostGte is { } gte) parts.Add($"费用≥{gte}");
+        if (CostLte is { } lte) parts.Add($"费用≤{lte}");
+        if (!string.IsNullOrEmpty(NameContains)) parts.Add($"「{NameContains}」");
+        if (!string.IsNullOrEmpty(Tribe)) parts.Add(Tribe);
+        string desc = parts.Count > 0 ? string.Join("", parts) + "随从" : "任意随从";
+        return Count > 1 ? $"{Count}×{desc}" : desc;
+    }
 }
 
 public sealed class HeroPowerDef

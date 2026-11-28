@@ -214,14 +214,20 @@ public partial class MainMenu : Control
 
     public static Button MakePopActionBtn(string text, Color bg, Color fg, Color border, float height = 58f, int fontSize = 25)
     {
+        float mobileScale = OS.HasFeature("mobile") ? 1.22f : 1.0f;
+        float finalHeight = Mathf.Round(height * mobileScale);
+        int finalFontSize = Mathf.RoundToInt(fontSize * (OS.HasFeature("mobile") ? 1.15f : 1.0f));
+        int hPad = OS.HasFeature("mobile") ? 22 : 18;
+        int vPad = OS.HasFeature("mobile") ? 11 : 8;
+
         var btn = new Button
         {
             Text = text,
-            CustomMinimumSize = new Vector2(0f, height),
+            CustomMinimumSize = new Vector2(0f, finalHeight),
             FocusMode = FocusModeEnum.None,
         };
         btn.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        btn.AddThemeFontSizeOverride("font_size", fontSize);
+        btn.AddThemeFontSizeOverride("font_size", finalFontSize);
         btn.AddThemeColorOverride("font_color", fg);
         btn.AddThemeColorOverride("font_hover_color", fg);
         btn.AddThemeColorOverride("font_pressed_color", fg);
@@ -233,7 +239,7 @@ public partial class MainMenu : Control
             BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 4,
             CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14,
             CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
-            ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 8, ContentMarginBottom = 8,
+            ContentMarginLeft = hPad, ContentMarginRight = hPad, ContentMarginTop = vPad, ContentMarginBottom = vPad,
         };
         var hover = (StyleBoxFlat)normal.Duplicate();
         hover.BgColor = bg.Lightened(0.06f);

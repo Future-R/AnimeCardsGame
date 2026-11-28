@@ -11,14 +11,10 @@ if (args.Contains("--verify", StringComparer.OrdinalIgnoreCase))
 {
     var cards = repo.LoadAllCards();
     Console.WriteLine($"[CardEditor Verify] 已加载卡牌总数：{cards.Count}（含衍生物 {cards.Count(c => !c.Collectible)} 张）");
-    string nextS2 = repo.NextCardId("S2");
-    Console.WriteLine($"[CardEditor Verify] 下一个 S2 可分配 ID：{nextS2}");
+    string nextS1 = repo.NextCardId("S1");
+    Console.WriteLine($"[CardEditor Verify] 下一个 S1 可分配 ID：{nextS1}");
 
-    string heroesJson = File.ReadAllText(repo.HeroesPath);
-    var setFiles = Directory.GetFiles(repo.DataCardsDir, "*.json")
-        .Where(f => !f.EndsWith(".effects.json", StringComparison.OrdinalIgnoreCase))
-        .OrderBy(f => f, StringComparer.Ordinal);
-    var db = CardDatabase.Load(setFiles.Select(File.ReadAllText), heroesJson);
+    var db = repo.LoadDatabase();
     var errs = db.Validate();
     if (errs.Count > 0)
     {
@@ -26,6 +22,22 @@ if (args.Contains("--verify", StringComparer.OrdinalIgnoreCase))
         return 1;
     }
     Console.WriteLine($"[CardEditor Verify] CardDatabase 语义校验通过（0 错误，英雄 {db.Heroes.Count} 名）。");
+
+    var decks = repo.LoadDecks();
+    Console.WriteLine($"[CardEditor Verify] 已加载预组卡组 {decks.Count} 套：{string.Join(" / ", decks.Select(d => d.Name))}");
+    foreach (var d in decks)
+    {
+        var derr = DeckCodec.ValidateDeck(db, d);
+        if (derr.Count > 0)
+        {
+            Console.Error.WriteLine($"[卡组校验失败] {d.Name}: {string.Join("；", derr)}");
+            return 1;
+        }
+    }
+
+    var smoke = BalanceRunner.Run(db, decks, new StressTestRequest(Mode: "round_robin", GamesPerPair: 4, Seed: 1001UL));
+    Console.WriteLine($"[CardEditor Verify] 压测自检：{smoke.TotalGames} 局，错误={smoke.Errors}，确定性={(smoke.DeterminismPassed ? "通过" : "失败")}，耗时 {smoke.ElapsedMs}ms");
+    if (smoke.Errors > 0 || !smoke.DeterminismPassed) return 1;
     return 0;
 }
 
@@ -127,6 +139,57 @@ app.MapDelete("/api/cards/{id}", (string id) =>
     return ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false, errors });
 });
 
+app.MapGet("/api/heroes", () =>
+{
+    var db = repo.LoadDatabase();
+    return Results.Ok(db.Heroes);
+});
+
+app.MapGet("/api/decks", () =>
+{
+    var db = repo.LoadDatabase();
+    var decks = repo.LoadDecks();
+    var items = decks.Select((d, idx) => new
+    {
+        index = idx,
+        deck = d,
+        code = DeckCodec.Encode(d),
+        errors = DeckCodec.ValidateDeck(db, d),
+    });
+    return Results.Ok(items);
+});
+
+app.MapPost("/api/decks", (List<DeckDefinition> decks) =>
+{
+    var (ok, errors) = repo.SaveDecks(decks);
+    return ok ? Results.Ok(new { ok = true, count = decks.Count }) : Results.BadRequest(new { ok = false, errors });
+});
+
+app.MapPost("/api/decks/reset", () =>
+{
+    var decks = repo.ResetStarterDecks();
+    return Results.Ok(new { ok = true, count = decks.Count });
+});
+
+app.MapPost("/api/decks/decode", (DeckCodeRequest body) =>
+{
+    var db = repo.LoadDatabase();
+    bool ok = DeckCodec.TryDecode(db, body.Code ?? "", out var deck, out var err);
+    return ok && deck != null
+        ? Results.Ok(new { ok = true, deck })
+        : Results.BadRequest(new { ok = false, error = err ?? "卡组码解析失败" });
+});
+
+app.MapPost("/api/stress-test", (StressTestRequest body) =>
+{
+    var db = repo.LoadDatabase();
+    var decks = repo.LoadDecks();
+    if (decks.Count == 0)
+        return Results.BadRequest(new { ok = false, error = "没有可用于压测的卡组" });
+    var report = BalanceRunner.Run(db, decks, body);
+    return Results.Ok(report);
+});
+
 app.Lifetime.ApplicationStarted.Register(() =>
 {
     Console.WriteLine($"====================================================");
@@ -170,3 +233,4 @@ static void OpenStandaloneWindow(string url)
 }
 
 public sealed record UrlArtRequest(string Url);
+public sealed record DeckCodeRequest(string Code);

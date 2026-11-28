@@ -633,9 +633,10 @@ public sealed class GameEngine
         var fusion = state.GetEntity(cmd.EntityId);
         var definition = GetCardDef(fusion.CardId);
         if (!definition.IsFusion || definition.Type != CardType.Minion) return "该牌不是融合随从";
-        if (cmd.MaterialIds == null || cmd.MaterialIds.Length != definition.FusionMaterials.Count) return "融合素材数量不符";
-        var remaining = new List<string>(definition.FusionMaterials);
+        var slots = definition.GetExpandedFusionSlots();
+        if (cmd.MaterialIds == null || cmd.MaterialIds.Length != slots.Count) return "融合素材数量不符";
         var used = new HashSet<int>();
+        var materials = new List<Entity>(slots.Count);
         foreach (int id in cmd.MaterialIds)
         {
             if (!used.Add(id)) return "不能重复使用同一个融合素材";
@@ -644,8 +645,9 @@ public sealed class GameEngine
                 return "融合素材必须是你场上存活的随从";
             if (material.SlotIndex < 0 || material.SlotIndex >= p.MinionSlots.Length || p.MinionSlots[material.SlotIndex] != id)
                 return "融合素材不在随从槽位中";
-            if (!remaining.Remove(GetCardDef(material.CardId).Name)) return "融合素材不符合条件";
+            materials.Add(material);
         }
+        if (!CanAssignFusionMaterials(state, materials, slots, 0, 0)) return "融合素材不符合条件";
         if (cmd.SlotIndex < 0 || cmd.SlotIndex >= p.MinionSlots.Length) return "必须选择合法随从槽位";
         int occupant = p.MinionSlots[cmd.SlotIndex];
         if (occupant != 0 && !used.Contains(occupant)) return "该随从槽位未被融合素材腾空";
@@ -663,6 +665,36 @@ public sealed class GameEngine
         else if (cmd.TargetId != 0) return "该融合随从不需要指定目标";
         return null;
     }
+
+    private bool MatchesFusionSlot(GameState state, Entity material, FusionMaterialRule slot)
+    {
+        var def = GetCardDef(material.CardId);
+        if (def.Type != CardType.Minion) return false;
+        if (!string.IsNullOrEmpty(slot.CardName) && def.Name != slot.CardName) return false;
+        if (!string.IsNullOrEmpty(slot.NameContains) && !def.Name.Contains(slot.NameContains, StringComparison.Ordinal)) return false;
+        if (slot.CostGte is { } gte && GetCost(state, material) < gte) return false;
+        if (slot.CostLte is { } lte && GetCost(state, material) > lte) return false;
+        if (!string.IsNullOrEmpty(slot.Tribe) && !def.HasTribe(slot.Tribe)) return false;
+        return true;
+    }
+
+    private bool CanAssignFusionMaterials(GameState state, IReadOnlyList<Entity> materials, IReadOnlyList<FusionMaterialRule> slots, int slotIndex, int usedMask)
+    {
+        if (slotIndex == slots.Count) return true;
+        var slot = slots[slotIndex];
+        for (int i = 0; i < materials.Count; i++)
+        {
+            if ((usedMask & (1 << i)) != 0) continue;
+            if (!MatchesFusionSlot(state, materials[i], slot)) continue;
+            if (CanAssignFusionMaterials(state, materials, slots, slotIndex + 1, usedMask | (1 << i)))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool FusionSlotEquals(FusionMaterialRule a, FusionMaterialRule b) =>
+        a.CardName == b.CardName && a.NameContains == b.NameContains
+        && a.CostGte == b.CostGte && a.CostLte == b.CostLte && a.Tribe == b.Tribe;
 
     private IReadOnlyList<EffectDef> GetFusionEffects(GameState state, Entity fusion, IReadOnlyList<int> materialIds)
     {
@@ -782,7 +814,7 @@ public sealed class GameEngine
         foreach (int id in p.ExtraDeck)
         {
             var definition = GetCardDef(state.GetEntity(id).CardId);
-            AddFusionCommands(state, p, id, definition.FusionMaterials, 0, new List<int>(), list);
+            AddFusionCommands(state, p, id, definition.GetExpandedFusionSlots(), 0, new List<int>(), list);
         }
 
         // 1. 手牌：出牌（含槽位、目标、抉择、爆裂）与交易
@@ -868,7 +900,7 @@ public sealed class GameEngine
         return list;
     }
 
-    private void AddFusionCommands(GameState state, PlayerState player, int fusionId, IReadOnlyList<string> requirements, int index, List<int> materialIds, List<GameCommand> commands)
+    private void AddFusionCommands(GameState state, PlayerState player, int fusionId, IReadOnlyList<FusionMaterialRule> requirements, int index, List<int> materialIds, List<GameCommand> commands)
     {
         if (index == requirements.Count)
         {
@@ -894,11 +926,11 @@ public sealed class GameEngine
             int id = player.MinionSlots[slot];
             if (id == 0 || materialIds.Contains(id)) continue;
             var entity = state.GetEntity(id);
-            if (GetCardDef(entity.CardId).Name != requirements[index]) continue;
-            // 相同素材的排列只枚举一次，保持所有不同素材组合都可选择。
+            if (!MatchesFusionSlot(state, entity, requirements[index])) continue;
+            // 相同素材条件的排列只枚举一次，保持所有不同素材组合都可选择。
             bool duplicateOrder = false;
             for (int earlier = 0; earlier < index; earlier++)
-                if (requirements[earlier] == requirements[index] && materialIds[earlier] > id) duplicateOrder = true;
+                if (FusionSlotEquals(requirements[earlier], requirements[index]) && materialIds[earlier] > id) duplicateOrder = true;
             if (duplicateOrder) continue;
             materialIds.Add(id);
             AddFusionCommands(state, player, fusionId, requirements, index + 1, materialIds, commands);

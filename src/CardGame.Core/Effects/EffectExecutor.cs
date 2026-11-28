@@ -1239,6 +1239,24 @@ public sealed class EffectExecutor
                 break;
             }
 
+            case "CannonSoldier":
+            {
+                // 登场：消灭一个友方随从，对敌方英雄造成4点伤害。
+                var target = state.TryGetEntity(qa.ChosenTargetId);
+                if (target == null || target.Zone != Zone.Board || target.OwnerSeat != owner.Seat || target.Id == qa.SourceEntityId)
+                    break;
+
+                target.IsDestroyed = true;
+                events.Add(new DestroyedEvt(target.Id));
+                EnqueueScriptActions(state, qa, new ActionDef
+                {
+                    Op = ActionOp.Damage,
+                    Amount = 4,
+                    Target = new SelectorDef { Who = Who.All, Side = Side.Enemy, Kind = TargetKind.Hero },
+                });
+                break;
+            }
+
             case "TradeIn":
             {
                 var target = state.TryGetEntity(qa.ChosenTargetId);

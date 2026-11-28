@@ -13,7 +13,7 @@ public sealed class EditableCardDto
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
-    public string Set { get; set; } = "S2";
+    public string Set { get; set; } = "S1";
     public CardType Type { get; set; } = CardType.Minion;
     public SpellKind? SpellKind { get; set; }
     public int? Durability { get; set; }
@@ -34,6 +34,7 @@ public sealed class EditableCardDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FreezeOnDamage { get; set; }
     public List<string> FusionMaterials { get; set; } = new();
+    public List<FusionMaterialRule> FusionRules { get; set; } = new();
     public string Text { get; set; } = "";
     public string Art { get; set; } = "";
     public string ArtSource { get; set; } = "";
@@ -78,6 +79,7 @@ public sealed class CardRepository
     public string DocsCardsDir => Path.Combine(RepoRoot, "docs", "cards");
     public string DataCardsDir => Path.Combine(RepoRoot, "godot", "data", "cards");
     public string HeroesPath => Path.Combine(RepoRoot, "godot", "data", "heroes.json");
+    public string StarterDecksPath => Path.Combine(RepoRoot, "godot", "data", "starter_decks.json");
     public string ArtDir => Path.Combine(RepoRoot, "godot", "assets", "cards");
     public string DefaultRushDuelDir { get; }
 
@@ -96,6 +98,66 @@ public sealed class CardRepository
                 if (File.Exists(Path.Combine(dir.FullName, "AnimeCardsGame.sln"))) return dir.FullName;
         }
         throw new InvalidOperationException("找不到仓库根目录（AnimeCardsGame.sln）");
+    }
+
+    public CardDatabase LoadDatabase()
+    {
+        lock (_sync)
+        {
+            string? heroesJson = File.Exists(HeroesPath) ? File.ReadAllText(HeroesPath) : null;
+            return CardDatabase.Load(GetSetJsonFiles().Select(File.ReadAllText), heroesJson);
+        }
+    }
+
+    public List<DeckDefinition> LoadDecks()
+    {
+        lock (_sync)
+        {
+            var db = LoadDatabase();
+            if (File.Exists(StarterDecksPath))
+            {
+                string json = File.ReadAllText(StarterDecksPath);
+                var loaded = DeckCodec.LoadStarterDecks(db, json);
+                if (loaded.Count > 0) return loaded;
+            }
+            var defaults = DeckCodec.CreateStarterDecks(db);
+            File.WriteAllText(StarterDecksPath, JsonSerializer.Serialize(defaults, PrettyJson) + "\n", new UTF8Encoding(false));
+            return defaults;
+        }
+    }
+
+    public (bool Ok, List<string> Errors) SaveDecks(List<DeckDefinition> decks)
+    {
+        lock (_sync)
+        {
+            if (decks == null || decks.Count == 0)
+                return (false, new List<string> { "至少保留 1 套卡组" });
+
+            var db = LoadDatabase();
+            var errors = new List<string>();
+            for (int i = 0; i < decks.Count; i++)
+            {
+                var d = decks[i];
+                d.Name = string.IsNullOrWhiteSpace(d.Name) ? $"卡组 {i + 1}" : d.Name.Trim();
+                var dErrs = DeckCodec.ValidateDeck(db, d);
+                foreach (var e in dErrs) errors.Add($"[{d.Name}] {e}");
+            }
+            if (errors.Count > 0) return (false, errors);
+
+            File.WriteAllText(StarterDecksPath, JsonSerializer.Serialize(decks, PrettyJson) + "\n", new UTF8Encoding(false));
+            return (true, errors);
+        }
+    }
+
+    public List<DeckDefinition> ResetStarterDecks()
+    {
+        lock (_sync)
+        {
+            var db = LoadDatabase();
+            var defaults = DeckCodec.CreateStarterDecks(db);
+            File.WriteAllText(StarterDecksPath, JsonSerializer.Serialize(defaults, PrettyJson) + "\n", new UTF8Encoding(false));
+            return defaults;
+        }
     }
 
     public List<EditableCardDto> LoadAllCards()
@@ -231,7 +293,8 @@ public sealed class CardRepository
         foreach (var c in cards.Where(c => c.Collectible))
         {
             bool hasEffects = c.Effects is { Count: > 0 };
-            bool hasExtra = c.CostPerHandCard != 0 || c.CostPerEnemyMinionLead != 0 || c.FreezeOnDamage || !string.IsNullOrEmpty(c.Script);
+            bool hasFusionRules = c.FusionRules is { Count: > 0 };
+            bool hasExtra = c.CostPerHandCard != 0 || c.CostPerEnemyMinionLead != 0 || c.FreezeOnDamage || hasFusionRules || !string.IsNullOrEmpty(c.Script);
 
             // 检查静态关键词与导入器从文本自动提取的结果是否一致；若手动附加了额外关键词，也写入覆盖层
             var autoKw = ExtractStaticKeywordsFromText(c.Text);
@@ -243,6 +306,7 @@ public sealed class CardRepository
             if (c.CostPerHandCard != 0) entry["costPerHandCard"] = c.CostPerHandCard;
             if (c.CostPerEnemyMinionLead != 0) entry["costPerEnemyMinionLead"] = c.CostPerEnemyMinionLead;
             if (c.FreezeOnDamage) entry["freezeOnDamage"] = true;
+            if (hasFusionRules) entry["fusionRules"] = JsonSerializer.SerializeToNode(c.FusionRules, PrettyJson);
             if (!string.IsNullOrEmpty(c.Script)) entry["script"] = c.Script;
             if (kwDiffers) entry["keywords"] = JsonSerializer.SerializeToNode(c.Keywords, PrettyJson);
             if (hasEffects) entry["effects"] = JsonSerializer.SerializeToNode(c.Effects, PrettyJson);
@@ -277,6 +341,10 @@ public sealed class CardRepository
                 if (c.FusionMaterials.Count > 0)
                 {
                     sb.AppendLine($"融合：{string.Join("+", c.FusionMaterials.Select(m => $"[{m}]"))}");
+                }
+                else if (c.FusionRules.Count > 0)
+                {
+                    sb.AppendLine($"融合：{string.Join("+", c.FusionRules.Select(r => r.Describe()))}");
                 }
                 else
                 {
@@ -323,6 +391,7 @@ public sealed class CardRepository
             .Replace("嘲讽", "守护", StringComparison.Ordinal);
         c.ArtSource = (c.ArtSource ?? "").Trim();
         c.FusionMaterials = (c.FusionMaterials ?? new()).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToList();
+        c.FusionRules = (c.FusionRules ?? new()).Where(r => r != null && r.Count > 0).ToList();
         c.Tribes = (c.Tribes ?? new()).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.Ordinal).ToList();
         c.Keywords = (c.Keywords ?? new()).Distinct().ToList();
 
@@ -331,6 +400,7 @@ public sealed class CardRepository
             c.Attack = null;
             c.Health = null;
             c.FusionMaterials.Clear();
+            c.FusionRules.Clear();
             c.SpellKind ??= SpellKind.Normal;
             if (c.SpellKind != SpellKind.Amulet) c.Durability = null;
             else if ((c.Durability ?? 0) <= 0) c.Durability = 1;
@@ -339,7 +409,7 @@ public sealed class CardRepository
         {
             c.SpellKind = null;
             c.Durability = null;
-            if (c.FusionMaterials.Count > 0)
+            if (c.FusionMaterials.Count > 0 || c.FusionRules.Count > 0)
             {
                 c.Attack = null;
                 c.Health = null;
@@ -366,7 +436,7 @@ public sealed class CardRepository
 
     private static string NormalizeSet(string? s)
     {
-        if (string.IsNullOrWhiteSpace(s)) return "S2";
+        if (string.IsNullOrWhiteSpace(s)) return "S1";
         string u = s.Trim().ToUpperInvariant();
         if (Regex.IsMatch(u, @"^SET(\d+)$")) u = "S" + u[3..];
         return u;

@@ -11,6 +11,8 @@ namespace CardGame.Core.Commands;
 [JsonDerivedType(typeof(PlayCardCmd), "PlayCard")]
 [JsonDerivedType(typeof(FusionSummonCmd), "FusionSummon")]
 [JsonDerivedType(typeof(AttackCmd), "Attack")]
+[JsonDerivedType(typeof(AttachSupportCmd), "AttachSupport")]
+[JsonDerivedType(typeof(DetachSupportCmd), "DetachSupport")]
 [JsonDerivedType(typeof(HeroPowerCmd), "HeroPower")]
 [JsonDerivedType(typeof(TradeCmd), "Trade")]
 [JsonDerivedType(typeof(ChooseCmd), "Choose")]
@@ -32,6 +34,12 @@ public sealed record PlayCardCmd(
     bool UseBurst = false) : GameCommand(Seat);
 
 public sealed record AttackCmd(int Seat, int AttackerId, int TargetId) : GameCommand(Seat);
+
+/// <summary>把场上的协同随从作为后援附着到另一个友方随从。</summary>
+public sealed record AttachSupportCmd(int Seat, int SupporterId, int HostId) : GameCommand(Seat);
+
+/// <summary>取消协同：后援变回随从，SlotIndex=-1 时自动选择最左空槽。</summary>
+public sealed record DetachSupportCmd(int Seat, int SupporterId, int SlotIndex = -1) : GameCommand(Seat);
 
 public sealed record FusionSummonCmd(int Seat, int EntityId, int[] MaterialIds, int SlotIndex = -1, int TargetId = 0, int ChooseIndex = 0) : GameCommand(Seat);
 

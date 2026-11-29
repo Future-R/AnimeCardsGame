@@ -260,7 +260,7 @@ public class RulesEngineTests
         p0.Hand.Add(pot.Id);
         int jinzoTax = Db.Value.FindByName("人造人-念力震慑者")!.Effects[0].Actions[0].Amount!.Base;
         Assert.Equal(Math.Max(0, 2 - 2 + jinzoTax), engine.GetCost(state, pot));
-        Assert.Equal(3, engine.GetSpellDamage(state, 0));
+        Assert.Equal(4, engine.GetSpellDamage(state, 0));
 
         // 4. 回响：打出后生成临时复制，回合结束消失
         pot.Keywords |= KeywordFlags.Echo;

@@ -869,8 +869,8 @@
             "target": {
               "who": "All",
               "side": "Any",
-              "kind": "Card",
-              "zone": "SpellZone",
+              "kind": "Backrow",
+              "zone": "Backrow",
               "excludeSelf": false
             },
             "spell": false,
@@ -1579,8 +1579,8 @@
         "target": {
           "who": "Chosen",
           "side": "Any",
-          "kind": "Card",
-          "zone": "SpellZone",
+          "kind": "Backrow",
+          "zone": "Backrow",
           "excludeSelf": false
         },
         "actions": [
@@ -1724,8 +1724,8 @@
               "who": "Random",
               "count": 1,
               "side": "Enemy",
-              "kind": "Card",
-              "zone": "SpellZone",
+              "kind": "Backrow",
+              "zone": "Backrow",
               "excludeSelf": false
             },
             "spell": false,

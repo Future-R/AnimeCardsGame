@@ -66,8 +66,10 @@ public sealed partial class StyledCard2D : Control
         _preset = preset;
         _baseCost = card.Cost;
         _shownCost = overrideCost ?? card.Cost;
-        _shownAtk = overrideAtk ?? (card.Type == CardType.Minion && !card.IsFusion ? card.Attack : null);
-        _shownHp = overrideHp ?? (card.Type == CardType.Minion && !card.IsFusion ? card.Health : null);
+        _shownAtk = overrideAtk ?? (card.Type == CardType.Minion && !card.IsFusion ? card.Attack
+            : card.IsEquipment ? card.Attack : null);
+        _shownHp = overrideHp ?? (card.Type == CardType.Minion && !card.IsFusion ? card.Health
+            : card.IsEquipment ? card.Durability : null);
         _countBadge = countBadge;
         _stampText = stampText;
         _isSelectedHighlight = isSelectedHighlight;
@@ -97,8 +99,10 @@ public sealed partial class StyledCard2D : Control
         _card = card;
         _baseCost = card.Cost;
         _shownCost = overrideCost ?? card.Cost;
-        _shownAtk = overrideAtk ?? (card.Type == CardType.Minion && !card.IsFusion ? card.Attack : null);
-        _shownHp = overrideHp ?? (card.Type == CardType.Minion && !card.IsFusion ? card.Health : null);
+        _shownAtk = overrideAtk ?? (card.Type == CardType.Minion && !card.IsFusion ? card.Attack
+            : card.IsEquipment ? card.Attack : null);
+        _shownHp = overrideHp ?? (card.Type == CardType.Minion && !card.IsFusion ? card.Health
+            : card.IsEquipment ? card.Durability : null);
         _countBadge = countBadge;
         _stampText = stampText;
         _isSelectedHighlight = isSelectedHighlight;
@@ -520,7 +524,7 @@ public sealed partial class StyledCard2D : Control
             string kindTxt = _card.Type == CardType.Hero ? "英雄"
                 : _card.Id.EndsWith("_HP", StringComparison.Ordinal) ? "技能"
                 : _card.Type == CardType.Minion ? (_card.IsFusion ? "融合" : "随从")
-                : _card.SpellKind switch { SpellKind.Trap => "陷阱", SpellKind.Amulet => $"护符·{_card.Durability}", _ => "法术" };
+                : _card.SpellKind switch { SpellKind.Trap => "陷阱", SpellKind.Amulet => $"护符·{_card.Durability}", SpellKind.Equipment => "装备", _ => "法术" };
             tags.Add((kindTxt, new Color("172033"), new Color("334155"), new Color("CBD5E1")));
         }
 
@@ -533,7 +537,7 @@ public sealed partial class StyledCard2D : Control
         {
             string fallbackTag = _card.IsFusion ? "融合"
                 : _card.Type == CardType.Minion ? ""
-                : _card.SpellKind switch { SpellKind.Trap => "陷阱", SpellKind.Amulet => $"护符{_card.Durability}", _ => "法术" };
+                : _card.SpellKind switch { SpellKind.Trap => "陷阱", SpellKind.Amulet => $"护符{_card.Durability}", SpellKind.Equipment => $"装备{_card.Durability}", _ => "法术" };
             if (fallbackTag.Length > 0)
                 tags.Add((fallbackTag, new Color("172033"), new Color("334155"), new Color("94A3B8")));
         }
@@ -570,8 +574,11 @@ public sealed partial class StyledCard2D : Control
 
             // 攻击力徽章：琥珀金渐变 + 左侧剑芒几何小标
             DrawStatCrest(atkRect, new Color("FBBF24"), new Color("D97706"), isAttack: true, _shownAtk.Value.ToString(), statFont, StudioMaterials.InkBlack, outline: false);
-            // 生命值徽章：绯红宝石渐变 + 左侧心盾几何小标
-            DrawStatCrest(hpRect, new Color("FB7185"), new Color("E11D48"), isAttack: false, _shownHp.Value.ToString(), statFont, Colors.White, outline: true);
+            // 生命/耐久徽章：随从为绯红宝石；装备耐久使用电光青，避免与生命混淆
+            if (_card.IsEquipment)
+                DrawStatCrest(hpRect, new Color("67E8F9"), new Color("0891B2"), isAttack: false, _shownHp.Value.ToString(), statFont, Colors.White, outline: true);
+            else
+                DrawStatCrest(hpRect, new Color("FB7185"), new Color("E11D48"), isAttack: false, _shownHp.Value.ToString(), statFont, Colors.White, outline: true);
         }
     }
 

@@ -82,8 +82,22 @@ public sealed class CardDatabase
             {
                 if (c.SpellKind is null) Err("法术缺少 spellKind");
                 if (c.SpellKind == Data.SpellKind.Amulet && (c.Durability ?? 0) <= 0) Err("护符缺少耐久");
-                if (c.Attack is not null || c.Health is not null) Err("法术不应有攻击/生命");
+                if (c.SpellKind == Data.SpellKind.Equipment)
+                {
+                    if ((c.Attack ?? 0) < 0) Err("装备攻击力不能为负");
+                    if ((c.Durability ?? 0) <= 0) Err("装备缺少耐久");
+                    if (c.Health is not null) Err("装备不应有生命字段（耐久写在 durability）");
+                }
+                else if (c.Attack is not null || c.Health is not null
+                         || (c.Durability is not null && c.SpellKind != Data.SpellKind.Amulet))
+                {
+                    Err("法术不应有攻击/生命/耐久");
+                }
             }
+            if (c.EquipRequireTribe is { } equipTribe && !KnownTribes.Contains(equipTribe))
+                Err($"装备限制未知种族 {equipTribe}");
+            if (c.Synergy?.RequireTribe is { } synergyTribe && !KnownTribes.Contains(synergyTribe))
+                Err($"协同限制未知种族 {synergyTribe}");
             if (c.Burst is <= 0) Err("爆裂值必须为正");
             foreach (var t in c.Tribes)
                 if (!KnownTribes.Contains(t)) Err($"未知种族 {t}");
@@ -134,8 +148,10 @@ public sealed class CardDatabase
                     err("GiveKeyword 缺少 keyword"); break;
                 case ActionOp.Discover when a.From is null || a.Then is null:
                     err("Discover 缺少 from/then"); break;
-                case ActionOp.Summon when a.CardId is null && a.From is null:
-                    err("Summon 缺少 cardId/from"); break;
+                case ActionOp.Summon when a.CardId is null && a.CardName is null && a.From is null:
+                    err("Summon 缺少 cardId/cardName/from"); break;
+                case ActionOp.SwapWithTarget when a.Target is null:
+                    err("SwapWithTarget 缺少 target"); break;
                 case ActionOp.Script when string.IsNullOrEmpty(a.Name):
                     err("Script 缺少 name"); break;
                 case ActionOp.CostModifier when a.Amount is null || a.Scope is null:

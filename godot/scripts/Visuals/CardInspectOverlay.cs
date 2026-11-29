@@ -565,6 +565,14 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             Add("Trap", "陷阱", "盖放在后援槽中（设置的回合不能发动），当对手满足触发条件时自动翻开生效。", StudioMaterials.TeamBMagenta);
         if (card.SpellKind == SpellKind.Amulet)
             Add("Amulet", $"护符{card.Durability}", "回合开始时失去1耐久。失去全部耐久后自身破坏。", StudioMaterials.TeamACyan);
+        if (card.IsEquipment)
+            Add("Equipment", $"装备 {card.Attack}-{card.Durability}",
+                "可由英雄或随从装备。英雄装备后可以攻击，每次攻击失去1耐久；随从装备后获得等量攻击与生命，且不损耗耐久。装备对象离场时装备消灭。装备攻击伤害不受法术伤害影响。",
+                StudioMaterials.TeamACyan);
+        if (card.Synergy != null)
+            Add("Synergy", $"协同{(string.IsNullOrEmpty(card.Synergy.RequireTribe) ? "" : $"·{BattleScene.FormatTribeZh(card.Synergy.RequireTribe)}")}",
+                "场上的协同随从可作为后援附着到友方随从上。宿主被消灭时，后援先代替消灭；你的回合可以取消协同使其变回随从。后援不视为随从。",
+                new Color("34D399"));
 
         if (HasTrig(CardGame.Core.Effects.Trigger.ChooseOne) || allText.Contains("抉择", StringComparison.Ordinal))
             Add("ChooseOne", "抉择", "从手牌或额外卡组进入战场时触发，选择一个选项。", new Color("FBBF24"));

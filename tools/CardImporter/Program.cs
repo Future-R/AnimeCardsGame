@@ -63,8 +63,10 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
     {
         "随从" => "Minion",
         "法术" => "Spell",
+        "装备" => "Spell",
         var t => Warn($"{name}: 未知类型 '{t}'，按随从处理", "Minion"),
     };
+    bool isEquipment = kv.GetValueOrDefault("类型") == "装备";
     string rarity = kv.GetValueOrDefault("稀有") switch
     {
         "普通" => "Common",
@@ -92,14 +94,19 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
     };
     if (type == "Minion")
     {
-        bool hasOverlayFusionRules = overlay[name] is JsonObject ovCheck && ovCheck.ContainsKey("fusionRules");
-        if (fusionMaterials.Count > 0)
-            card["fusionMaterials"] = fusionMaterials;
-        else if (!hasOverlayFusionRules)
-        {
-            card["attack"] = ParseInt(kv, "攻击", name);
-            card["health"] = ParseInt(kv, "生命", name);
-        }
+        bool hasOverlayFusion = overlay[name] is JsonObject ovCheck
+            && (ovCheck.ContainsKey("fusionRules") || ovCheck.ContainsKey("fusionMaterials"));
+        if (fusionMaterials.Count > 0) card["fusionMaterials"] = fusionMaterials;
+        if (kv.ContainsKey("攻击")) card["attack"] = ParseInt(kv, "攻击", name);
+        if (kv.ContainsKey("生命")) card["health"] = ParseInt(kv, "生命", name);
+        if (fusionMaterials.Count == 0 && !hasOverlayFusion && (!kv.ContainsKey("攻击") || !kv.ContainsKey("生命")))
+            warnings.Add($"{name}: 随从缺少攻击/生命");
+    }
+    else if (isEquipment)
+    {
+        card["spellKind"] = "Equipment";
+        card["attack"] = ParseInt(kv, "攻击", name);
+        card["durability"] = ParseInt(kv, "耐久", name);
     }
     else
     {
@@ -126,6 +133,8 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
         var trimmed = seg.Trim();
         if (KeywordMap.TryGetValue(trimmed, out var kw) && !keywords.Any(k => k!.GetValue<string>() == kw))
             keywords.Add(kw);
+        else if (trimmed.StartsWith("协同", StringComparison.Ordinal) && !keywords.Any(k => k!.GetValue<string>() == "Synergy"))
+            keywords.Add("Synergy");
         else if (Regex.Match(trimmed, @"^(\d+)连击$") is { Success: true } ms)
             multiStrike = Math.Max(multiStrike ?? 1, int.Parse(ms.Groups[1].Value));
     }
@@ -136,8 +145,15 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
     if (Regex.Match(text, @"法术伤害\+(\d+)") is { Success: true } sd) card["spellDamage"] = int.Parse(sd.Groups[1].Value);
 
     card["text"] = text;
-    card["art"] = $"res://assets/cards/{cardId}.webp";
-    card["artSource"] = kv.GetValueOrDefault("卡图") ?? "";
+    string artSource = kv.GetValueOrDefault("卡图") ?? "";
+    string artExt = "webp";
+    bool absoluteLocalPng = artSource.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+        && (artSource.StartsWith("C:", StringComparison.OrdinalIgnoreCase)
+            || artSource.StartsWith("D:", StringComparison.OrdinalIgnoreCase)
+            || artSource.StartsWith("/", StringComparison.Ordinal));
+    if (absoluteLocalPng) artExt = "png";
+    card["art"] = $"res://assets/cards/{cardId}.{artExt}";
+    card["artSource"] = artSource;
     card["collectible"] = true;
     card["effects"] = new JsonArray();
 
@@ -178,7 +194,21 @@ if (downloadArt)
         string url = c!["artSource"]?.GetValue<string>() ?? "";
         string id = c["id"]!.GetValue<string>();
         string path = Path.Combine(artDir, $"{id}.webp");
-        if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || File.Exists(path)) continue;
+        if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        {
+            if (File.Exists(url))
+            {
+                string localPath = Path.Combine(artDir, id + Path.GetExtension(url));
+                try
+                {
+                    File.Copy(url, localPath, overwrite: true);
+                    Console.WriteLine($"  复制 {id} -> {Path.GetFileName(localPath)}");
+                }
+                catch (Exception e) { warnings.Add($"{id} 本地卡图复制失败：{e.Message}"); }
+            }
+            continue;
+        }
+        if (File.Exists(path)) continue;
         try
         {
             var bytes = await http.GetByteArrayAsync(url);
@@ -242,5 +272,6 @@ partial class Program
         ["守护"] = "Taunt", ["嘲讽"] = "Taunt", ["圣盾"] = "DivineShield", ["屏障"] = "DivineShield", ["突袭"] = "Rush", ["冲锋"] = "Charge",
         ["风怒"] = "Windfury", ["可交易"] = "Tradeable", ["回响"] = "Echo", ["免疫"] = "Immune",
         ["潜行"] = "Stealth", ["死触"] = "Deathtouch", ["汲取"] = "Lifesteal", ["系命"] = "Lifesteal", ["魔免"] = "Spellproof",
+        ["协同"] = "Synergy",
     };
 }

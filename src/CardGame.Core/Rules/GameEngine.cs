@@ -160,7 +160,7 @@ public sealed class GameEngine
     {
         Zone.Deck or Zone.ExtraDeck => 0,
         Zone.Hand => 1,
-        Zone.Board or Zone.SpellZone => 2,
+        Zone.Board or Zone.SpellZone or Zone.Attached => 2,
         Zone.Graveyard => 3,
         _ => -1,
     };
@@ -266,13 +266,85 @@ public sealed class GameEngine
         if (HasKeyword(state, e, KeywordFlags.Windfury)) max = Math.Max(max, 2);
         for (int i = 0; i < e.Enchantments.Count; i++)
             if (e.Enchantments[i].MultiStrike > max) max = e.Enchantments[i].MultiStrike;
+        if (e.Zone == Zone.Board)
+        {
+            for (int i = 0; i < e.SupportIds.Count; i++)
+            {
+                var support = state.TryGetEntity(e.SupportIds[i]);
+                if (support == null) continue;
+                int ms = GetCardDef(support.CardId).Synergy?.MultiStrike ?? 0;
+                if (ms > max) max = ms;
+            }
+        }
         return max;
+    }
+
+    public Entity? GetEquipment(GameState state, Entity host) =>
+        host.EquipmentId > 0 ? state.TryGetEntity(host.EquipmentId) : null;
+
+    public List<Entity> GetSupports(GameState state, Entity host)
+    {
+        var list = new List<Entity>(host.SupportIds.Count);
+        for (int i = 0; i < host.SupportIds.Count; i++)
+        {
+            var support = state.TryGetEntity(host.SupportIds[i]);
+            if (support != null) list.Add(support);
+        }
+        return list;
+    }
+
+    public bool HasTrample(GameState state, Entity e)
+    {
+        if (e.Zone != Zone.Board) return false;
+        for (int i = 0; i < e.SupportIds.Count; i++)
+        {
+            var support = state.TryGetEntity(e.SupportIds[i]);
+            if (support != null && GetCardDef(support.CardId).Synergy?.Trample == true) return true;
+        }
+        return false;
+    }
+
+    public bool HasIgnoreTaunt(GameState state, Entity e)
+    {
+        if (e.Zone != Zone.Board) return false;
+        for (int i = 0; i < e.SupportIds.Count; i++)
+        {
+            var support = state.TryGetEntity(e.SupportIds[i]);
+            if (support != null && GetCardDef(support.CardId).Synergy?.IgnoreTaunt == true) return true;
+        }
+        return false;
+    }
+
+    public bool HasImmuneWhileAttacking(GameState state, Entity e)
+    {
+        if (e.Zone != Zone.Board) return false;
+        for (int i = 0; i < e.SupportIds.Count; i++)
+        {
+            var support = state.TryGetEntity(e.SupportIds[i]);
+            if (support != null && GetCardDef(support.CardId).Synergy?.ImmuneWhileAttacking == true) return true;
+        }
+        return false;
+    }
+
+    public int GetEquipmentAttackBonus(GameState state, Entity e)
+    {
+        if (e.Zone is not (Zone.Board or Zone.HeroZone) || e.EquipmentId <= 0) return 0;
+        var equipment = state.TryGetEntity(e.EquipmentId);
+        return equipment != null && equipment.Zone == Zone.Attached ? equipment.BaseAtk : 0;
+    }
+
+    public int GetEquipmentHealthBonus(GameState state, Entity e)
+    {
+        if (e.Zone != Zone.Board || e.EquipmentId <= 0) return 0;
+        var equipment = state.TryGetEntity(e.EquipmentId);
+        return equipment != null && equipment.Zone == Zone.Attached ? equipment.Durability : 0;
     }
 
     public int GetAttack(GameState state, Entity e)
     {
         int atk = e.BaseAtk;
         for (int i = 0; i < e.Enchantments.Count; i++) atk += e.Enchantments[i].AtkDelta;
+        atk += GetEquipmentAttackBonus(state, e);
         return Math.Max(0, atk);
     }
 
@@ -280,6 +352,7 @@ public sealed class GameEngine
     {
         int hp = e.BaseHp;
         for (int i = 0; i < e.Enchantments.Count; i++) hp += e.Enchantments[i].HpDelta;
+        hp += GetEquipmentHealthBonus(state, e);
         return Math.Max(0, hp);
     }
 
@@ -290,6 +363,26 @@ public sealed class GameEngine
         if ((e.Keywords & flag) != 0) return true;
         for (int i = 0; i < e.Enchantments.Count; i++)
             if ((e.Enchantments[i].GrantedKeywords & flag) != 0) return true;
+
+        if (e.Zone is Zone.Board or Zone.HeroZone && e.EquipmentId > 0)
+        {
+            var equipment = state.TryGetEntity(e.EquipmentId);
+            if (equipment != null && equipment.Zone == Zone.Attached
+                && (equipment.Keywords & flag) != 0) return true;
+        }
+
+        if (e.Zone == Zone.Board && flag != KeywordFlags.Synergy)
+        {
+            for (int i = 0; i < e.SupportIds.Count; i++)
+            {
+                var support = state.TryGetEntity(e.SupportIds[i]);
+                if (support == null) continue;
+                var grant = GetCardDef(support.CardId).Synergy?.GrantKeywords;
+                if (grant == null) continue;
+                for (int k = 0; k < grant.Count; k++)
+                    if (grant[k].ToFlag() == flag) return true;
+            }
+        }
         return false;
     }
 
@@ -502,6 +595,8 @@ public sealed class GameEngine
             PlayCardCmd play => ValidatePlayCard(state, p, play),
             FusionSummonCmd fusion => ValidateFusionSummon(state, p, fusion),
             AttackCmd atk => ValidateAttack(state, p, atk),
+            AttachSupportCmd attach => ValidateAttachSupport(state, p, attach),
+            DetachSupportCmd detach => ValidateDetachSupport(state, p, detach),
             TradeCmd tr => ValidateTrade(state, p, tr),
             HeroPowerCmd hp => ValidateHeroPower(state, p, hp),
             _ => "当前阶段不允许该操作",
@@ -564,7 +659,30 @@ public sealed class GameEngine
         }
         else if (def.Type == CardType.Spell)
         {
-            if (def.SpellKind is SpellKind.Trap or SpellKind.Amulet)
+            if (def.IsEquipment)
+            {
+                if (cmd.SlotIndex >= 0) return "装备不占用随从或法术槽位";
+                var host = state.TryGetEntity(cmd.TargetId);
+                if (host == null) return "必须选择一个英雄或随从作为装备对象";
+                if (host.OwnerSeat != p.Seat) return "只能装备给友方英雄或随从";
+                if (host.Zone == Zone.HeroZone)
+                {
+                    if (!def.CanEquipHero) return "该装备不能由英雄装备";
+                    if (def.EquipRequireTribe != null) return "该装备只能由指定种族的随从装备";
+                    if (GetHealth(state, host) <= 0) return "英雄已阵亡";
+                }
+                else if (host.Zone == Zone.Board)
+                {
+                    if (host.IsDestroyed || GetHealth(state, host) <= 0) return "装备对象已阵亡";
+                    if (def.EquipRequireTribe is { } tribe && !GetCardDef(host.CardId).HasTribe(tribe))
+                        return "装备对象不满足种族限制";
+                }
+                else
+                {
+                    return "装备对象必须是场上的英雄或随从";
+                }
+            }
+            else if (def.SpellKind is SpellKind.Trap or SpellKind.Amulet)
             {
                 if (cmd.SlotIndex < 0 || cmd.SlotIndex >= p.SpellSlots.Length) return "陷阱/护符必须选择合法法术槽位";
                 if (p.SpellSlots[cmd.SlotIndex] != 0) return "该法术槽位已被占用";
@@ -600,19 +718,26 @@ public sealed class GameEngine
     private string? ValidateAttack(GameState state, PlayerState p, AttackCmd cmd)
     {
         var attacker = state.TryGetEntity(cmd.AttackerId);
-        if (attacker == null || attacker.OwnerSeat != p.Seat || attacker.Zone != Zone.Board)
-            return "攻击者不是你场上的随从";
+        if (attacker == null || attacker.OwnerSeat != p.Seat || attacker.Zone is not (Zone.Board or Zone.HeroZone))
+            return "攻击者不是你场上的随从或英雄";
+
+        bool isHero = attacker.Zone == Zone.HeroZone;
+        if (isHero && attacker.Id != p.HeroEntityId) return "无效的英雄攻击者";
 
         if (attacker.IsFrozen) return "被冻结的角色不能攻击";
-        if (GetAttack(state, attacker) <= 0) return "攻击力为 0 不能攻击";
+        if (GetAttack(state, attacker) <= 0)
+            return isHero ? "英雄没有可攻击的装备" : "攻击力为 0 不能攻击";
 
         int maxAttacks = GetMaxAttacks(state, attacker);
         if (attacker.AttacksThisTurn >= maxAttacks) return "本回合攻击次数已用尽";
 
-        bool hasCharge = HasKeyword(state, attacker, KeywordFlags.Charge);
-        bool hasRush = HasKeyword(state, attacker, KeywordFlags.Rush);
-        if (attacker.SummonedThisTurn && !hasCharge && !hasRush)
-            return "本回合召唤的随从尚不能攻击";
+        if (!isHero)
+        {
+            bool hasCharge = HasKeyword(state, attacker, KeywordFlags.Charge);
+            bool hasRush = HasKeyword(state, attacker, KeywordFlags.Rush);
+            if (attacker.SummonedThisTurn && !hasCharge && !hasRush)
+                return "本回合召唤的随从尚不能攻击";
+        }
 
         var target = state.TryGetEntity(cmd.TargetId);
         if (target == null) return "攻击目标不存在";
@@ -623,12 +748,60 @@ public sealed class GameEngine
         if (HasKeyword(state, target, KeywordFlags.Immune)) return "免疫角色不能作为攻击目标";
         if (HasKeyword(state, target, KeywordFlags.Stealth)) return "潜行随从不能作为攻击目标";
 
-        if (attacker.SummonedThisTurn && hasRush && !hasCharge && target.Zone == Zone.HeroZone)
-            return "突袭随从在召唤当回合不能攻击英雄";
+        if (!isHero)
+        {
+            bool hasCharge = HasKeyword(state, attacker, KeywordFlags.Charge);
+            bool hasRush = HasKeyword(state, attacker, KeywordFlags.Rush);
+            if (attacker.SummonedThisTurn && hasRush && !hasCharge && target.Zone == Zone.HeroZone)
+                return "突袭随从在召唤当回合不能攻击英雄";
+        }
 
-        if (!IsEffectiveTaunt(state, target) && HasAnyBlockingTaunt(state, p.Team, targetOwner.Seat))
+        if (!HasIgnoreTaunt(state, attacker) && !IsEffectiveTaunt(state, target) && HasAnyBlockingTaunt(state, p.Team, targetOwner.Seat))
             return "必须先攻击具有守护的随从";
 
+        return null;
+    }
+
+    private string? ValidateAttachSupport(GameState state, PlayerState p, AttachSupportCmd cmd)
+    {
+        var supporter = state.TryGetEntity(cmd.SupporterId);
+        if (supporter == null || supporter.OwnerSeat != p.Seat || supporter.Zone != Zone.Board)
+            return "协同随从不在你场上";
+        if (!HasKeyword(state, supporter, KeywordFlags.Synergy))
+            return "该随从没有协同";
+        if (GetCardDef(supporter.CardId).Synergy == null)
+            return "该随从没有可授予的协同效果";
+        if (supporter.IsDestroyed || GetHealth(state, supporter) <= 0) return "协同随从已阵亡";
+
+        var host = state.TryGetEntity(cmd.HostId);
+        if (host == null || host.OwnerSeat != p.Seat || host.Zone != Zone.Board)
+            return "宿主必须是你场上的随从";
+        if (host.Id == supporter.Id) return "不能附着到自己身上";
+        if (host.IsDestroyed || GetHealth(state, host) <= 0) return "宿主已阵亡";
+
+        var synergy = GetCardDef(supporter.CardId).Synergy;
+        if (synergy?.RequireTribe is { } tribe && !GetCardDef(host.CardId).HasTribe(tribe))
+            return "宿主不满足协同的种族要求";
+
+        return null;
+    }
+
+    private string? ValidateDetachSupport(GameState state, PlayerState p, DetachSupportCmd cmd)
+    {
+        var supporter = state.TryGetEntity(cmd.SupporterId);
+        if (supporter == null || supporter.OwnerSeat != p.Seat || supporter.Zone != Zone.Attached
+            || supporter.AttachmentKind != AttachmentKind.Support)
+            return "该牌不是你的后援";
+
+        if (cmd.SlotIndex >= 0)
+        {
+            if (cmd.SlotIndex >= p.MinionSlots.Length) return "无效随从槽位";
+            if (p.MinionSlots[cmd.SlotIndex] != 0) return "该随从槽位已被占用";
+        }
+        else if (EffectExecutor.FindSummonSlot(p) < 0)
+        {
+            return "随从区已满，无法取消协同";
+        }
         return null;
     }
 
@@ -851,6 +1024,17 @@ public sealed class GameEngine
                             }
                         }
                     }
+                    else if (def.IsEquipment)
+                    {
+                        var equipTargets = new List<int> { p.HeroEntityId };
+                        for (int slot = 0; slot < p.MinionSlots.Length; slot++)
+                            if (p.MinionSlots[slot] != 0) equipTargets.Add(p.MinionSlots[slot]);
+                        for (int ti = 0; ti < equipTargets.Count; ti++)
+                        {
+                            var cmd = new PlayCardCmd(seat, eid, TargetId: equipTargets[ti], ChooseIndex: ci, UseBurst: burst);
+                            if (Validate(state, cmd) == null) list.Add(cmd);
+                        }
+                    }
                     else if (def.SpellKind is SpellKind.Trap or SpellKind.Amulet)
                     {
                         for (int slot = 0; slot < p.SpellSlots.Length; slot++)
@@ -877,7 +1061,7 @@ public sealed class GameEngine
             if (Validate(state, trade) == null) list.Add(trade);
         }
 
-        // 2. 随从攻击
+        // 2. 随从与英雄攻击
         var enemyTargets = CollectPotentialEnemyTargets(state, p.Team);
         for (int slot = 0; slot < p.MinionSlots.Length; slot++)
         {
@@ -887,6 +1071,38 @@ public sealed class GameEngine
             {
                 var cmd = new AttackCmd(seat, mid, enemyTargets[ti]);
                 if (Validate(state, cmd) == null) list.Add(cmd);
+            }
+        }
+        for (int ti = 0; ti < enemyTargets.Count; ti++)
+        {
+            var heroAttack = new AttackCmd(seat, p.HeroEntityId, enemyTargets[ti]);
+            if (Validate(state, heroAttack) == null) list.Add(heroAttack);
+        }
+
+        // 2.5 协同附着 / 取消协同
+        for (int slot = 0; slot < p.MinionSlots.Length; slot++)
+        {
+            int sid = p.MinionSlots[slot];
+            if (sid == 0) continue;
+            var supporter = state.GetEntity(sid);
+            if (!HasKeyword(state, supporter, KeywordFlags.Synergy)) continue;
+            for (int hostSlot = 0; hostSlot < p.MinionSlots.Length; hostSlot++)
+            {
+                int hid = p.MinionSlots[hostSlot];
+                if (hid == 0) continue;
+                var attach = new AttachSupportCmd(seat, sid, hid);
+                if (Validate(state, attach) == null) list.Add(attach);
+            }
+        }
+        for (int slot = 0; slot < p.MinionSlots.Length; slot++)
+        {
+            int hid = p.MinionSlots[slot];
+            if (hid == 0) continue;
+            var host = state.GetEntity(hid);
+            for (int si = 0; si < host.SupportIds.Count; si++)
+            {
+                var detach = new DetachSupportCmd(seat, host.SupportIds[si]);
+                if (Validate(state, detach) == null) list.Add(detach);
             }
         }
 
@@ -1009,6 +1225,16 @@ public sealed class GameEngine
                 Effects.RunQueue(state, events);
                 break;
 
+            case AttachSupportCmd attach:
+                ExecuteAttachSupport(state, p, attach, events);
+                Effects.RunQueue(state, events);
+                break;
+
+            case DetachSupportCmd detach:
+                ExecuteDetachSupport(state, p, detach, events);
+                Effects.RunQueue(state, events);
+                break;
+
             case TradeCmd tr:
                 ExecuteTrade(state, p, tr, events);
                 Effects.RunQueue(state, events);
@@ -1109,6 +1335,18 @@ public sealed class GameEngine
                 m.AttacksThisTurn = 0;
             }
 
+            var heroEnt = state.GetEntity(p.HeroEntityId);
+            heroEnt.SummonedThisTurn = false;
+            heroEnt.AttacksThisTurn = 0;
+
+            for (int i = 0; i < state.Entities.Count; i++)
+            {
+                var attached = state.Entities[i];
+                if (attached.OwnerSeat != p.Seat || attached.Zone != Zone.Attached) continue;
+                attached.SummonedThisTurn = false;
+                attached.AttacksThisTurn = 0;
+            }
+
             // 护符耐久 -1，触发 OnAmuletTick（及归零时的 OnAmuletExpire）
             for (int slot = 0; slot < p.SpellSlots.Length; slot++)
             {
@@ -1195,7 +1433,21 @@ public sealed class GameEngine
             // 友方施放法术触发（如熟练的黑魔术师，按上场顺序入队）
             EnqueueFriendlySpellTriggers(state, p);
 
-            if (def.SpellKind is SpellKind.Trap or SpellKind.Amulet)
+            if (def.IsEquipment)
+            {
+                var host = state.GetEntity(cmd.TargetId);
+                if (host.EquipmentId > 0)
+                    DestroyEquipment(state, host, events, "替换装备");
+
+                ApplyZoneTransitionRule(state, ent, Zone.Hand, Zone.Attached);
+                ent.AttachmentKind = AttachmentKind.Equipment;
+                ent.AttachedToId = host.Id;
+                ent.SlotIndex = -1;
+                ent.PlayOrder = state.NextPlayOrder++;
+                host.EquipmentId = ent.Id;
+                events.Add(new EquipmentAttachedEvt(p.Seat, ent.Id, def.Id, host.Id));
+            }
+            else if (def.SpellKind is SpellKind.Trap or SpellKind.Amulet)
             {
                 p.SpellSlots[cmd.SlotIndex] = ent.Id;
                 ApplyZoneTransitionRule(state, ent, Zone.Hand, Zone.SpellZone);
@@ -1276,6 +1528,7 @@ public sealed class GameEngine
             var material = state.GetEntity(id);
             int slot = material.SlotIndex;
             player.MinionSlots[slot] = 0;
+            DestroyAttachmentsOnLeave(state, material, events);
             ApplyZoneTransitionRule(state, material, Zone.Board, Zone.Graveyard);
             material.SlotIndex = -1;
             player.Graveyard.Add(material.Id);
@@ -1297,32 +1550,84 @@ public sealed class GameEngine
     private void ExecuteAttack(GameState state, AttackCmd cmd, List<GameEvent> events)
     {
         var attacker = state.GetEntity(cmd.AttackerId);
-        int actualTargetId = cmd.TargetId;
-        attacker.AttacksThisTurn++;
+        ResolveAttack(state, attacker, cmd.TargetId, events, consumeAttack: true);
+    }
+
+    /// <summary>完整攻击结算（含攻击前陷阱、反击、攻击后触发、武器耐久）。</summary>
+    public void ResolveAttack(GameState state, Entity attacker, int targetId, List<GameEvent> events, bool consumeAttack)
+    {
+        if (consumeAttack) attacker.AttacksThisTurn++;
         RemoveKeywordFlag(attacker, KeywordFlags.Stealth);
-        events.Add(new AttackDeclaredEvt(attacker.Id, actualTargetId));
+        attacker.IsAttacking = true;
+        events.Add(new AttackDeclaredEvt(attacker.Id, targetId));
 
-        // 攻击前陷阱结算（魔法筒改目标、神圣防护罩免疫并反伤）
-        Effects.ResolvePreAttackTraps(state, attacker, ref actualTargetId, out bool prevented, events);
-
-        if (!prevented
-            && !attacker.IsDestroyed && GetHealth(state, attacker) > 0 && attacker.Zone == Zone.Board)
+        try
         {
-            var target = state.TryGetEntity(actualTargetId);
-            if (target != null && !target.IsDestroyed && GetHealth(state, target) > 0 && target.Zone is Zone.Board or Zone.HeroZone)
+            // 攻击前陷阱结算（魔法筒改目标、神圣防护罩免疫并反伤）
+            Effects.ResolvePreAttackTraps(state, attacker, ref targetId, out bool prevented, events);
+
+            if (!prevented
+                && !attacker.IsDestroyed && GetHealth(state, attacker) > 0 && attacker.Zone is Zone.Board or Zone.HeroZone)
             {
-                int atkDmg = GetAttack(state, attacker);
-                int counterDmg = target.Zone == Zone.Board ? GetAttack(state, target) : 0;
+                var target = state.TryGetEntity(targetId);
+                if (target != null && !target.IsDestroyed && GetHealth(state, target) > 0 && target.Zone is Zone.Board or Zone.HeroZone)
+                {
+                    int atkDmg = GetAttack(state, attacker);
+                    int counterDmg = target.Zone == Zone.Board ? GetAttack(state, target) : 0;
+                    int excess = 0;
+                    if (target.Zone == Zone.Board && HasTrample(state, attacker)
+                        && !HasKeyword(state, target, KeywordFlags.DivineShield)
+                        && !HasKeyword(state, target, KeywordFlags.Immune))
+                    {
+                        excess = Math.Max(0, atkDmg - (GetHealth(state, target) + target.Armor));
+                    }
 
-                DealDamage(state, target, atkDmg, events, attacker);
-                if (counterDmg > 0)
-                    DealDamage(state, attacker, counterDmg, events, target);
+                    DealDamage(state, target, atkDmg, events, attacker);
+                    if (excess > 0) DealTrampleOverflow(state, attacker, target, excess, events);
 
-                // 攻击后触发（如海马侠：该随从攻击后，抽一张龙牌）
-                var atkDef = GetCardDef(attacker.CardId);
-                Effects.EnqueueEffectsForTrigger(state, GetEffects(state, attacker), Trigger.AfterSelfAttack, attacker.OwnerSeat, attacker.Id, atkDef.Id, chosenTargetId: target.Id);
+                    if (counterDmg > 0 && !HasImmuneWhileAttacking(state, attacker))
+                        DealDamage(state, attacker, counterDmg, events, target);
+
+                    // 攻击后触发（如海马侠：该随从攻击后，抽一张龙牌）
+                    if (attacker.Zone == Zone.Board)
+                    {
+                        var atkDef = GetCardDef(attacker.CardId);
+                        Effects.EnqueueEffectsForTrigger(state, GetEffects(state, attacker), Trigger.AfterSelfAttack, attacker.OwnerSeat, attacker.Id, atkDef.Id, chosenTargetId: target.Id);
+                    }
+                }
             }
         }
+        finally
+        {
+            attacker.IsAttacking = false;
+            ConsumeWeaponDurability(state, attacker, events);
+        }
+    }
+
+    private void DealTrampleOverflow(GameState state, Entity attacker, Entity target, int excess, List<GameEvent> events)
+    {
+        var targetOwner = state.Players[target.OwnerSeat];
+        Entity? enemyHero = null;
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var p = state.Players[s];
+            if (!p.IsAlive || p.Team == state.Players[attacker.OwnerSeat].Team) continue;
+            enemyHero = state.GetEntity(p.HeroEntityId);
+            break;
+        }
+        if (enemyHero != null)
+            DealDamage(state, enemyHero, excess, events, attacker);
+    }
+
+    private void ConsumeWeaponDurability(GameState state, Entity attacker, List<GameEvent> events)
+    {
+        if (attacker.Zone != Zone.HeroZone || attacker.EquipmentId <= 0) return;
+        var equipment = state.TryGetEntity(attacker.EquipmentId);
+        if (equipment == null || equipment.Zone != Zone.Attached) return;
+        equipment.Durability--;
+        events.Add(new EquipmentDurabilityEvt(equipment.Id, equipment.Durability));
+        if (equipment.Durability <= 0)
+            DestroyEquipment(state, attacker, events, "耐久耗尽");
     }
 
     private void ExecuteTrade(GameState state, PlayerState p, TradeCmd cmd, List<GameEvent> events)
@@ -1463,6 +1768,7 @@ public sealed class GameEngine
         ApplyZoneTransitionRule(state, ent, Zone.Deck, Zone.Hand);
         p.Hand.Add(ent.Id);
         events.Add(new CardDrawnEvt(p.Seat, ent.Id, ent.CardId));
+        Effects.OnCardAddedToHand(state, p.Seat, ent.Id, events);
         return ent.Id;
     }
 
@@ -1470,6 +1776,7 @@ public sealed class GameEngine
     {
         if (amount <= 0) return;
         if (HasKeyword(state, target, KeywordFlags.Immune)) return;
+        if (target.IsAttacking && HasImmuneWhileAttacking(state, target)) return;
 
         if (HasKeyword(state, target, KeywordFlags.DivineShield))
         {
@@ -1551,6 +1858,137 @@ public sealed class GameEngine
             e.Enchantments[i].GrantedKeywords &= ~flag;
     }
 
+    // ======================== 装备 / 协同后援 ========================
+
+    /// <summary>消灭宿主身上的装备并触发装备亡语。</summary>
+    public void DestroyEquipment(GameState state, Entity host, List<GameEvent> events, string reason)
+    {
+        if (host.EquipmentId <= 0) return;
+        var equipment = state.TryGetEntity(host.EquipmentId);
+        host.EquipmentId = 0;
+        if (equipment == null) return;
+
+        equipment.AttachedToId = 0;
+        equipment.AttachmentKind = AttachmentKind.None;
+        var owner = state.Players[equipment.OwnerSeat];
+        ApplyZoneTransitionRule(state, equipment, Zone.Attached, Zone.Graveyard);
+        equipment.SlotIndex = -1;
+        owner.Graveyard.Add(equipment.Id);
+        events.Add(new EquipmentDestroyedEvt(equipment.Id, host.Id));
+        if (owner.IsAlive)
+            Effects.EnqueueEffectsForTrigger(state, GetEffects(state, equipment), Trigger.Deathrattle, owner.Seat, equipment.Id, equipment.CardId);
+    }
+
+    /// <summary>消灭一个后援；sacrificed=true 表示代替宿主被消灭。</summary>
+    public void DestroySupport(GameState state, Entity support, List<GameEvent> events, bool sacrificed)
+    {
+        if (support.Zone != Zone.Attached || support.AttachmentKind != AttachmentKind.Support) return;
+        var host = state.TryGetEntity(support.AttachedToId);
+        host?.SupportIds.Remove(support.Id);
+
+        support.AttachedToId = 0;
+        support.AttachmentKind = AttachmentKind.None;
+        var owner = state.Players[support.OwnerSeat];
+        ApplyZoneTransitionRule(state, support, Zone.Attached, Zone.Graveyard);
+        support.SlotIndex = -1;
+        owner.Graveyard.Add(support.Id);
+        if (sacrificed)
+            events.Add(new SupportSacrificedEvt(support.Id, host?.Id ?? 0));
+        else
+            events.Add(new EntityDiedEvt(support.Id, support.CardId, support.OwnerSeat, -1));
+        if (owner.IsAlive)
+            Effects.EnqueueEffectsForTrigger(state, GetEffects(state, support), Trigger.Deathrattle, owner.Seat, support.Id, support.CardId);
+    }
+
+    /// <summary>宿主离场（回手/回卡组/融合/死亡）时，装备与全部后援一并消灭。</summary>
+    public void DestroyAttachmentsOnLeave(GameState state, Entity host, List<GameEvent> events)
+    {
+        DestroyEquipment(state, host, events, "宿主离场");
+        while (host.SupportIds.Count > 0)
+        {
+            var support = state.TryGetEntity(host.SupportIds[0]);
+            if (support == null || support.Zone != Zone.Attached || support.AttachmentKind != AttachmentKind.Support)
+            {
+                host.SupportIds.RemoveAt(0);
+                continue;
+            }
+            DestroySupport(state, support, events, sacrificed: false);
+        }
+    }
+
+    /// <summary>宿主将被消灭时，先挂先死一个后援；因伤害导致的生命不足补回 1 血。</summary>
+    public bool TrySacrificeSupport(GameState state, Entity host, List<GameEvent> events)
+    {
+        if (host.Zone != Zone.Board || host.SupportIds.Count == 0) return false;
+        var support = state.TryGetEntity(host.SupportIds[0]);
+        if (support == null || support.Zone != Zone.Attached || support.AttachmentKind != AttachmentKind.Support)
+        {
+            host.SupportIds.RemoveAt(0);
+            return TrySacrificeSupport(state, host, events);
+        }
+
+        DestroySupport(state, support, events, sacrificed: true);
+        if (GetHealth(state, host) <= 0)
+            host.Damage = Math.Max(0, GetMaxHealth(state, host) - 1);
+        host.IsDestroyed = false;
+        host.LastDestroyedBySeat = -1;
+        return true;
+    }
+
+    /// <summary>控制权转移时装备/后援原地跟随宿主，并归属新控制者。</summary>
+    public void TransferAttachmentsOwner(GameState state, Entity host, int newOwnerSeat)
+    {
+        if (host.EquipmentId > 0)
+        {
+            var equipment = state.TryGetEntity(host.EquipmentId);
+            if (equipment != null) equipment.OwnerSeat = newOwnerSeat;
+        }
+        for (int i = 0; i < host.SupportIds.Count; i++)
+        {
+            var support = state.TryGetEntity(host.SupportIds[i]);
+            if (support != null) support.OwnerSeat = newOwnerSeat;
+        }
+    }
+
+    private void ExecuteAttachSupport(GameState state, PlayerState p, AttachSupportCmd cmd, List<GameEvent> events)
+    {
+        var supporter = state.GetEntity(cmd.SupporterId);
+        var host = state.GetEntity(cmd.HostId);
+        int oldSlot = supporter.SlotIndex;
+        if (oldSlot < 0 || oldSlot >= p.MinionSlots.Length || p.MinionSlots[oldSlot] != supporter.Id)
+            oldSlot = Array.IndexOf(p.MinionSlots, supporter.Id);
+        if (oldSlot < 0) return;
+
+        // 协同随从离场前，其自身装备/后援按“离场”处理。
+        DestroyAttachmentsOnLeave(state, supporter, events);
+
+        p.MinionSlots[oldSlot] = 0;
+        supporter.SlotIndex = -1;
+        supporter.Zone = Zone.Attached;
+        supporter.AttachmentKind = AttachmentKind.Support;
+        supporter.AttachedToId = host.Id;
+        host.SupportIds.Add(supporter.Id);
+        events.Add(new SupportAttachedEvt(p.Seat, supporter.Id, supporter.CardId, host.Id));
+    }
+
+    private void ExecuteDetachSupport(GameState state, PlayerState p, DetachSupportCmd cmd, List<GameEvent> events)
+    {
+        var supporter = state.GetEntity(cmd.SupporterId);
+        int slot = cmd.SlotIndex >= 0 ? cmd.SlotIndex : EffectExecutor.FindSummonSlot(p);
+        if (slot < 0 || slot >= p.MinionSlots.Length || p.MinionSlots[slot] != 0) return;
+        var host = state.TryGetEntity(supporter.AttachedToId);
+        host?.SupportIds.Remove(supporter.Id);
+
+        supporter.AttachedToId = 0;
+        supporter.AttachmentKind = AttachmentKind.None;
+        supporter.SlotIndex = slot;
+        supporter.Zone = Zone.Board;
+        supporter.OwnerSeat = p.Seat;
+        supporter.PlayOrder = state.NextPlayOrder++;
+        p.MinionSlots[slot] = supporter.Id;
+        events.Add(new SupportDetachedEvt(p.Seat, supporter.Id, slot));
+    }
+
     public void ProcessDeathsAndWin(GameState state, List<GameEvent> events)
     {
         var dyingMinions = new List<Entity>();
@@ -1562,7 +2000,11 @@ public sealed class GameEngine
                 int mid = p.MinionSlots[slot];
                 if (mid == 0) continue;
                 var m = state.GetEntity(mid);
-                if (m.IsDestroyed || GetHealth(state, m) <= 0) dyingMinions.Add(m);
+                if (m.IsDestroyed || GetHealth(state, m) <= 0)
+                {
+                    if (TrySacrificeSupport(state, m, events)) continue;
+                    dyingMinions.Add(m);
+                }
             }
         }
         dyingMinions.Sort((a, b) => a.PlayOrder.CompareTo(b.PlayOrder));
@@ -1574,6 +2016,7 @@ public sealed class GameEngine
             var owner = state.Players[m.OwnerSeat];
             int killerSeat = m.LastDestroyedBySeat;
             int oldSlot = m.SlotIndex;
+            DestroyAttachmentsOnLeave(state, m, events);
             if (oldSlot >= 0 && oldSlot < owner.MinionSlots.Length && owner.MinionSlots[oldSlot] == m.Id)
                 owner.MinionSlots[oldSlot] = 0;
             ApplyZoneTransitionRule(state, m, Zone.Board, Zone.Graveyard);
@@ -1628,6 +2071,14 @@ public sealed class GameEngine
             var se = state.GetEntity(sid);
             se.Zone = Zone.Removed;
             se.SlotIndex = -1;
+        }
+        for (int i = 0; i < state.Entities.Count; i++)
+        {
+            var e = state.Entities[i];
+            if (e.OwnerSeat != p.Seat || e.Zone != Zone.Attached) continue;
+            e.Zone = Zone.Removed;
+            e.AttachedToId = 0;
+            e.AttachmentKind = AttachmentKind.None;
         }
         events.Add(new HeroEliminatedEvt(p.Seat));
     }

@@ -58,6 +58,7 @@ public partial class BattleScene : Node3D
         [Keyword.Deathtouch] = "死触：对随从造成伤害后，将其消灭。",
         [Keyword.Lifesteal] = "系命：造成伤害后，己方英雄恢复等量的生命。",
         [Keyword.Spellproof] = "魔免：无法成为法术和英雄技能的目标。",
+        [Keyword.Synergy] = "协同：场上的协同随从可以作为后援附着到友方随从上。宿主被消灭时后援代替消灭；你的回合可以取消协同使其变回随从。后援不视为随从。",
     };
 
     private CardDatabase _db = null!;
@@ -2022,12 +2023,15 @@ public partial class BattleScene : Node3D
 
         var h0Def = _db.GetHero(p0.HeroId);
         var h0Ent = st.GetEntity(p0.HeroEntityId);
+        bool heroCanAtk = isMyActiveMain && eng.GetLegalCommands(st, 0).Any(c => c is AttackCmd a && a.AttackerId == h0Ent.Id);
         string fallbackArt0 = GetHeroFallbackArt(h0Def.Id);
         var hero0Node = AcrylicActors.CreateHeroStandee(h0Def, StudioMaterials.TeamACyan, refract,
             armor: h0Ent.Armor, fallbackArtPath: fallbackArt0, entityId: h0Ent.Id,
-            currentHp: eng.GetHealth(st, h0Ent), isHighlightedTarget: highlightedTargets.Contains(h0Ent.Id));
+            currentHp: eng.GetHealth(st, h0Ent), isHighlightedTarget: highlightedTargets.Contains(h0Ent.Id),
+            canAct: heroCanAtk);
         hero0Node.Position = PlayerHeroPos;
         RegisterEntityNode(h0Ent.Id, hero0Node);
+        SpawnAttachmentTokens(st, eng, h0Ent, PlayerHeroPos, StudioMaterials.TeamACyan, refract, isEnemy: false);
 
         bool hp0Usable = !h0Def.HeroPower.Passive && isMyActiveMain && !p0.HeroPowerUsedThisTurn && p0.Mana >= h0Def.HeroPower.Cost
             && eng.GetLegalCommands(st, 0).Any(c => c is HeroPowerCmd);
@@ -2044,6 +2048,7 @@ public partial class BattleScene : Node3D
             currentHp: eng.GetHealth(st, h1Ent), isHighlightedTarget: highlightedTargets.Contains(h1Ent.Id));
         hero1Node.Position = EnemyHeroPos;
         RegisterEntityNode(h1Ent.Id, hero1Node);
+        SpawnAttachmentTokens(st, eng, h1Ent, EnemyHeroPos, StudioMaterials.TeamBMagenta, refract, isEnemy: true);
 
         bool hp1Used = h1Def.HeroPower.Passive ? p1.PassiveUsedThisTurn : p1.HeroPowerUsedThisTurn;
         var hp1Node = AcrylicActors.CreateHeroPowerToken(h1Def, 1, false, hp1Used);
@@ -2071,6 +2076,7 @@ public partial class BattleScene : Node3D
                     multiStrike: eng.GetMaxAttacks(st, mEnt));
                 node.Position = new Vector3(SlotX(slot), 0.025f, EnemyMinionZ);
                 RegisterEntityNode(mEnt.Id, node);
+                SpawnAttachmentTokens(st, eng, mEnt, node.Position, StudioMaterials.TeamBMagenta, refract, isEnemy: true);
             }
 
             int m0Id = p0.MinionSlots[slot];
@@ -2094,6 +2100,7 @@ public partial class BattleScene : Node3D
                     multiStrike: eng.GetMaxAttacks(st, mEnt));
                 node.Position = new Vector3(SlotX(slot), 0.025f, PlayerMinionZ);
                 RegisterEntityNode(mEnt.Id, node);
+                SpawnAttachmentTokens(st, eng, mEnt, node.Position, StudioMaterials.TeamACyan, refract, isEnemy: false);
             }
         }
 
@@ -2217,8 +2224,8 @@ public partial class BattleScene : Node3D
                 var slab = AcrylicActors.CreateHandSlab(cDef, refract,
                     entityId: cid,
                     overrideCost: eng.GetCost(st, cEnt),
-                    overrideAtk: cDef.Type == CardType.Minion ? eng.GetAttack(st, cEnt) : null,
-                    overrideHp: cDef.Type == CardType.Minion ? eng.GetHealth(st, cEnt) : null,
+                    overrideAtk: cDef.IsEquipment ? cDef.Attack : (cDef.Type == CardType.Minion ? eng.GetAttack(st, cEnt) : null),
+                    overrideHp: cDef.IsEquipment ? cDef.Durability : (cDef.Type == CardType.Minion ? eng.GetHealth(st, cEnt) : null),
                     isPlayable: playable,
                     isSelected: selected,
                     isEchoCopy: cEnt.IsEchoCopy);
@@ -2259,6 +2266,43 @@ public partial class BattleScene : Node3D
             _windSwirlNodes.Add(windGroup);
     }
 
+    /// <summary>在宿主旁生成装备/协同后援小立牌。</summary>
+    private void SpawnAttachmentTokens(GameState st, GameEngine eng, Entity host, Vector3 hostPos, Color teamColor, bool refract, bool isEnemy)
+    {
+        var highlighted = ComputeHighlightedTargetIds();
+        float scale = host.Zone == Zone.HeroZone ? 0.96f : 0.80f;
+
+        if (host.EquipmentId > 0)
+        {
+            var equipment = st.TryGetEntity(host.EquipmentId);
+            if (equipment is { Zone: Zone.Attached, AttachmentKind: AttachmentKind.Equipment })
+            {
+                var def = eng.GetCardDef(equipment.CardId);
+                var node = AcrylicActors.CreateEquipmentToken(def, teamColor, equipment.BaseAtk, equipment.Durability,
+                    entityId: equipment.Id, isHighlightedTarget: highlighted.Contains(equipment.Id));
+                node.Scale = Vector3.One * scale;
+                node.Position = hostPos + (host.Zone == Zone.HeroZone
+                    ? new Vector3(+1.28f, 0.02f, -0.62f)
+                    : new Vector3(-0.56f, 0.02f, -0.34f));
+                RegisterEntityNode(equipment.Id, node);
+            }
+        }
+
+        for (int i = 0; i < host.SupportIds.Count; i++)
+        {
+            var support = st.TryGetEntity(host.SupportIds[i]);
+            if (support is not { Zone: Zone.Attached, AttachmentKind: AttachmentKind.Support }) continue;
+            var def = eng.GetCardDef(support.CardId);
+            var node = AcrylicActors.CreateSupportToken(def, teamColor, entityId: support.Id,
+                isHighlightedTarget: highlighted.Contains(support.Id));
+            node.Scale = Vector3.One * (scale * 0.92f);
+            node.Position = hostPos + (host.Zone == Zone.HeroZone
+                ? new Vector3(+1.95f + i * 0.16f, 0.02f, -0.62f)
+                : new Vector3(+0.52f + i * 0.17f, 0.02f, -0.34f));
+            RegisterEntityNode(support.Id, node);
+        }
+    }
+
     private HashSet<int> ComputeHighlightedTargetIds()
     {
         var set = new HashSet<int>();
@@ -2269,7 +2313,10 @@ public partial class BattleScene : Node3D
         if (_selectedAttackerId > 0)
         {
             foreach (var c in eng.GetLegalCommands(st, 0))
+            {
                 if (c is AttackCmd a && a.AttackerId == _selectedAttackerId) set.Add(a.TargetId);
+                else if (c is AttachSupportCmd at && at.SupporterId == _selectedAttackerId) set.Add(at.HostId);
+            }
         }
         else if (_selectedHeroPower)
         {
@@ -2282,7 +2329,7 @@ public partial class BattleScene : Node3D
             if (ent != null)
             {
                 var def = eng.GetCardDef(ent.CardId);
-                if (def.Type == CardType.Spell && def.SpellKind == SpellKind.Normal)
+                if (def.Type == CardType.Spell && (def.SpellKind == SpellKind.Normal || def.IsEquipment))
                 {
                     foreach (var c in eng.GetLegalCommands(st, 0))
                         if (c is PlayCardCmd pc && pc.EntityId == _selectedHandCardId && pc.TargetId > 0) set.Add(pc.TargetId);
@@ -2459,6 +2506,56 @@ public partial class BattleScene : Node3D
                     _session.Submit(new ChooseCmd(0, 1));
                 };
                 actionCol.AddChild(rerollBtn);
+            }
+            if (st.PendingChoice is { Seat: 0, Kind: ChoiceKind.SpinWheel } spc)
+            {
+                _choiceOverlay.Visible = true;
+                _choiceTitle.Text = spc.IsRerolled ? "🎡 强运重转 · 圣杯A" : "🎡 圣杯A · 转盘";
+                ClearChildrenImmediate(_choiceCardsRow);
+
+                string[] faces = { "抽一张", "抽两张", "抽三张", "对手抽一张", "对手抽两张", "对手抽三张" };
+                var wheelCol = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+                wheelCol.AddThemeConstantOverride("separation", 10);
+                var faceRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+                faceRow.AddThemeConstantOverride("separation", 10);
+                for (int i = 0; i < faces.Length; i++)
+                {
+                    bool hit = i == spc.RolledOptionIndex;
+                    var lab = new Label { Text = faces[i], HorizontalAlignment = HorizontalAlignment.Center };
+                    lab.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+                    lab.AddThemeFontSizeOverride("font_size", hit ? 26 : 20);
+                    lab.AddThemeColorOverride("font_color", hit ? StudioMaterials.PopYellow : new Color("94A3B8"));
+                    lab.CustomMinimumSize = new Vector2(hit ? 150f : 120f, 44f);
+                    faceRow.AddChild(lab);
+                }
+                wheelCol.AddChild(faceRow);
+
+                var actionRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+                actionRow.AddThemeConstantOverride("separation", 18);
+                var confirm = MainMenu.MakePopActionBtn("确认结果", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 58f, fontSize: 24);
+                confirm.CustomMinimumSize = new Vector2(210f, 58f);
+                confirm.Pressed += () =>
+                {
+                    SoundManager.Play(this, SfxId.UiClick);
+                    _choiceOverlay.Visible = false;
+                    _session.Submit(new ChooseCmd(0, 0));
+                };
+                actionRow.AddChild(confirm);
+
+                if (spc.OptionCount > 1)
+                {
+                    var reroll = MainMenu.MakePopActionBtn("🎲 强运重转", StudioMaterials.PopGreen, StudioMaterials.InkBlack, StudioMaterials.PopYellow, height: 58f, fontSize: 24);
+                    reroll.CustomMinimumSize = new Vector2(210f, 58f);
+                    reroll.Pressed += () =>
+                    {
+                        SoundManager.Play(this, SfxId.Buff, pitchScale: 1.2f);
+                        _choiceOverlay.Visible = false;
+                        _session.Submit(new ChooseCmd(0, 1));
+                    };
+                    actionRow.AddChild(reroll);
+                }
+                wheelCol.AddChild(actionRow);
+                _choiceCardsRow.AddChild(wheelCol);
             }
             else if (st.PendingChoice is { Seat: 0 } pc)
             {
@@ -2718,14 +2815,40 @@ public partial class BattleScene : Node3D
                 var ent = _session.State.TryGetEntity(picked.EntityId);
                 if (ent != null && ent.OwnerSeat == 0 && ent.Zone == Zone.Board)
                 {
-                    bool canAtk = _session.Engine.GetLegalCommands(_session.State, 0)
-                        .Any(c => c is AttackCmd a && a.AttackerId == ent.Id);
-                    if (canAtk)
+                    var legal = _session.Engine.GetLegalCommands(_session.State, 0);
+                    bool canAtk = legal.Any(c => c is AttackCmd a && a.AttackerId == ent.Id);
+                    bool canSynergy = legal.Any(c => c is AttachSupportCmd a && a.SupporterId == ent.Id);
+                    if (canAtk || canSynergy)
                     {
                         ClearSelection();
                         SoundManager.Play(this, SfxId.CardSelect);
                         _selectedAttackerId = ent.Id;
                         RebuildAllVisuals();
+                    }
+                }
+                else if (ent != null && ent.OwnerSeat == 0 && ent.Zone == Zone.HeroZone)
+                {
+                    var legal = _session.Engine.GetLegalCommands(_session.State, 0);
+                    if (legal.Any(c => c is AttackCmd a && a.AttackerId == ent.Id))
+                    {
+                        ClearSelection();
+                        SoundManager.Play(this, SfxId.CardSelect);
+                        _selectedAttackerId = ent.Id;
+                        RebuildAllVisuals();
+                    }
+                }
+                else if (ent != null && ent.OwnerSeat == 0 && ent.Zone == Zone.Attached && ent.AttachmentKind == AttachmentKind.Support)
+                {
+                    var detach = new DetachSupportCmd(0, ent.Id);
+                    string? detachErr = _session.Engine.Validate(_session.State, detach);
+                    if (detachErr == null)
+                    {
+                        SoundManager.Play(this, SfxId.CardSelect);
+                        _session.Submit(detach);
+                    }
+                    else if (detachErr.Contains("已满", StringComparison.Ordinal))
+                    {
+                        AppendLog("随从区已满，无法取消协同。");
                     }
                 }
                 break;
@@ -2772,6 +2895,18 @@ public partial class BattleScene : Node3D
         {
             if (picked is { Kind: PickTargetKind.BoardEntity } be)
             {
+                var host = st.TryGetEntity(be.EntityId);
+                if (host != null && host.OwnerSeat == 0)
+                {
+                    var attachCmd = new AttachSupportCmd(0, _selectedAttackerId, be.EntityId);
+                    if (eng.Validate(st, attachCmd) == null)
+                    {
+                        ClearSelection();
+                        _session.Submit(attachCmd);
+                        return true;
+                    }
+                }
+
                 var atkCmd = new AttackCmd(0, _selectedAttackerId, be.EntityId);
                 if (eng.Validate(st, atkCmd) == null)
                 {
@@ -3033,8 +3168,9 @@ public partial class BattleScene : Node3D
             if (ent != null)
             {
                 var def = _session.Engine.GetCardDef(ent.CardId);
-                bool needsSpellTarget = def.Type == CardType.Spell && def.SpellKind == SpellKind.Normal
-                    && _session.Engine.GetEffects(_session.State, ent).Any(e => e.Target?.Who == Who.Chosen);
+                bool needsSpellTarget = def.IsEquipment
+                    || (def.Type == CardType.Spell && def.SpellKind == SpellKind.Normal
+                        && _session.Engine.GetEffects(_session.State, ent).Any(e => e.Target?.Who == Who.Chosen));
                 if (needsSpellTarget && _entityNodes.TryGetValue(_selectedHandCardId, out var hcNode))
                     arrowStart = hcNode.Position + new Vector3(0f, 0.3f, -0.3f);
             }
@@ -3099,7 +3235,7 @@ public partial class BattleScene : Node3D
                 case CardPlayedEvt cp:
                 {
                     var cDef = _session.Engine.GetCardDef(cp.CardId);
-                    if (cDef.Type == CardType.Spell && cDef.SpellKind == SpellKind.Normal)
+                    if (cDef.Type == CardType.Spell && (cDef.SpellKind == SpellKind.Normal || cDef.IsEquipment))
                     {
                         SoundManager.Play(this, SfxId.SpellCast);
                         PlaySpellCastShowcaseAnim(cp.Seat, cDef, cmdTargetId, speed);
@@ -3107,6 +3243,50 @@ public partial class BattleScene : Node3D
                     }
                     break;
                 }
+
+                case EquipmentAttachedEvt ea:
+                {
+                    SoundManager.Play(this, SfxId.Buff, pitchScale: 1.15f);
+                    var eqDef = _session.Engine.GetCardDef(ea.CardId);
+                    AppendLog($"⚔ 装备「{eqDef.Name}」");
+                    SpawnFloatingChip(ea.HostId, "装备!", StudioMaterials.PopYellow, StudioMaterials.InkBlack, speed);
+                    batchDuration = Math.Max(batchDuration, 0.28f / speed);
+                    break;
+                }
+
+                case EquipmentDurabilityEvt ed:
+                    SpawnFloatingChip(ed.EntityId, $"耐久 {ed.Remaining}", StudioMaterials.IceCyan, StudioMaterials.InkBlack, speed);
+                    break;
+
+                case EquipmentDestroyedEvt ex:
+                    AppendLog("⚔ 装备被破坏");
+                    SpawnFloatingChip(ex.HostId, "装备破坏", StudioMaterials.PopRed, Colors.White, speed);
+                    break;
+
+                case SupportAttachedEvt sa:
+                {
+                    SoundManager.Play(this, SfxId.Buff, pitchScale: 1.24f);
+                    var supDef = _session.Engine.GetCardDef(sa.CardId);
+                    AppendLog($"🛡「{supDef.Name}」作为后援协同");
+                    SpawnFloatingChip(sa.HostId, "协同!", new Color("34D399"), StudioMaterials.InkBlack, speed);
+                    batchDuration = Math.Max(batchDuration, 0.28f / speed);
+                    break;
+                }
+
+                case SupportDetachedEvt sd:
+                    AppendLog("🛡 取消协同");
+                    SpawnFloatingChip(sd.EntityId, "取消协同", new Color("34D399"), StudioMaterials.InkBlack, speed);
+                    break;
+
+                case SupportSacrificedEvt ss:
+                    AppendLog("🛡 后援代替宿主被消灭");
+                    SpawnFloatingChip(ss.HostId, "后援替死!", new Color("F97316"), StudioMaterials.InkBlack, speed);
+                    break;
+
+                case WheelSpunEvt ws:
+                    AppendLog($"🎡 圣杯A：{ws.Label}");
+                    SpawnFloatingChip(_session.State.Players[ws.Seat].HeroEntityId, $"转盘·{ws.Label}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, speed);
+                    break;
 
                 case SpellPlacedEvt sp:
                 {
@@ -3542,10 +3722,21 @@ public partial class BattleScene : Node3D
                 var tEnt = _session.State.TryGetEntity(atk.TargetId);
                 if (aEnt != null && tEnt != null)
                 {
-                    string aName = _session.Engine.GetCardDef(aEnt.CardId).Name;
+                    string aName = aEnt.Zone == Zone.HeroZone ? _db.GetHero(aEnt.CardId).Name : _session.Engine.GetCardDef(aEnt.CardId).Name;
                     string tName = tEnt.Zone == Zone.HeroZone ? _db.GetHero(tEnt.CardId).Name : _session.Engine.GetCardDef(tEnt.CardId).Name;
                     AppendLog($"{who}「{aName}」攻击「{tName}」");
                 }
+                break;
+            case AttachSupportCmd attach:
+                var supporter = _session.State.TryGetEntity(attach.SupporterId);
+                var host = _session.State.TryGetEntity(attach.HostId);
+                if (supporter != null && host != null)
+                    AppendLog($"{who}「{_session.Engine.GetCardDef(supporter.CardId).Name}」协同到「{_session.Engine.GetCardDef(host.CardId).Name}」");
+                break;
+            case DetachSupportCmd detach:
+                var detached = _session.State.TryGetEntity(detach.SupporterId);
+                if (detached != null)
+                    AppendLog($"{who}取消「{_session.Engine.GetCardDef(detached.CardId).Name}」的协同");
                 break;
             case FusionSummonCmd fusion:
                 var fused = _session.State.TryGetEntity(fusion.EntityId);
@@ -3599,7 +3790,7 @@ public partial class BattleScene : Node3D
         if (_session == null || !_session.EnableTurnTimer) return;
         var st = _session.State;
         // 规则要求：进化转盘旋转期间不计时
-        if (st.PendingChoice?.Kind == ChoiceKind.EvolveWheel || _evolveOverlay.Visible)
+        if (st.PendingChoice?.Kind == ChoiceKind.EvolveWheel || st.PendingChoice?.Kind == ChoiceKind.SpinWheel || _evolveOverlay.Visible)
             return;
 
         if (st.Phase != GamePhase.Main || st.CurrentTeam != 0 || st.Players[0].TurnEnded)
@@ -3768,6 +3959,7 @@ public partial class BattleScene : Node3D
             {
                 SpellKind.Trap => "陷阱",
                 SpellKind.Amulet => "护符",
+                SpellKind.Equipment => "装备",
                 _ => "法术",
             };
         parts.Add(kindLabel);

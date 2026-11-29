@@ -1,0 +1,616 @@
+{
+  "鹰身女妖的羽毛扫": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Backrow",
+              "zone": "Backrow",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "鹰身女妖的宠物龙": {
+    "keywords": [
+      "Taunt",
+      "DivineShield"
+    ],
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "nameContains": "鹰身",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "鹰身舞者": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Friendly",
+          "kind": "Minion",
+          "zone": "Board",
+          "excludeSelf": true
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "HarpieDancer"
+          }
+        ]
+      }
+    ]
+  },
+  "鹰身通灵师": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "HarpieChanneler"
+          }
+        ]
+      }
+    ]
+  },
+  "鹰身女郎三姐妹": {
+    "fusionMaterials": ["鹰身女郎", "鹰身女郎", "鹰身女郎"],
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "HarpieLadySisters"
+          }
+        ]
+      }
+    ]
+  },
+  "鹰身引导者": {
+    "effects": [
+      {
+        "trigger": "OnCardAddedToHand",
+        "condition": {
+          "elementalChain": false,
+          "hasEmptyMinionSlot": false,
+          "has": {
+            "who": "Drawn",
+            "nameContains": "鹰身",
+            "excludeSelf": false
+          }
+        },
+        "actions": [
+          {
+            "op": "ReturnToHand",
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Enemy",
+              "kind": "BoardCard",
+              "zone": "BoardAll",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "鹰身先知": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "kind": "Card",
+              "pool": "AllCards",
+              "nameContains": "鹰身",
+              "excludeSelf": false
+            },
+            "cost": 0,
+            "then": "AddToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "骑龙": {
+    "keywords": [
+      "Synergy"
+    ],
+    "synergy": {
+      "grantKeywords": ["Charge"],
+      "ignoreTaunt": true
+    }
+  },
+  "漆黑的斗龙": {
+    "keywords": [
+      "Synergy"
+    ],
+    "synergy": {
+      "requireTribe": "Warrior",
+      "trample": true
+    },
+    "effects": [
+      {
+        "trigger": "OnDiscard",
+        "actions": [
+          {
+            "op": "Summon",
+            "cardName": "漆黑的斗龙",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "暗黑界的龙骑士 暗黑之剑": {
+    "fusionMaterials": ["暗黑界的战士 暗黑之剑", "漆黑的斗龙"],
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Summon",
+            "cardName": "暗黑界的战士 暗黑之剑",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "暗黑界之龙神 黑拉法": {
+    "effects": [
+      {
+        "trigger": "OnDiscard",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DarkWorldLeviathan"
+          }
+        ]
+      }
+    ]
+  },
+  "暗黑界之雷": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DarkWorldLightning"
+          }
+        ]
+      }
+    ]
+  },
+  "暗黑界的师 丝诺": {
+    "effects": [
+      {
+        "trigger": "OnDiscard",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "暗黑界的援军": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discard",
+            "count": 1,
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Summon",
+            "from": {
+              "who": "Random",
+              "count": 1,
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Graveyard",
+              "nameContains": "暗黑界",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "手牌抹杀": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "HandDestruction"
+          }
+        ]
+      }
+    ]
+  },
+  "被封印的艾克佐迪亚": {
+    "effects": [
+      {
+        "trigger": [
+          "Battlecry",
+          "Deathrattle"
+        ],
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "ExodiaWin"
+          }
+        ]
+      }
+    ]
+  },
+  "火球": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Character",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 6,
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "圣杯A": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "HolyGrailA"
+          }
+        ]
+      }
+    ]
+  },
+  "变形壶": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "MorphingJar"
+          }
+        ]
+      }
+    ]
+  },
+  "治疗之母": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Heal",
+            "amount": 7,
+            "target": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "黑项链": {
+    "type": "Spell",
+    "spellKind": "Equipment",
+    "attack": 1,
+    "durability": 5,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 3,
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Hero",
+              "excludeSelf": false
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "神剑 不死鸟之剑": {
+    "type": "Spell",
+    "spellKind": "Equipment",
+    "attack": 3,
+    "durability": 3,
+    "equipRequireTribe": "Warrior",
+    "canEquipHero": false,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "AddToHand",
+            "count": 1,
+            "cardName": "神剑 不死鸟之剑",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "女武神·希格露恩": {
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Enemy",
+              "kind": "Backrow",
+              "zone": "Backrow",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Summon",
+            "from": {
+              "who": "Random",
+              "count": 1,
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Graveyard",
+              "tribe": "Divine",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "欧贝利斯克之巨神兵": {
+    "effects": [
+      {
+        "trigger": "TurnStartSelf",
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Minion",
+              "zone": "Board",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "破坏剑士": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "BusterBlader"
+          }
+        ]
+      }
+    ]
+  },
+  "注射天使 莉莉": {
+    "effects": [
+      {
+        "trigger": "OnHealedSelf",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "InjectionAngelLily"
+          }
+        ]
+      }
+    ]
+  },
+  "Y-龙头": {
+    "keywords": [
+      "Synergy"
+    ],
+    "synergy": {
+      "requireTribe": "Mech",
+      "immuneWhileAttacking": true
+    }
+  },
+  "Z-金属履带": {
+    "keywords": [
+      "Synergy"
+    ],
+    "synergy": {
+      "requireTribe": "Mech",
+      "multiStrike": 2
+    }
+  },
+  "XYZ-神龙炮": {
+    "fusionMaterials": ["X-首领加农", "Y-龙头", "Z-金属履带"],
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "XYZDragonCannon"
+          }
+        ]
+      }
+    ]
+  },
+  "月魔将 夜目流奈": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "zone": "Board",
+          "excludeSelf": true
+        },
+        "actions": [
+          {
+            "op": "SwapWithTarget",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  }
+}

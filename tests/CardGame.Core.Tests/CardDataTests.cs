@@ -56,7 +56,7 @@ public class CardDataTests
         Assert.Equal(SpellKind.Amulet, sword.SpellKind);
         Assert.Equal(3, sword.Durability);
         Assert.Equal(SpellKind.Trap, Db.Value.FindByName("魔法筒")!.SpellKind);
-        Assert.Equal(3, Db.Value.FindByName("黑魔术师")!.SpellDamage);
+        Assert.Equal(4, Db.Value.FindByName("黑魔术师")!.SpellDamage);
         Assert.Contains(Keyword.Tradeable, Db.Value.FindByName("暗黑骑士盖亚")!.Keywords);
         Assert.Contains(Keyword.Taunt, Db.Value.FindByName("栗子球")!.Keywords);
     }

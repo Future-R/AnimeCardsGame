@@ -20,6 +20,13 @@ public sealed record CardPlayedEvt(int Seat, int EntityId, string CardId, int Ma
 public sealed record MinionSummonedEvt(int Seat, int EntityId, string CardId, int SlotIndex) : GameEvent;
 public sealed record FusionMaterialUsedEvt(int Seat, int EntityId, int SlotIndex) : GameEvent;
 public sealed record SpellPlacedEvt(int Seat, int EntityId, string CardId, SpellKind Kind, int SlotIndex) : GameEvent;
+public sealed record EquipmentAttachedEvt(int Seat, int EntityId, string CardId, int HostId) : GameEvent;
+public sealed record EquipmentDurabilityEvt(int EntityId, int Remaining) : GameEvent;
+public sealed record EquipmentDestroyedEvt(int EntityId, int HostId) : GameEvent;
+public sealed record SupportAttachedEvt(int Seat, int EntityId, string CardId, int HostId) : GameEvent;
+public sealed record SupportDetachedEvt(int Seat, int EntityId, int SlotIndex) : GameEvent;
+public sealed record SupportSacrificedEvt(int EntityId, int HostId) : GameEvent;
+public sealed record WheelSpunEvt(int Seat, int OptionIndex, string Label) : GameEvent;
 public sealed record TrapTriggeredEvt(int Seat, int EntityId, string CardId, int SlotIndex) : GameEvent;
 public sealed record AttackRedirectedEvt(int AttackerId, int OldTargetId, int NewTargetId) : GameEvent;
 public sealed record AmuletTickedEvt(int Seat, int EntityId, int RemainingDurability) : GameEvent;

@@ -452,7 +452,7 @@ public partial class DeckBuilderScene : Control
             BattleScene.FormatRarityZh(card.Rarity),
             card.Type == CardType.Minion
                 ? (card.IsFusion ? "融合随从" : "随从")
-                : card.SpellKind switch { SpellKind.Trap => "陷阱", SpellKind.Amulet => "护符", _ => "法术" },
+                : card.SpellKind switch { SpellKind.Trap => "陷阱", SpellKind.Amulet => "护符", SpellKind.Equipment => "装备", _ => "法术" },
         };
         if (card.Tribes.Count > 0)
             metaParts.Add(string.Join("/", card.Tribes.Select(BattleScene.FormatTribeZh)));
@@ -549,6 +549,7 @@ public partial class DeckBuilderScene : Control
         if (BattleScene.FormatRarityZh(c.Rarity).Contains(q, StringComparison.OrdinalIgnoreCase)) return true;
         if (c.SpellKind == SpellKind.Trap && "陷阱".Contains(q, StringComparison.Ordinal)) return true;
         if (c.SpellKind == SpellKind.Amulet && "护符".Contains(q, StringComparison.Ordinal)) return true;
+        if (c.SpellKind == SpellKind.Equipment && "装备".Contains(q, StringComparison.Ordinal)) return true;
         return false;
     }
 

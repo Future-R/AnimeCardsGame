@@ -22,15 +22,16 @@ public class Set2CardDataTests
     });
 
     [Fact]
-    public void AllCards_AreConsolidatedIntoS1()
+    public void AllCards_AreSplitIntoS1AndS2()
     {
         Assert.NotEmpty(Db.Value.All);
-        Assert.All(Db.Value.All, c =>
-        {
-            Assert.Equal("S1", c.Set);
-            Assert.StartsWith("S1-", c.Id);
-        });
-        Assert.False(File.Exists(Path.Combine(RepoRoot(), "godot", "data", "cards", "set2.json")));
+        var s1 = Db.Value.All.Where(c => c.Set == "S1").ToList();
+        var s2 = Db.Value.All.Where(c => c.Set == "S2").ToList();
+        Assert.NotEmpty(s1);
+        Assert.Equal(36, s2.Count);
+        Assert.All(s1, c => Assert.StartsWith("S1-", c.Id));
+        Assert.All(s2, c => Assert.StartsWith("S2-", c.Id));
+        Assert.True(File.Exists(Path.Combine(RepoRoot(), "godot", "data", "cards", "set2.json")));
     }
 
     [Theory]
@@ -46,7 +47,7 @@ public class Set2CardDataTests
     [InlineData("暗之量产工厂", "Spell", 2, -1, -1, "", "17562")]
     [InlineData("阴阳士 姬塔子", "Minion", 3, 2, 2, "Warrior", "17515")]
     [InlineData("王座保卫者", "Minion", 4, 4, 5, "Spellcaster", "17497")]
-    [InlineData("护城翼龙", "Minion", 8, 2, 5, "Dragon", "17343")]
+    [InlineData("护城翼龙", "Minion", 8, 2, 6, "Dragon", "17343")]
     [InlineData("鹰身女郎", "Minion", 3, 3, 3, "Beast", "17342")]
     [InlineData("左轮手枪龙", "Minion", 7, 6, 5, "Mech", "17486")]
     [InlineData("惠雷之精灵", "Minion", 2, 1, 2, "Elemental", "17302")]
@@ -116,6 +117,53 @@ public class Set2CardDataTests
         Assert.Null(ultimate.Attack);
         Assert.Null(ultimate.Health);
         Assert.True(File.Exists(Path.Combine(RepoRoot(), "godot", "assets", "cards", $"{ultimate.Id}.webp")));
+    }
+
+    [Fact]
+    public void S2Cards_HaveArtAndCoreData()
+    {
+        var s2 = Db.Value.All.Where(c => c.Set == "S2").OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
+        Assert.Equal(36, s2.Count);
+        Assert.All(s2, c =>
+        {
+            Assert.StartsWith("S2-", c.Id);
+            Assert.False(string.IsNullOrWhiteSpace(c.Name));
+            Assert.True(File.Exists(Path.Combine(RepoRoot(), "godot", "assets", "cards", Path.GetFileName(c.Art))),
+                $"{c.Name} 缺少卡图 {c.Art}");
+        });
+    }
+
+    [Fact]
+    public void S2EquipmentSynergyAndFusion_AreImported()
+    {
+        var necklace = Db.Value.FindByName("黑项链")!;
+        Assert.True(necklace.IsEquipment);
+        Assert.Equal(1, necklace.Attack);
+        Assert.Equal(5, necklace.Durability);
+        Assert.True(necklace.CanEquipHero);
+
+        var phoenix = Db.Value.FindByName("神剑 不死鸟之剑")!;
+        Assert.True(phoenix.IsEquipment);
+        Assert.Equal("Warrior", phoenix.EquipRequireTribe);
+        Assert.False(phoenix.CanEquipHero);
+
+        var riding = Db.Value.FindByName("骑龙")!;
+        Assert.Contains(Keyword.Synergy, riding.Keywords);
+        Assert.Contains(Keyword.Charge, riding.Synergy!.GrantKeywords);
+        Assert.True(riding.Synergy.IgnoreTaunt);
+
+        var darkness = Db.Value.FindByName("漆黑的斗龙")!;
+        Assert.Equal("Warrior", darkness.Synergy!.RequireTribe);
+        Assert.True(darkness.Synergy.Trample);
+
+        var y = Db.Value.FindByName("Y-龙头")!;
+        Assert.True(y.Synergy!.ImmuneWhileAttacking);
+        var z = Db.Value.FindByName("Z-金属履带")!;
+        Assert.Equal(2, z.Synergy!.MultiStrike);
+
+        Assert.Equal(new[] { "鹰身女郎", "鹰身女郎", "鹰身女郎" }, Db.Value.FindByName("鹰身女郎三姐妹")!.FusionMaterials);
+        Assert.Equal(new[] { "暗黑界的战士 暗黑之剑", "漆黑的斗龙" }, Db.Value.FindByName("暗黑界的龙骑士 暗黑之剑")!.FusionMaterials);
+        Assert.Equal(new[] { "X-首领加农", "Y-龙头", "Z-金属履带" }, Db.Value.FindByName("XYZ-神龙炮")!.FusionMaterials);
     }
 
     [Fact]

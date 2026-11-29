@@ -90,6 +90,11 @@ public static class StateHasher
             Mix(ref h, e.LastDestroyedBySeat);
             Mix(ref h, e.PlayOrder);
             Mix(ref h, e.PlacedTurnNumber);
+            Mix(ref h, e.EquipmentId);
+            Mix(ref h, e.AttachedToId);
+            Mix(ref h, (int)e.AttachmentKind);
+            MixBool(ref h, e.IsAttacking);
+            MixList(ref h, e.SupportIds);
             Mix(ref h, e.InheritedCardIds.Count);
             foreach (var cardId in e.InheritedCardIds) MixStr(ref h, cardId);
 

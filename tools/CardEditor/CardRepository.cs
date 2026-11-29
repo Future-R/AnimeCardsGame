@@ -35,6 +35,9 @@ public sealed class EditableCardDto
     public bool FreezeOnDamage { get; set; }
     public List<string> FusionMaterials { get; set; } = new();
     public List<FusionMaterialRule> FusionRules { get; set; } = new();
+    public string? EquipRequireTribe { get; set; }
+    public bool? CanEquipHero { get; set; }
+    public SynergyDef? Synergy { get; set; }
     public string Text { get; set; } = "";
     public string Art { get; set; } = "";
     public string ArtSource { get; set; } = "";
@@ -294,7 +297,9 @@ public sealed class CardRepository
         {
             bool hasEffects = c.Effects is { Count: > 0 };
             bool hasFusionRules = c.FusionRules is { Count: > 0 };
-            bool hasExtra = c.CostPerHandCard != 0 || c.CostPerEnemyMinionLead != 0 || c.FreezeOnDamage || hasFusionRules || !string.IsNullOrEmpty(c.Script);
+            bool hasFusionMaterials = c.FusionMaterials is { Count: > 0 };
+            bool hasExtra = c.CostPerHandCard != 0 || c.CostPerEnemyMinionLead != 0 || c.FreezeOnDamage || hasFusionRules || hasFusionMaterials
+                || !string.IsNullOrEmpty(c.Script) || c.Synergy != null || c.EquipRequireTribe != null || c.CanEquipHero == false;
 
             // 检查静态关键词与导入器从文本自动提取的结果是否一致；若手动附加了额外关键词，也写入覆盖层
             var autoKw = ExtractStaticKeywordsFromText(c.Text);
@@ -307,6 +312,10 @@ public sealed class CardRepository
             if (c.CostPerEnemyMinionLead != 0) entry["costPerEnemyMinionLead"] = c.CostPerEnemyMinionLead;
             if (c.FreezeOnDamage) entry["freezeOnDamage"] = true;
             if (hasFusionRules) entry["fusionRules"] = JsonSerializer.SerializeToNode(c.FusionRules, PrettyJson);
+            if (hasFusionMaterials) entry["fusionMaterials"] = JsonSerializer.SerializeToNode(c.FusionMaterials, PrettyJson);
+            if (!string.IsNullOrEmpty(c.EquipRequireTribe)) entry["equipRequireTribe"] = c.EquipRequireTribe;
+            if (c.CanEquipHero == false) entry["canEquipHero"] = false;
+            if (c.Synergy != null) entry["synergy"] = JsonSerializer.SerializeToNode(c.Synergy, PrettyJson);
             if (!string.IsNullOrEmpty(c.Script)) entry["script"] = c.Script;
             if (kwDiffers) entry["keywords"] = JsonSerializer.SerializeToNode(c.Keywords, PrettyJson);
             if (hasEffects) entry["effects"] = JsonSerializer.SerializeToNode(c.Effects, PrettyJson);
@@ -334,7 +343,7 @@ public sealed class CardRepository
             sb.AppendLine();
             sb.AppendLine($"名称：{c.Name}");
             sb.AppendLine($"稀有：{RarityToZh(c.Rarity)}");
-            sb.AppendLine($"类型：{(c.Type == CardType.Spell ? "法术" : "随从")}");
+            sb.AppendLine($"类型：{(c.Type == CardType.Spell ? (c.SpellKind == SpellKind.Equipment ? "装备" : "法术") : "随从")}");
             sb.AppendLine($"费用：{c.Cost}");
             if (c.Type == CardType.Minion)
             {
@@ -352,9 +361,14 @@ public sealed class CardRepository
                     sb.AppendLine($"生命：{c.Health ?? 1}");
                 }
             }
+            else if (c.SpellKind == SpellKind.Equipment)
+            {
+                sb.AppendLine($"攻击：{c.Attack ?? 0}");
+                sb.AppendLine($"耐久：{c.Durability ?? 1}");
+            }
             if (c.Tribes.Count > 0)
                 sb.AppendLine($"标签：{string.Join("、", c.Tribes.Select(t => TribeToZh.GetValueOrDefault(t, t)))}");
-            else if (c.Type == CardType.Minion && c.FusionMaterials.Count == 0)
+            else if ((c.Type == CardType.Minion && c.FusionMaterials.Count == 0) || c.SpellKind == SpellKind.Equipment)
                 sb.AppendLine("标签：无");
 
             sb.AppendLine($"效果：{(string.IsNullOrWhiteSpace(c.Text) ? "无" : c.Text)}");
@@ -399,13 +413,22 @@ public sealed class CardRepository
 
         if (c.Type == CardType.Spell)
         {
-            c.Attack = null;
-            c.Health = null;
             c.FusionMaterials.Clear();
             c.FusionRules.Clear();
             c.SpellKind ??= SpellKind.Normal;
-            if (c.SpellKind != SpellKind.Amulet) c.Durability = null;
-            else if ((c.Durability ?? 0) <= 0) c.Durability = 1;
+            if (c.SpellKind == SpellKind.Equipment)
+            {
+                c.Health = null;
+                c.Attack ??= 0;
+                if ((c.Durability ?? 0) <= 0) c.Durability = 1;
+            }
+            else
+            {
+                c.Attack = null;
+                c.Health = null;
+                if (c.SpellKind != SpellKind.Amulet) c.Durability = null;
+                else if ((c.Durability ?? 0) <= 0) c.Durability = 1;
+            }
         }
         else
         {

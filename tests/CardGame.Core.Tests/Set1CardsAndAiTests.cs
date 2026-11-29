@@ -247,22 +247,22 @@ public class Set1CardsAndAiTests
         var e1 = PutBoard(engine, state, 1, "岩石巨兵", 0); // 1/6
         var e2 = PutBoard(engine, state, 1, "精灵剑士", 1); // 2/3 圣盾
 
-        // 千把刀：2费被少女减为0费；4 + 法伤3 = 7 点随机分配（破精灵剑士圣盾1 + 打死精灵剑士3 + 打岩石巨兵3 → 剩3血），且因控制魔法使获得回响复制
+        // 千把刀：2费被少女减为0费；4 + 法伤4 = 8 点随机分配（破精灵剑士圣盾1 + 打死精灵剑士3 + 打岩石巨兵4 → 剩2血），且因控制魔法使获得回响复制
         var knives = GiveHand(engine, state, 0, "千把刀");
         Assert.Equal(0, engine.GetCost(state, knives));
         engine.Apply(state, new PlayCardCmd(0, knives.Id));
 
         Assert.Equal(3, engine.GetAttack(state, skilled)); // 熟练黑魔术师 +1/+1
         Assert.Equal(Zone.Graveyard, e2.Zone);
-        Assert.Equal(3, engine.GetHealth(state, e1));
+        Assert.Equal(2, engine.GetHealth(state, e1));
         Assert.Single(state.Players[0].Hand);
         Assert.True(state.GetEntity(state.Players[0].Hand[0]).IsEchoCopy);
 
-        // 毁灭咒文-死亡终极咒：对剩 3 血的岩石巨兵造成 10+3=13 点伤害，溢出 10 点由敌方英雄承受
+        // 毁灭咒文-死亡终极咒：对剩 2 血的岩石巨兵造成 10+4=14 点伤害，溢出 12 点由敌方英雄承受
         var finalSpell = GiveHand(engine, state, 0, "毁灭咒文-死亡终极咒");
         engine.Apply(state, new PlayCardCmd(0, finalSpell.Id, TargetId: e1.Id));
         Assert.Equal(Zone.Graveyard, e1.Zone);
-        Assert.Equal(20, engine.GetHealth(state, state.GetEntity(state.Players[1].HeroEntityId))); // 30 - 10 = 20
+        Assert.Equal(18, engine.GetHealth(state, state.GetEntity(state.Players[1].HeroEntityId))); // 30 - 12 = 18
 
         // 见习魔术师：发现一张施放过的法术加入手牌
         var apprentice = GiveHand(engine, state, 0, "见习魔术师");
@@ -404,12 +404,12 @@ public class Set1CardsAndAiTests
         // 敌方回合才到场，避免被刚结束的我方回合触发的护封剑冻结。
         var enemyM1 = PutBoard(engine, state, 1, "巨斧袭击者", 0); // 4/4
         var enemyM2 = PutBoard(engine, state, 1, "电气尾龙", 1);   // 7/6
-        var enemyDm = PutBoard(engine, state, 1, "黑魔术师", 3);   // 法术伤害 +3，验证武藤游戏技能造成 1+3=4 点法术伤害！
+        var enemyDm = PutBoard(engine, state, 1, "黑魔术师", 3);   // 法术伤害 +4，验证武藤游戏技能造成 1+4=5 点法术伤害！
 
-        // 武藤游戏对我方电气尾龙(7/6)使用英雄技能：造成 1 + 法强 3 = 4 点法术伤害（6 → 2）
+        // 武藤游戏对我方电气尾龙(7/6)使用英雄技能：造成 1 + 法强 4 = 5 点法术伤害（6 → 1）
         state.Players[1].Mana = 10;
         engine.Apply(state, new HeroPowerCmd(1, myDragon.Id));
-        Assert.Equal(2, engine.GetHealth(state, myDragon));
+        Assert.Equal(1, engine.GetHealth(state, myDragon));
         state.Players[1].MinionSlots[3] = 0;
         enemyDm.Zone = Zone.Removed;
 

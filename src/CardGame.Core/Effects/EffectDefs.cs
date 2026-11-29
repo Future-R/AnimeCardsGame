@@ -12,23 +12,23 @@ public enum Trigger
     Battlecry, Deathrattle, OnDiscard, Burst, ChooseOne, OnSpellCastFriendly, AfterSelfAttack,
     TurnStartSelf, TurnEndSelf, OnAmuletTick, OnAmuletExpire, Aura,
     TrapEnemyMinionAttacks, TrapHeroAttacked, OnPlaySpell, HeroPower, TrapMinionSummoned, TrapEnemyMinionPlayed,
-    TrapFriendlyMinionDestroyedByEnemy,
+    TrapFriendlyMinionDestroyedByEnemy, OnHealedSelf, OnCardAddedToHand,
 }
 
 public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }
 public enum Side { Friendly, Enemy, Any, Teammate }
-public enum TargetKind { Minion, Hero, Character, Card }
-public enum ZoneFilter { Board, Hand, Deck, Graveyard, SpellZone, Anywhere }
-public enum Pool { SpellsCastThisGame, DeadMinionsThisGame }
+public enum TargetKind { Minion, Hero, Character, Card, Support, Equipment, BoardCard, Backrow }
+public enum ZoneFilter { Board, Hand, Deck, Graveyard, SpellZone, Anywhere, Attached, BoardAll, Backrow }
+public enum Pool { SpellsCastThisGame, DeadMinionsThisGame, AllCards }
 public enum Pick { Random, LowestCost, Chosen, HandOrder }
 public enum Scope { Friendly, Enemy, Both }
 public enum DiscoverThen { AddCopyToHand, AddToHand, Summon, SummonCopy, ShuffleCopiesIntoDeck }
 
 public enum ActionOp
 {
-    Damage, SplitDamage, Destroy, Heal, Buff, SwapAtkHp, GiveKeyword, GiveMultiStrike, Evolve, Freeze, Draw, Discover, Summon,
+    Damage, SplitDamage, Destroy, Heal, Buff, SwapAtkHp, SwapWithTarget, GiveKeyword, GiveMultiStrike, Evolve, Freeze, Draw, Discover, Summon,
     AddToHand, Discard, GainArmor, GainControl, CostModifier, DisableTraps, ReturnToHand, Prevent,
-    RedirectAttack, EchoCopy, CheckEnemyMinionPlayedTraps, Script,
+    RedirectAttack, EchoCopy, CheckEnemyMinionPlayedTraps, Script, WinGame, SetCost,
 }
 
 public sealed class EffectDef
@@ -92,6 +92,10 @@ public sealed class ActionDef
     public int? Hp { get; init; }
     public int? Count { get; init; }
     public string? CardId { get; init; }
+    /// <summary>按卡名引用（用于衍生物/同名卡，避免硬编码生成 ID）。</summary>
+    public string? CardName { get; init; }
+    /// <summary>AddToHand / Discover 生成或移动后的法力消耗覆盖（如鹰身先知变为0费）。</summary>
+    public int? Cost { get; init; }
     public DiscoverThen? Then { get; init; }
     public List<ActionDef>? ThenActions { get; init; }
     public Pick? Pick { get; init; }

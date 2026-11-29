@@ -6,9 +6,10 @@ using CardGame.Core.Util;
 
 namespace CardGame.Core.Model;
 
-public enum Zone { Deck, Hand, Board, SpellZone, Graveyard, Removed, HeroZone, ExtraDeck }
+public enum Zone { Deck, Hand, Board, SpellZone, Graveyard, Removed, HeroZone, ExtraDeck, Attached }
 public enum GamePhase { Mulligan, Main, GameOver }
-public enum ChoiceKind { Discover, DiscardFromHand, EvolveWheel, JoustReroll }
+public enum ChoiceKind { Discover, DiscardFromHand, EvolveWheel, JoustReroll, SpinWheel }
+public enum AttachmentKind { None, Equipment, Support }
 
 [Flags]
 public enum KeywordFlags
@@ -26,6 +27,7 @@ public enum KeywordFlags
     Deathtouch   = 1 << 9,
     Lifesteal    = 1 << 10,
     Spellproof   = 1 << 11,
+    Synergy      = 1 << 12,
 }
 
 public static class KeywordFlagsExt
@@ -44,6 +46,7 @@ public static class KeywordFlagsExt
         Keyword.Deathtouch => KeywordFlags.Deathtouch,
         Keyword.Lifesteal => KeywordFlags.Lifesteal,
         Keyword.Spellproof => KeywordFlags.Spellproof,
+        Keyword.Synergy => KeywordFlags.Synergy,
         _ => KeywordFlags.None,
     };
 
@@ -104,6 +107,16 @@ public sealed class Entity
     /// <summary>陷阱盖伏入场时的全局回合号（规则：陷阱在设置的回合不能发动）。</summary>
     public int PlacedTurnNumber { get; set; } = -1;
 
+    /// <summary>宿主当前装备的装备实体（英雄或随从，0=无）。</summary>
+    public int EquipmentId { get; set; }
+    /// <summary>协同后援附着的宿主实体（仅被附着的后援自身填写）。</summary>
+    public int AttachedToId { get; set; }
+    public AttachmentKind AttachmentKind { get; set; }
+    /// <summary>宿主身上的协同后援，按附着先后排序（先挂先死）。</summary>
+    public List<int> SupportIds { get; private set; } = new();
+    /// <summary>正在攻击的瞬间标记，用于「攻击时免疫伤害」。</summary>
+    public bool IsAttacking { get; set; }
+
     public List<Enchantment> Enchantments { get; private set; } = new();
     /// <summary>融合继承的效果来源；保留重复项，使同名素材的效果分别触发。</summary>
     public List<string> InheritedCardIds { get; private set; } = new();
@@ -112,6 +125,7 @@ public sealed class Entity
     {
         var copy = (Entity)MemberwiseClone();
         copy.InheritedCardIds = new List<string>(InheritedCardIds);
+        copy.SupportIds = new List<int>(SupportIds);
         copy.Enchantments = new List<Enchantment>(Enchantments.Count);
         for (int i = 0; i < Enchantments.Count; i++)
             copy.Enchantments.Add(Enchantments[i].Clone());

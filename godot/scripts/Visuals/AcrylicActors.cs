@@ -194,10 +194,10 @@ public static class AcrylicActors
             outlineSize: 5,
             rimColor: rarityFrameCol);
 
-        if (card.Type == CardType.Minion)
+        if (card.Type == CardType.Minion || card.IsEquipment)
         {
             int shownAtk = overrideAtk ?? card.Attack ?? 0;
-            int shownHp = overrideHp ?? card.Health ?? 0;
+            int shownHp = overrideHp ?? (card.IsEquipment ? card.Durability ?? 0 : card.Health ?? 0);
             AddPopPillBadge(
                 root,
                 shownAtk.ToString(),
@@ -213,8 +213,8 @@ public static class AcrylicActors
                 shownHp.ToString(),
                 new Vector3(+0.44f, footerCenterY, badgeZ),
                 width: 0.45f, height: 0.29f,
-                fillColor: new Color("E11D48"),
-                textColor: Colors.White,
+                fillColor: card.IsEquipment ? StudioMaterials.IceCyan : new Color("E11D48"),
+                textColor: card.IsEquipment ? StudioMaterials.InkBlack : Colors.White,
                 outlineColor: StudioMaterials.InkBlack,
                 outlineSize: 5);
         }
@@ -522,7 +522,8 @@ public static class AcrylicActors
         string? fallbackArtPath = null,
         int entityId = 0,
         int? currentHp = null,
-        bool isHighlightedTarget = false)
+        bool isHighlightedTarget = false,
+        bool canAct = false)
     {
         var root = new Node3D { Name = $"Hero_{hero.Id}_{entityId}" };
         AddContactShadow(root, new Vector2(2.45f, 2.25f));
@@ -538,7 +539,7 @@ public static class AcrylicActors
         {
             Mesh = new TorusMesh { InnerRadius = radius - 0.05f, OuterRadius = radius + (isHighlightedTarget ? 0.065f : 0.028f), Rings = 40, RingSegments = 14 },
             Position = new Vector3(0f, baseH * 0.88f, 0f),
-            MaterialOverride = StudioMaterials.CreatePopBadgeFill(isHighlightedTarget ? StudioMaterials.PopYellow : teamColor),
+            MaterialOverride = StudioMaterials.CreatePopBadgeFill(isHighlightedTarget ? StudioMaterials.PopYellow : canAct ? StudioMaterials.PopGreen : teamColor),
         });
 
         // 英雄形象改为平铺镶嵌于底座正上方（-90° 平放亚克力砖），彻底消除对上方英雄技能按钮的遮挡
@@ -688,6 +689,89 @@ public static class AcrylicActors
         }
 
         AttachPickArea(root, trapCard, new Vector3(1.18f, 0.28f, 1.18f), new Vector3(0f, 0.10f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        return root;
+    }
+
+    /// <summary>英雄武器/随从装备的小型亚克力立牌（攻击=亮黄，耐久=电光青）。</summary>
+    public static Node3D CreateEquipmentToken(CardDef card, Color teamColor, int attack, int durability, int entityId = 0, bool isHighlightedTarget = false)
+    {
+        var root = new Node3D { Name = $"Equipment_{card.Id}_{entityId}" };
+        AddContactShadow(root, new Vector2(0.92f, 0.72f));
+
+        const float baseW = 0.78f, baseD = 0.54f, baseH = 0.075f;
+        var pedestal = new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(baseW, baseD, baseH, cornerRadius: 0.12f, bevel: 0.015f),
+            RotationDegrees = new Vector3(-90f, 0f, 0f),
+            Position = new Vector3(0f, baseH * 0.5f, 0f),
+        };
+        pedestal.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateMatteResin(StudioMaterials.InkBlack, 0.5f));
+        pedestal.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(isHighlightedTarget ? StudioMaterials.PopYellow : teamColor));
+        root.AddChild(pedestal);
+
+        const float sq = 0.72f, slabT = 0.052f;
+        var standee = CreateSquareAcrylicBlock(card.Art, card.Rarity, sq, slabT, false);
+        standee.Position = new Vector3(0f, baseH + sq * 0.42f, -0.04f);
+        standee.RotationDegrees = new Vector3(-24f, 0f, 0f);
+        root.AddChild(standee);
+
+        var atkRig = new Node3D { Position = new Vector3(-0.26f, 0.10f, 0.14f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
+        root.AddChild(atkRig);
+        AddPopDiscBadge(atkRig, attack.ToString(), Vector3.Zero, radius: 0.13f,
+            fillColor: StudioMaterials.PopYellow, textColor: StudioMaterials.InkBlack,
+            outlineColor: StudioMaterials.InkBlack, outlineSize: 5);
+
+        var durRig = new Node3D { Position = new Vector3(+0.26f, 0.10f, 0.14f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
+        root.AddChild(durRig);
+        AddPopDiscBadge(durRig, durability.ToString(), Vector3.Zero, radius: 0.13f,
+            fillColor: StudioMaterials.IceCyan, textColor: StudioMaterials.InkBlack,
+            outlineColor: StudioMaterials.InkBlack, outlineSize: 5);
+
+        var pseudo = new CardDef
+        {
+            Id = card.Id, Name = card.Name, Type = CardType.Spell, SpellKind = SpellKind.Equipment,
+            Rarity = card.Rarity, Cost = card.Cost, Attack = card.Attack, Durability = card.Durability,
+            Text = card.Text, Art = card.Art,
+        };
+        AttachPickArea(root, pseudo, new Vector3(0.86f, 0.52f, 0.72f), new Vector3(0f, 0.18f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        return root;
+    }
+
+    /// <summary>协同后援的小型卡牌立牌（可点击取消协同）。</summary>
+    public static Node3D CreateSupportToken(CardDef card, Color teamColor, int entityId = 0, bool isHighlightedTarget = false)
+    {
+        var root = new Node3D { Name = $"Support_{card.Id}_{entityId}" };
+        AddContactShadow(root, new Vector2(0.82f, 0.62f));
+
+        const float baseW = 0.66f, baseD = 0.46f, baseH = 0.065f;
+        var pedestal = new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(baseW, baseD, baseH, cornerRadius: 0.10f, bevel: 0.012f),
+            RotationDegrees = new Vector3(-90f, 0f, 0f),
+            Position = new Vector3(0f, baseH * 0.5f, 0f),
+        };
+        pedestal.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateMatteResin(StudioMaterials.InkBlack, 0.5f));
+        pedestal.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(isHighlightedTarget ? StudioMaterials.PopYellow : teamColor));
+        root.AddChild(pedestal);
+
+        const float sq = 0.60f, slabT = 0.046f;
+        var standee = CreateSquareAcrylicBlock(card.Art, card.Rarity, sq, slabT, false);
+        standee.Position = new Vector3(0f, baseH + sq * 0.40f, -0.04f);
+        standee.RotationDegrees = new Vector3(-24f, 0f, 0f);
+        root.AddChild(standee);
+
+        var badge = new Node3D { Position = new Vector3(0f, 0.11f, 0.18f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
+        root.AddChild(badge);
+        AddPopDiscBadge(badge, "后", Vector3.Zero, radius: 0.14f,
+            fillColor: new Color("34D399"), textColor: StudioMaterials.InkBlack,
+            outlineColor: StudioMaterials.InkBlack, outlineSize: 5);
+
+        var pseudo = new CardDef
+        {
+            Id = card.Id, Name = card.Name, Type = CardType.Minion, Rarity = card.Rarity,
+            Cost = card.Cost, Attack = card.Attack, Health = card.Health, Text = card.Text, Art = card.Art,
+        };
+        AttachPickArea(root, pseudo, new Vector3(0.78f, 0.48f, 0.66f), new Vector3(0f, 0.16f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
         return root;
     }
 

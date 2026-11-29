@@ -4,11 +4,11 @@ using CardGame.Core.Effects;
 namespace CardGame.Core.Data;
 
 public enum CardType { Minion, Spell, Hero }
-public enum SpellKind { Normal, Trap, Amulet }
+public enum SpellKind { Normal, Trap, Amulet, Equipment }
 public enum Rarity { Common, Rare, Epic, Legendary }
 
 /// <summary>引擎内建的静态关键词（不走 DSL）。</summary>
-public enum Keyword { Taunt, DivineShield, Rush, Charge, Windfury, Tradeable, Echo, Immune, Stealth, Deathtouch, Lifesteal, Spellproof }
+public enum Keyword { Taunt, DivineShield, Rush, Charge, Windfury, Tradeable, Echo, Immune, Stealth, Deathtouch, Lifesteal, Spellproof, Synergy }
 
 /// <summary>卡牌静态定义，对应 godot/data/cards/setN.json 中的一项。只读数据，运行时不修改。</summary>
 public sealed class CardDef
@@ -41,6 +41,15 @@ public sealed class CardDef
     public List<FusionMaterialRule> FusionRules { get; init; } = new();
     [JsonIgnore]
     public bool IsFusion => FusionMaterials.Count > 0 || FusionRules.Count > 0;
+
+    /// <summary>装备限制的随从种族（如 Warrior / Mech）；为空表示任意英雄或随从可装备。</summary>
+    public string? EquipRequireTribe { get; init; }
+    /// <summary>是否允许英雄装备；有随从种族限制的装备默认不允许英雄装备。</summary>
+    public bool CanEquipHero { get; init; } = true;
+    /// <summary>协同后援授予宿主的被动能力。</summary>
+    public SynergyDef? Synergy { get; init; }
+    [JsonIgnore]
+    public bool IsEquipment => Type == CardType.Spell && SpellKind is CardGame.Core.Data.SpellKind.Equipment;
 
     public IReadOnlyList<FusionMaterialRule> GetExpandedFusionSlots()
     {
@@ -103,6 +112,22 @@ public sealed class FusionMaterialRule
         string desc = parts.Count > 0 ? string.Join("", parts) + "随从" : "任意随从";
         return Count > 1 ? $"{Count}×{desc}" : desc;
     }
+}
+
+/// <summary>协同后援的静态被动：附着时授予宿主，取消协同时全部移除。</summary>
+public sealed class SynergyDef
+{
+    /// <summary>宿主必须具有的种族；为空表示任意随从。</summary>
+    public string? RequireTribe { get; init; }
+    public List<Keyword> GrantKeywords { get; init; } = new();
+    /// <summary>宿主攻击时无视守护。</summary>
+    public bool IgnoreTaunt { get; init; }
+    /// <summary>宿主攻击时免疫伤害（含反击与攻击前陷阱伤害）。</summary>
+    public bool ImmuneWhileAttacking { get; init; }
+    /// <summary>宿主额外攻击次数（取最高值，与 2连击 同类）。</summary>
+    public int MultiStrike { get; init; }
+    /// <summary>宿主对随从造成伤害时，溢出伤害由敌方英雄承担。</summary>
+    public bool Trample { get; init; }
 }
 
 public sealed class HeroPowerDef

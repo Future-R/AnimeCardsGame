@@ -127,6 +127,14 @@ public sealed class GreedyAgent : IAgent
             score += sign * (hp * 120L + hero.Armor * 100L);
             if (hp <= 8) score += sign * -1500L; // 濒死额外权重
 
+            // 英雄武器：攻击力已体现在英雄攻击中，这里额外奖励耐久与装备存在感
+            if (hero.EquipmentId > 0)
+            {
+                var weapon = state.TryGetEntity(hero.EquipmentId);
+                if (weapon is { Zone: Zone.Attached })
+                    score += sign * (220L + weapon.BaseAtk * 90L + weapon.Durability * 70L);
+            }
+
             // 手牌与过载
             score += sign * (p.Hand.Count * 160L - p.OverloadNext * 90L);
 
@@ -162,6 +170,27 @@ public sealed class GreedyAgent : IAgent
                 if (m.IsFrozen) mVal -= 140L;
                 var def = engine.GetCardDef(m.CardId);
                 if (def.SpellDamage is { } sd) mVal += sd * 110L;
+                if (m.EquipmentId > 0)
+                {
+                    var weapon = state.TryGetEntity(m.EquipmentId);
+                    if (weapon is { Zone: Zone.Attached })
+                        mVal += 180L + weapon.BaseAtk * 70L + weapon.Durability * 55L;
+                }
+                for (int si = 0; si < m.SupportIds.Count; si++)
+                {
+                    var support = state.TryGetEntity(m.SupportIds[si]);
+                    if (support == null) continue;
+                    mVal += 150L;
+                    var synergy = engine.GetCardDef(support.CardId).Synergy;
+                    if (synergy != null)
+                    {
+                        if (synergy.GrantKeywords.Count > 0) mVal += 90L;
+                        if (synergy.IgnoreTaunt) mVal += 80L;
+                        if (synergy.ImmuneWhileAttacking) mVal += 120L;
+                        if (synergy.MultiStrike > 1) mVal += mAtk * 70L;
+                        if (synergy.Trample) mVal += 90L;
+                    }
+                }
                 score += sign * mVal;
             }
 

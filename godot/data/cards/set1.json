@@ -866,10 +866,10 @@
       "Spellcaster"
     ],
     "keywords": [],
-    "spellDamage": 3,
+    "spellDamage": 4,
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "法术伤害+3。",
+    "text": "法术伤害+4。",
     "art": "res://assets/cards/S1-020.webp",
     "artSource": "http://www.ygotoken.com/images/altered/webp/4041-11.webp",
     "collectible": true,
@@ -1840,7 +1840,7 @@
     "rarity": "Common",
     "cost": 8,
     "attack": 2,
-    "health": 5,
+    "health": 6,
     "tribes": [
       "Dragon"
     ],
@@ -2247,7 +2247,7 @@
     "name": "乘龙的飞龙",
     "set": "S1",
     "type": "Minion",
-    "rarity": "Rare",
+    "rarity": "Epic",
     "cost": 5,
     "tribes": [],
     "keywords": [
@@ -3337,14 +3337,16 @@
     "cost": 1,
     "attack": 1,
     "health": 1,
-    "tribes": [],
+    "tribes": [
+      "Beast"
+    ],
     "keywords": [
       "Taunt"
     ],
     "fusionMaterials": [],
     "fusionRules": [],
     "text": "守护。",
-    "art": "res://assets/cards/S1-030.webp",
+    "art": "res://assets/cards/S1-T01.webp",
     "artSource": "",
     "collectible": false,
     "effects": []

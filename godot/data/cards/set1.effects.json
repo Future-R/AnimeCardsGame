@@ -9,14 +9,16 @@
       "cost": 1,
       "attack": 1,
       "health": 1,
-      "tribes": [],
+      "tribes": [
+        "Beast"
+      ],
       "keywords": [
         "Taunt"
       ],
       "fusionMaterials": [],
       "fusionRules": [],
       "text": "守护。",
-      "art": "res://assets/cards/S1-030.webp",
+      "art": "res://assets/cards/S1-T01.webp",
       "artSource": "",
       "collectible": false,
       "effects": []

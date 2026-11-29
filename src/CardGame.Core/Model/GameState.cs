@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using CardGame.Core.Data;
 using CardGame.Core.Effects;
+using CardGame.Core.Rogue;
 using CardGame.Core.Util;
 
 namespace CardGame.Core.Model;
@@ -133,6 +134,21 @@ public sealed class Entity
     }
 }
 
+/// <summary>单局对战表现统计（用于肉鸽 Tag Force 6 风格决斗点 DP 评分结算，全整数确定性）。</summary>
+public sealed class BattleMetrics
+{
+    public int TurnsTaken { get; set; }
+    public int MinionsPlayed { get; set; }
+    public int SpellsPlayed { get; set; }
+    public int TrapsTriggered { get; set; }
+    public int FusionsSummoned { get; set; }
+    public int DamageTaken { get; set; }
+    public int DamageDealt { get; set; }
+    public int OverkillDamage { get; set; }
+
+    public BattleMetrics Clone() => (BattleMetrics)MemberwiseClone();
+}
+
 public sealed class PlayerState
 {
     public int Seat { get; init; }
@@ -153,6 +169,8 @@ public sealed class PlayerState
     public bool PassiveUsedThisTurn { get; set; }
     public bool PlayedElementalThisTurn { get; set; }
     public bool PlayedElementalLastTurn { get; set; }
+    public int TurnsStarted { get; set; }
+    public bool DragonMirrorUsedThisTurn { get; set; }
 
     public List<int> Deck { get; private set; } = new();
     public List<int> ExtraDeck { get; private set; } = new();
@@ -161,6 +179,20 @@ public sealed class PlayerState
     public int[] SpellSlots { get; private set; } = new int[5];
     public List<int> Graveyard { get; private set; } = new();
     public List<string> SpellsCastHistory { get; private set; } = new();
+
+    /// <summary>肉鸽神器列表（如 R-01..R-12）。</summary>
+    public List<string> RelicIds { get; private set; } = new();
+    /// <summary>已触发过的一次性神器（如 R-04 绯红之王）。</summary>
+    public List<string> TriggeredOnceRelics { get; private set; } = new();
+    /// <summary>肉鸽敌方或 Boss 专属战场规则。</summary>
+    public List<BattleSpecialRule> SpecialRules { get; private set; } = new();
+    /// <summary>可选覆盖英雄技能（用于肉鸽 24 名独立敌人）。</summary>
+    public HeroPowerDef? CustomHeroPower { get; set; }
+    public string? DisplayNameOverride { get; set; }
+    public string? HeroArtOverride { get; set; }
+    /// <summary>由「神·强夺」在本局中永久收入肉鸽收藏的卡牌 ID 列表。</summary>
+    public List<string> StolenToCollectionCardIds { get; private set; } = new();
+    public BattleMetrics Metrics { get; private set; } = new();
 
     public PlayerState(int minionSlots = 5, int spellSlots = 5)
     {
@@ -178,6 +210,13 @@ public sealed class PlayerState
         copy.SpellSlots = (int[])SpellSlots.Clone();
         copy.Graveyard = new List<int>(Graveyard);
         copy.SpellsCastHistory = new List<string>(SpellsCastHistory);
+        copy.RelicIds = new List<string>(RelicIds);
+        copy.TriggeredOnceRelics = new List<string>(TriggeredOnceRelics);
+        copy.SpecialRules = new List<BattleSpecialRule>(SpecialRules.Count);
+        for (int i = 0; i < SpecialRules.Count; i++)
+            copy.SpecialRules.Add(SpecialRules[i].Clone());
+        copy.StolenToCollectionCardIds = new List<string>(StolenToCollectionCardIds);
+        copy.Metrics = Metrics.Clone();
         return copy;
     }
 }
@@ -193,6 +232,8 @@ public sealed class QueuedAction
     public int DrawnEntityId { get; init; }
     public int PreferredSlot { get; init; } = -1;
     public int AttackerAttackVar { get; init; }
+    /// <summary>融合召唤触发携带的素材实体 ID（按使用顺序）。</summary>
+    public List<int> FusionMaterialEntityIds { get; init; } = new();
 
     public QueuedAction Clone() => (QueuedAction)MemberwiseClone();
 }
@@ -262,7 +303,7 @@ public sealed class GameState
     /// <summary>null = 进行中；-1 = 平局；0/1 = 获胜队伍。</summary>
     public int? WinningTeam { get; set; }
 
-    public DeterministicRng Rng { get; private set; }
+    public DeterministicRng Rng { get; internal set; }
     public int NextPlayOrder { get; set; } = 1;
     public int NextEnchantmentId { get; set; } = 1;
 

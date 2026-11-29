@@ -1,0 +1,41 @@
+[
+  {
+    "heroId": "H-KAIBA",
+    "adventureSkillName": "海马集团财力",
+    "adventureSkillDesc": "冒险开始时额外获得 150 决斗点，且在牌店购买单卡、补充包与神器享受 8 折优惠。",
+    "skillKind": "WealthyMerchant",
+    "starterPackId": "PACK-HERO-KAIBA",
+    "startingDpBonus": 150,
+    "shopDiscountPct": 20,
+    "freeShopRefreshes": 0,
+    "rewardDiscoverBonus": 0,
+    "extraEnemyPacksOnWin": 0,
+    "unlockedByDefault": true
+  },
+  {
+    "heroId": "H-YUGI",
+    "adventureSkillName": "命运牵引",
+    "adventureSkillDesc": "每次进入牌店可免费刷新 1 次货架；战后发现神话牌或神器时，候选数由 3 选 1 变为 4 选 1。",
+    "skillKind": "DestinyDraws",
+    "starterPackId": "PACK-HERO-YUGI",
+    "startingDpBonus": 0,
+    "shopDiscountPct": 0,
+    "freeShopRefreshes": 1,
+    "rewardDiscoverBonus": 1,
+    "extraEnemyPacksOnWin": 0,
+    "unlockedByDefault": true
+  },
+  {
+    "heroId": "H-JOEY",
+    "adventureSkillName": "决斗者战利品",
+    "adventureSkillDesc": "打败敌人后，多开一包敌人包。",
+    "skillKind": "ExtraEnemyPackOnWin",
+    "starterPackId": "PACK-HERO-JOEY",
+    "startingDpBonus": 0,
+    "shopDiscountPct": 0,
+    "freeShopRefreshes": 0,
+    "rewardDiscoverBonus": 0,
+    "extraEnemyPacksOnWin": 1,
+    "unlockedByDefault": true
+  }
+]

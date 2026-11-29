@@ -9,15 +9,21 @@ let wbSortAsc = false;
 let wbInitialized = false;
 
 function switchWorkbenchTab(tab) {
-  const tabs = ['cards', 'decks', 'stress'];
+  const tabs = ['cards', 'decks', 'stress', 'packs', 'stages'];
   for (const t of tabs) {
     const cap = t.charAt(0).toUpperCase() + t.slice(1);
-    document.getElementById('pane' + cap).classList.toggle('active', t === tab);
-    document.getElementById('tabBtn' + cap).classList.toggle('active', t === tab);
+    const pane = document.getElementById('pane' + cap);
+    const btn = document.getElementById('tabBtn' + cap);
+    if (pane) pane.classList.toggle('active', t === tab);
+    if (btn) btn.classList.toggle('active', t === tab);
   }
   document.getElementById('cardTopActions').style.display = tab === 'cards' ? '' : 'none';
   document.getElementById('deckTopActions').style.display = tab === 'decks' ? '' : 'none';
   document.getElementById('stressTopActions').style.display = tab === 'stress' ? '' : 'none';
+  const pAct = document.getElementById('packsTopActions');
+  const sAct = document.getElementById('stagesTopActions');
+  if (pAct) pAct.style.display = tab === 'packs' ? '' : 'none';
+  if (sAct) sAct.style.display = tab === 'stages' ? '' : 'none';
 
   if ((tab === 'decks' || tab === 'stress') && !wbInitialized) {
     wbInit();
@@ -26,6 +32,8 @@ function switchWorkbenchTab(tab) {
     wbRenderActiveDeck();
   } else if (tab === 'stress') {
     wbRenderStressDeckSelectors();
+  } else if (tab === 'packs' || tab === 'stages') {
+    if (typeof rgOnTabOpen === 'function') rgOnTabOpen(tab);
   }
 }
 

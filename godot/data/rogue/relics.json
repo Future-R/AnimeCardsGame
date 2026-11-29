@@ -1,0 +1,98 @@
+[
+  {
+    "id": "R-01",
+    "name": "华丽登场",
+    "description": "登场额外触发一次。",
+    "icon": "",
+    "effectKind": "DoubleBattlecry",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-02",
+    "name": "华丽谢幕",
+    "description": "亡语额外触发一次。",
+    "icon": "",
+    "effectKind": "DoubleDeathrattle",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-03",
+    "name": "扩容",
+    "description": "同名卡可多放一张。",
+    "icon": "",
+    "effectKind": "ExtraDeckCopy",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-04",
+    "name": "绯红之王",
+    "description": "跳过对方的第一个回合。",
+    "icon": "",
+    "effectKind": "SkipEnemyFirstTurn",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-05",
+    "name": "超载",
+    "description": "选择目标的效果改为对所有目标使用。",
+    "icon": "",
+    "effectKind": "OverloadAllTargets",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-06",
+    "name": "健壮",
+    "description": "决斗开始时，生命和上限变为两倍。",
+    "icon": "",
+    "effectKind": "DoubleHeroHealth",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-07",
+    "name": "凡人的意志",
+    "description": "通常随从获得+3/+3。",
+    "icon": "",
+    "effectKind": "NormalMinionsPlus3",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-08",
+    "name": "龙之镜",
+    "description": "每回合第一次打出龙随从时，将一张法力消耗0的复制置入手牌。",
+    "icon": "",
+    "effectKind": "DragonMirror",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-09",
+    "name": "黑魔导",
+    "description": "法术法力消耗-1，法术伤害+1。",
+    "icon": "",
+    "effectKind": "DarkMagicianRelic",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-10",
+    "name": "千年眼",
+    "description": "对方的手牌和陷阱始终对你展示。",
+    "icon": "",
+    "effectKind": "MillenniumEye",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-11",
+    "name": "千年天平",
+    "description": "回合开始时，发现一张可作为你额外牌库中融合素材的随从，其法力消耗-1。",
+    "icon": "",
+    "effectKind": "MillenniumScale",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-12",
+    "name": "活死人的呼声",
+    "description": "从手牌打出随从后，触发亡语。",
+    "icon": "",
+    "effectKind": "CallOfTheHaunted",
+    "shopPrice": 500
+  }
+]

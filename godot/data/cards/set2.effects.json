@@ -86,7 +86,11 @@
     ]
   },
   "鹰身女郎三姐妹": {
-    "fusionMaterials": ["鹰身女郎", "鹰身女郎", "鹰身女郎"],
+    "fusionMaterials": [
+      "鹰身女郎",
+      "鹰身女郎",
+      "鹰身女郎"
+    ],
     "effects": [
       {
         "trigger": "Deathrattle",
@@ -159,22 +163,31 @@
     ]
   },
   "骑龙": {
+    "synergy": {
+      "grantKeywords": [
+        "Charge"
+      ],
+      "ignoreTaunt": true,
+      "immuneWhileAttacking": false,
+      "multiStrike": 0,
+      "trample": false
+    },
     "keywords": [
       "Synergy"
-    ],
-    "synergy": {
-      "grantKeywords": ["Charge"],
-      "ignoreTaunt": true
-    }
+    ]
   },
   "漆黑的斗龙": {
+    "synergy": {
+      "requireTribe": "Warrior",
+      "grantKeywords": [],
+      "ignoreTaunt": false,
+      "immuneWhileAttacking": false,
+      "multiStrike": 0,
+      "trample": true
+    },
     "keywords": [
       "Synergy"
     ],
-    "synergy": {
-      "requireTribe": "Warrior",
-      "trample": true
-    },
     "effects": [
       {
         "trigger": "OnDiscard",
@@ -191,7 +204,10 @@
     ]
   },
   "暗黑界的龙骑士 暗黑之剑": {
-    "fusionMaterials": ["暗黑界的战士 暗黑之剑", "漆黑的斗龙"],
+    "fusionMaterials": [
+      "暗黑界的战士 暗黑之剑",
+      "漆黑的斗龙"
+    ],
     "effects": [
       {
         "trigger": "Deathrattle",
@@ -411,10 +427,6 @@
     ]
   },
   "黑项链": {
-    "type": "Spell",
-    "spellKind": "Equipment",
-    "attack": 1,
-    "durability": 5,
     "effects": [
       {
         "trigger": "Deathrattle",
@@ -437,10 +449,6 @@
     ]
   },
   "神剑 不死鸟之剑": {
-    "type": "Spell",
-    "spellKind": "Equipment",
-    "attack": 3,
-    "durability": 3,
     "equipRequireTribe": "Warrior",
     "canEquipHero": false,
     "effects": [
@@ -553,25 +561,37 @@
     ]
   },
   "Y-龙头": {
-    "keywords": [
-      "Synergy"
-    ],
     "synergy": {
       "requireTribe": "Mech",
-      "immuneWhileAttacking": true
-    }
+      "grantKeywords": [],
+      "ignoreTaunt": false,
+      "immuneWhileAttacking": true,
+      "multiStrike": 0,
+      "trample": false
+    },
+    "keywords": [
+      "Synergy"
+    ]
   },
   "Z-金属履带": {
-    "keywords": [
-      "Synergy"
-    ],
     "synergy": {
       "requireTribe": "Mech",
-      "multiStrike": 2
-    }
+      "grantKeywords": [],
+      "ignoreTaunt": false,
+      "immuneWhileAttacking": false,
+      "multiStrike": 2,
+      "trample": false
+    },
+    "keywords": [
+      "Synergy"
+    ]
   },
   "XYZ-神龙炮": {
-    "fusionMaterials": ["X-首领加农", "Y-龙头", "Z-金属履带"],
+    "fusionMaterials": [
+      "X-首领加农",
+      "Y-龙头",
+      "Z-金属履带"
+    ],
     "effects": [
       {
         "trigger": "Battlecry",
@@ -605,6 +625,86 @@
               "who": "Chosen",
               "excludeSelf": false
             },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "圣精灵": {
+    "effects": [
+      {
+        "trigger": "OnAnyMinionHealed",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "守墓的使徒": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Summon",
+            "from": {
+              "who": "Random",
+              "count": 1,
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Deck",
+              "excludeCardName": "守墓的使徒",
+              "nameContains": "守墓",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "守墓的灵术师": {
+    "effects": [
+      {
+        "trigger": "OnFusionSummon",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "GravekeeperMedium"
+          }
+        ]
+      }
+    ]
+  },
+  "守墓的巫女": {
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "Buff",
+            "filter": {
+              "who": "All",
+              "kind": "Minion",
+              "excludeSelf": true
+            },
+            "atk": 1,
+            "hp": 2,
+            "scope": "Friendly",
             "spell": false,
             "temporary": false,
             "keepEnchantments": false

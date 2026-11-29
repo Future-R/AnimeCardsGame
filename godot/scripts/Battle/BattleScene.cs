@@ -10,6 +10,7 @@ using CardGame.Core.Effects;
 using CardGame.Core.Events;
 using CardGame.Core.Model;
 using CardGame.Core.Net;
+using CardGame.Core.Rogue;
 using CardGame.Core.Rules;
 using Godot;
 
@@ -63,7 +64,18 @@ public partial class BattleScene : Node3D
 
     private CardDatabase _db = null!;
     private IBattleSession _session = null!;
-    private readonly GreedyAgent _ai = new();
+    private IAgent _ai = new GreedyAgent();
+    private bool _isRogueBattle;
+    private PanelContainer _relicBarPanel = null!;
+    private HBoxContainer _relicBarRow = null!;
+    private readonly Dictionary<string, Button> _relicChipNodes = new();
+    private PanelContainer _relicTooltipPanel = null!;
+    private Label _relicTooltipTitle = null!;
+    private Label _relicTooltipBody = null!;
+    private string? _hoveredRelicId;
+    private string? _pinnedRelicId;
+    private Button _gameOverPrimaryBtn = null!;
+    private Button _gameOverHomeBtn = null!;
 
     // 3D 舞台节点
     private WorldEnvironment _worldEnv = null!;
@@ -75,6 +87,12 @@ public partial class BattleScene : Node3D
     private Node3D _fxLayer3D = null!;
     private Node3D _arrowRoot = null!;
     private readonly List<MeshInstance3D> _arrowBeads = new();
+    private Node3D _equipLinkRoot = null!;
+    private readonly List<MeshInstance3D> _equipLinkBeads = new();
+    private MeshInstance3D _equipLinkTargetRing = null!;
+    private readonly Dictionary<int, int> _equipmentHostMap = new();
+    private readonly Dictionary<int, int> _hostEquipmentMap = new();
+    private int _forcedEquipLinkEntityId;
 
     // 高反差动态槽位信标
     private readonly Node3D[] _minionSlotBeacons = new Node3D[5];
@@ -228,17 +246,34 @@ public partial class BattleScene : Node3D
         _activeEvolveKey = "";
         _evolveAutoConfirmTimer = -1f;
 
-        var playerDeck = GameApp.ActiveDeck;
-        var starters = GameApp.LoadStarterDecks();
-        var oppCandidates = starters.Where(d => d.HeroId != playerDeck.HeroId).ToList();
-        if (oppCandidates.Count == 0) oppCandidates = starters;
-        ulong seed = (ulong)Time.GetTicksUsec() ^ 0x9E3779B97F4A7C15UL;
-        var aiDeck = oppCandidates[(int)(seed % (ulong)oppCandidates.Count)];
-        int firstTeam = new CardGame.Core.Util.DeterministicRng(seed).NextInt(2);
+        GameEngine engine;
+        GameState state;
+        int firstTeam;
+        if (GameApp.PendingRogueBattle is { } rogueBattle)
+        {
+            _isRogueBattle = true;
+            engine = new GameEngine(_db);
+            state = rogueBattle.State;
+            firstTeam = state.FirstTeam;
+            _ai = new RogueAiAgent(rogueBattle.Enemy.AiProfile, state.Rng.S0 ^ 0xCAFEBABEUL);
+        }
+        else
+        {
+            _isRogueBattle = false;
+            _ai = new GreedyAgent();
+            var playerDeck = GameApp.ActiveDeck;
+            var starters = GameApp.LoadStarterDecks();
+            var oppCandidates = starters.Where(d => d.HeroId != playerDeck.HeroId).ToList();
+            if (oppCandidates.Count == 0) oppCandidates = starters;
+            ulong seed = (ulong)Time.GetTicksUsec() ^ 0x9E3779B97F4A7C15UL;
+            var aiDeck = oppCandidates[(int)(seed % (ulong)oppCandidates.Count)];
+            firstTeam = new CardGame.Core.Util.DeterministicRng(seed).NextInt(2);
 
-        var engine = new GameEngine(_db);
-        var state = GameEngine.Create1v1(_db, seed, playerDeck.HeroId, playerDeck.CardIds, aiDeck.HeroId, aiDeck.CardIds,
-            extraDeck0: playerDeck.ExtraCardIds, extraDeck1: aiDeck.ExtraCardIds, firstTeam: firstTeam);
+            engine = new GameEngine(_db);
+            state = GameEngine.Create1v1(_db, seed, playerDeck.HeroId, playerDeck.CardIds, aiDeck.HeroId, aiDeck.CardIds,
+                extraDeck0: playerDeck.ExtraCardIds, extraDeck1: aiDeck.ExtraCardIds, firstTeam: firstTeam);
+        }
+
         _session = new LocalBattleSession(engine, state, localSeat: 0);
         _session.CommandApplied += OnCommandApplied;
 
@@ -252,8 +287,8 @@ public partial class BattleScene : Node3D
     private void StartTurnOrderWheel(int firstTeam)
     {
         var st = _session.State;
-        var p0Hero = _db.GetHero(st.Players[0].HeroId).Name;
-        var p1Hero = _db.GetHero(st.Players[1].HeroId).Name;
+        var p0Hero = st.Players[0].DisplayNameOverride ?? _db.GetHero(st.Players[0].HeroId).Name;
+        var p1Hero = st.Players[1].DisplayNameOverride ?? _db.GetHero(st.Players[1].HeroId).Name;
         _turnOrderTitle.Text = $"{p0Hero}  VS  {p1Hero} · 先后手决定";
         _turnOrderStatus.Text = "转盘旋转中，决定本局先攻方...";
         _turnOrderStatus.AddThemeColorOverride("font_color", StudioMaterials.TeamACyan);
@@ -621,6 +656,100 @@ public partial class BattleScene : Node3D
             if (System.Environment.GetEnvironmentVariable("OPEN_ECHO_INSPECT") == "1")
                 _inspectOverlay.ShowCard(_db.Get(cycEcho.CardId), st2, eng, cycEcho);
         }
+        else if (mode == "rogue_battle_showcase")
+        {
+            var ctrl = GameApp.Rogue;
+            var demo = ctrl.StartNewRun("H-KAIBA", 20261129UL);
+            while (demo.PendingPackIds.Count > 0)
+            {
+                ctrl.OpenNextPendingPack(demo);
+                ctrl.FinishCurrentPackReveal(demo);
+            }
+            demo.OwnedRelicIds.AddRange(new[] { "R-01", "R-04", "R-08", "R-10" });
+            demo.CurrentFloor = 8;
+            // 给第 8 关准备合法 30 张卡组用于展示
+            var bossId = demo.Floors[7].CandidateEnemyIds[0];
+            var boss = GameApp.RogueCatalog.GetEnemy(bossId);
+            var eng = new GameEngine(_db);
+            var kaibaStarter = GameApp.LoadStarterDecks().First(d => d.HeroId == "H-KAIBA");
+            var seats = new[]
+            {
+                new SeatSetup(0, 0, "H-KAIBA", kaibaStarter.CardIds, kaibaStarter.ExtraCardIds, HeroHealthOverride: 30, RelicIds: demo.OwnedRelicIds),
+                new SeatSetup(1, 1, boss.HeroId, boss.Deck, boss.ExtraDeck, HeroHealthOverride: boss.HeroHealth, RelicIds: boss.RelicIds, SpecialRules: boss.SpecialRules, HeroPowerOverride: boss.HeroPower, DisplayNameOverride: boss.Name, HeroArtOverride: boss.AvatarArt),
+            };
+            var st2 = GameEngine.CreateGame(_db, 8888UL, seats, firstTeam: 0);
+            eng.Apply(st2, new MulliganCmd(0));
+            eng.Apply(st2, new MulliganCmd(1));
+            st2.Players[0].Mana = 10;
+            st2.Players[0].MaxMana = 10;
+            st2.Players[0].Hand.Clear();
+            var mCard1 = eng.CreateCardEntity(st2, _db.FindByName("龙女仆 托尔")!, 0, Zone.Hand);
+            var mCard2 = eng.CreateCardEntity(st2, _db.FindByName("圣剑 石中剑")!, 0, Zone.Hand);
+            var mCard3 = eng.CreateCardEntity(st2, _db.FindByName("万华镜 华丽的分身")!, 0, Zone.Hand);
+            var mCard4 = eng.CreateCardEntity(st2, _db.FindByName("青眼白龙")!, 0, Zone.Hand);
+            st2.Players[0].Hand.AddRange(new[] { mCard1.Id, mCard2.Id, mCard3.Id, mCard4.Id });
+
+            var trap1 = eng.CreateCardEntity(st2, _db.FindByName("神圣防护罩-反射镜力-")!, 1, Zone.SpellZone);
+            trap1.SlotIndex = 1; st2.Players[1].SpellSlots[1] = trap1.Id;
+            var trap2 = eng.CreateCardEntity(st2, _db.FindByName("落穴")!, 1, Zone.SpellZone);
+            trap2.SlotIndex = 3; st2.Players[1].SpellSlots[3] = trap2.Id;
+
+            _isRogueBattle = true;
+            _session = new LocalBattleSession(eng, st2, localSeat: 0);
+            _session.CommandApplied += OnCommandApplied;
+            RebuildAllVisuals();
+        }
+        else if (mode == "equip_backrow_showcase")
+        {
+            var ctrl = GameApp.Rogue;
+            var demo = ctrl.StartNewRun("H-KAIBA", 20261129UL);
+            while (demo.PendingPackIds.Count > 0)
+            {
+                ctrl.OpenNextPendingPack(demo);
+                ctrl.FinishCurrentPackReveal(demo);
+            }
+            demo.OwnedRelicIds.AddRange(new[] { "R-01", "R-04", "R-08", "R-10" });
+            var eng = new GameEngine(_db);
+            var kaibaStarter = GameApp.LoadStarterDecks().First(d => d.HeroId == "H-KAIBA");
+            var yugiStarter = GameApp.LoadStarterDecks().First(d => d.HeroId == "H-YUGI");
+            var seats = new[]
+            {
+                new SeatSetup(0, 0, "H-KAIBA", kaibaStarter.CardIds, kaibaStarter.ExtraCardIds, HeroHealthOverride: 30, RelicIds: demo.OwnedRelicIds),
+                new SeatSetup(1, 1, "H-YUGI", yugiStarter.CardIds, yugiStarter.ExtraCardIds, HeroHealthOverride: 30),
+            };
+            var st2 = GameEngine.CreateGame(_db, 8899UL, seats, firstTeam: 0);
+            eng.Apply(st2, new MulliganCmd(0));
+            eng.Apply(st2, new MulliganCmd(1));
+            st2.Players[0].Mana = 10; st2.Players[0].MaxMana = 10;
+
+            var bewd = eng.CreateCardEntity(st2, _db.FindByName("青眼白龙")!, 0, Zone.Board);
+            bewd.SlotIndex = 2; st2.Players[0].MinionSlots[2] = bewd.Id;
+
+            // 1. 英雄装备「圣剑 石中剑」(神话占位纹章) → 放置在后援区空槽 0
+            var heroEq = eng.CreateCardEntity(st2, _db.FindByName("圣剑 石中剑")!, 0, Zone.Hand);
+            st2.Players[0].Hand.Add(heroEq.Id);
+            eng.Apply(st2, new PlayCardCmd(0, heroEq.Id, TargetId: st2.Players[0].HeroEntityId));
+
+            // 2. 随从青眼白龙装备「恶魔之斧 / 天使的项链」 → 放置在后援区空槽 2 并强制展示悬停连线
+            var artEqDef = _db.All.FirstOrDefault(c => c.IsEquipment && !string.IsNullOrEmpty(c.Art)) ?? _db.FindByName("圣剑 石中剑")!;
+            var minEq = eng.CreateCardEntity(st2, artEqDef, 0, Zone.Hand);
+            st2.Players[0].Hand.Add(minEq.Id);
+            eng.Apply(st2, new PlayCardCmd(0, minEq.Id, TargetId: bewd.Id));
+
+            // 3. 后援区还放一个我方陷阱对比区分
+            var trap0 = eng.CreateCardEntity(st2, _db.FindByName("落穴")!, 0, Zone.SpellZone);
+            trap0.SlotIndex = 4; st2.Players[0].SpellSlots[4] = trap0.Id;
+
+            _isRogueBattle = true;
+            _session = new LocalBattleSession(eng, st2, localSeat: 0);
+            _session.CommandApplied += OnCommandApplied;
+            _forcedEquipLinkEntityId = minEq.Id;
+            _pinnedRelicId = "R-08";
+            _animBusyTimer = 0f;
+            RebuildAllVisuals();
+            UpdateEquipmentHoverLink(_forcedEquipLinkEntityId);
+            Callable.From(UpdateRelicTooltipVisual).CallDeferred();
+        }
         else
         {
             RebuildAllVisuals();
@@ -885,6 +1014,32 @@ public partial class BattleScene : Node3D
             _arrowRoot.AddChild(bead);
             _arrowBeads.Add(bead);
         }
+
+        // 装备牌悬停指示连线（后援区装备 → 装备目标英雄/随从的高亮拱形光珠与落点环）
+        _equipLinkRoot = new Node3D { Name = "EquipmentLinkArc", Visible = false };
+        AddChild(_equipLinkRoot);
+        var linkBeadMesh = AcrylicSlabMesh.Create(0.20f, 0.20f, 0.055f, cornerRadius: 0.06f, bevel: 0.01f, cornerSegments: 3);
+        var linkCyanMat = StudioMaterials.CreatePopBadgeFill(StudioMaterials.TeamACyan);
+        var linkGoldMat = StudioMaterials.CreatePopBadgeFill(StudioMaterials.PopYellow);
+        for (int i = 0; i < 12; i++)
+        {
+            var bead = new MeshInstance3D
+            {
+                Mesh = linkBeadMesh,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = (i % 2 == 0) ? linkCyanMat : linkGoldMat,
+                Scale = i == 11 ? new Vector3(1.38f, 1.38f, 1.15f) : new Vector3(0.95f, 0.95f, 1.0f),
+            };
+            _equipLinkRoot.AddChild(bead);
+            _equipLinkBeads.Add(bead);
+        }
+        _equipLinkTargetRing = new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.86f, OuterRadius = 1.02f, Rings = 32, RingSegments = 10 },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = linkGoldMat,
+        };
+        _equipLinkRoot.AddChild(_equipLinkTargetRing);
     }
 
     private static (Node3D Root, MeshInstance3D Rim) CreateHighContrastSlotBeacon(float w, float d, Color primaryRimColor, Color centerCrossColor)
@@ -1132,6 +1287,51 @@ public partial class BattleScene : Node3D
         BuildFusionOverlay(hud);
         BuildMenuOverlay(hud);
         BuildGameOverOverlay(hud);
+
+        // 肉鸽战斗顶部神器展示栏（仅当玩家持有神器时显示，悬停/点击查看详细效果）
+        _relicBarPanel = new PanelContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0f, AnchorBottom = 0f,
+            OffsetLeft = -460f, OffsetRight = 460f, OffsetTop = 10f, OffsetBottom = 56f,
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Pass,
+        };
+        _relicBarPanel.AddThemeStyleboxOverride("panel", MakePopBox(new Color(0.06f, 0.08f, 0.14f, 0.90f), StudioMaterials.PopYellow, pad: 8));
+        hud.AddChild(_relicBarPanel);
+
+        _relicBarRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        _relicBarRow.AddThemeConstantOverride("separation", 8);
+        _relicBarPanel.AddChild(_relicBarRow);
+
+        // 独立神器详情浮窗（不受 3D UpdateHoverTooltip 每帧隐藏干扰，PC 悬停/点击与移动端点击/长按均可稳定阅读）
+        _relicTooltipPanel = new PanelContainer
+        {
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            CustomMinimumSize = new Vector2(320f, 0f),
+        };
+        _relicTooltipPanel.AddThemeStyleboxOverride("panel", MakePopBox(new Color("0D1322"), StudioMaterials.PopYellow, pad: 14));
+        hud.AddChild(_relicTooltipPanel);
+
+        var rTipBox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        rTipBox.AddThemeConstantOverride("separation", 6);
+        _relicTooltipPanel.AddChild(rTipBox);
+
+        _relicTooltipTitle = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _relicTooltipTitle.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+        _relicTooltipTitle.AddThemeFontSizeOverride("font_size", 22);
+        _relicTooltipTitle.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
+        rTipBox.AddChild(_relicTooltipTitle);
+
+        _relicTooltipBody = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(292f, 0f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _relicTooltipBody.AddThemeFontSizeOverride("font_size", 19);
+        _relicTooltipBody.AddThemeColorOverride("font_color", Colors.White);
+        rTipBox.AddChild(_relicTooltipBody);
 
         _inspectOverlay = new CardInspectOverlay();
         AddChild(_inspectOverlay);
@@ -1983,13 +2183,31 @@ public partial class BattleScene : Node3D
         _gameOverTitle.AddThemeFontSizeOverride("font_size", 46);
         vbox.AddChild(_gameOverTitle);
 
-        var againBtn = MainMenu.MakePopActionBtn("再来一局", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 60f, fontSize: 26);
-        againBtn.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); StartNewMatch(); };
-        vbox.AddChild(againBtn);
+        _gameOverPrimaryBtn = MainMenu.MakePopActionBtn("再来一局", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 60f, fontSize: 26);
+        _gameOverPrimaryBtn.Pressed += () =>
+        {
+            SoundManager.Play(this, SfxId.UiClick);
+            if (_isRogueBattle)
+            {
+                GameApp.CompleteRogueBattle(_session.Engine, _session.State);
+                GetTree().ChangeSceneToFile("res://scenes/Rogue.tscn");
+            }
+            else
+            {
+                StartNewMatch();
+            }
+        };
+        vbox.AddChild(_gameOverPrimaryBtn);
 
-        var homeBtn = MainMenu.MakePopActionBtn("返回主菜单", Colors.White, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 54f, fontSize: 24);
-        homeBtn.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); GetTree().ChangeSceneToFile("res://scenes/Main.tscn"); };
-        vbox.AddChild(homeBtn);
+        _gameOverHomeBtn = MainMenu.MakePopActionBtn("返回主菜单", Colors.White, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 54f, fontSize: 24);
+        _gameOverHomeBtn.Pressed += () =>
+        {
+            SoundManager.Play(this, SfxId.UiClick);
+            if (_isRogueBattle)
+                GameApp.CompleteRogueBattle(_session.Engine, _session.State);
+            GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
+        };
+        vbox.AddChild(_gameOverHomeBtn);
     }
 
     // ======================== 状态渲染与无闪烁节点替换 ========================
@@ -2011,6 +2229,8 @@ public partial class BattleScene : Node3D
         ClearChildrenImmediate(_boardActors);
         _entityNodes.Clear();
         _windSwirlNodes.Clear();
+        _equipmentHostMap.Clear();
+        _hostEquipmentMap.Clear();
 
         var st = _session.State;
         var eng = _session.Engine;
@@ -2040,9 +2260,18 @@ public partial class BattleScene : Node3D
         hp0Node.Position = PlayerHeroPowerPos;
         _boardActors.AddChild(hp0Node);
 
-        var h1Def = _db.GetHero(p1.HeroId);
+        var h1Base = _db.GetHero(p1.HeroId);
+        var h1Power = eng.GetHeroPower(p1);
+        var h1Def = new HeroDef
+        {
+            Id = h1Base.Id,
+            Name = p1.DisplayNameOverride ?? h1Base.Name,
+            Health = h1Base.Health,
+            Art = !string.IsNullOrEmpty(p1.HeroArtOverride) ? p1.HeroArtOverride : h1Base.Art,
+            HeroPower = h1Power,
+        };
         var h1Ent = st.GetEntity(p1.HeroEntityId);
-        string fallbackArt1 = GetHeroFallbackArt(h1Def.Id);
+        string fallbackArt1 = GetHeroFallbackArt(h1Base.Id);
         var hero1Node = AcrylicActors.CreateHeroStandee(h1Def, StudioMaterials.TeamBMagenta, refract,
             armor: h1Ent.Armor, fallbackArtPath: fallbackArt1, entityId: h1Ent.Id,
             currentHp: eng.GetHealth(st, h1Ent), isHighlightedTarget: highlightedTargets.Contains(h1Ent.Id));
@@ -2050,7 +2279,7 @@ public partial class BattleScene : Node3D
         RegisterEntityNode(h1Ent.Id, hero1Node);
         SpawnAttachmentTokens(st, eng, h1Ent, EnemyHeroPos, StudioMaterials.TeamBMagenta, refract, isEnemy: true);
 
-        bool hp1Used = h1Def.HeroPower.Passive ? p1.PassiveUsedThisTurn : p1.HeroPowerUsedThisTurn;
+        bool hp1Used = h1Power.Passive ? p1.PassiveUsedThisTurn : p1.HeroPowerUsedThisTurn;
         var hp1Node = AcrylicActors.CreateHeroPowerToken(h1Def, 1, false, hp1Used);
         hp1Node.Position = EnemyHeroPowerPos;
         _boardActors.AddChild(hp1Node);
@@ -2104,6 +2333,8 @@ public partial class BattleScene : Node3D
             }
         }
 
+        bool seeEnemyHidden = eng.CanSeeEnemyHiddenZones(st, 0);
+
         for (int slot = 0; slot < 5; slot++)
         {
             int s1Id = p1.SpellSlots[slot];
@@ -2114,8 +2345,16 @@ public partial class BattleScene : Node3D
                 Node3D node;
                 if (sDef.SpellKind == SpellKind.Trap)
                 {
-                    var hiddenCard = new CardDef { Id = "HIDDEN", Name = "敌方陷阱", Type = CardType.Spell, SpellKind = SpellKind.Trap, Text = "满足触发条件时自动翻开生效。" };
-                    node = AcrylicActors.CreateTrapTile(hiddenCard, StudioMaterials.TeamBMagenta, showOwnerArt: false, entityId: sEnt.Id, isHighlightedTarget: highlightedTargets.Contains(sEnt.Id));
+                    if (seeEnemyHidden)
+                    {
+                        // 神器「千年眼」：敌方盖伏陷阱对我方正面明示，并带黄金眼框便于辨识与检视
+                        node = AcrylicActors.CreateTrapTile(sDef, StudioMaterials.PopYellow, showOwnerArt: true, entityId: sEnt.Id, isHighlightedTarget: highlightedTargets.Contains(sEnt.Id));
+                    }
+                    else
+                    {
+                        var hiddenCard = new CardDef { Id = "HIDDEN", Name = "敌方陷阱", Type = CardType.Spell, SpellKind = SpellKind.Trap, Text = "满足触发条件时自动翻开生效。" };
+                        node = AcrylicActors.CreateTrapTile(hiddenCard, StudioMaterials.TeamBMagenta, showOwnerArt: false, entityId: sEnt.Id, isHighlightedTarget: highlightedTargets.Contains(sEnt.Id));
+                    }
                 }
                 else
                 {
@@ -2137,6 +2376,10 @@ public partial class BattleScene : Node3D
                 RegisterEntityNode(sEnt.Id, node);
             }
         }
+
+        // 所有装备牌（无论装备给英雄还是随从）统一陈列在对应阵营的后援区槽位，悬停时亮起目标连线
+        SpawnBackrowEquipmentTokens(st, eng, seat: 1, StudioMaterials.TeamBMagenta, highlightedTargets);
+        SpawnBackrowEquipmentTokens(st, eng, seat: 0, StudioMaterials.TeamACyan, highlightedTargets);
 
         // 右侧双牌库（常驻显示直观余牌数徽章）+ 双可点击墓地托盘（外部不显示文字角标）
         var d1 = AcrylicActors.CreateCardStack(p1.Deck.Count, seat: 1, attachPickArea: true);
@@ -2191,20 +2434,47 @@ public partial class BattleScene : Node3D
         int oppHand = p1.Hand.Count;
         if (oppHand > 0)
         {
-            var backMesh = AcrylicSlabMesh.Create(0.76f, 0.76f, 0.045f, cornerRadius: 0.06f, bevel: 0.01f);
-            var backMat = StudioMaterials.CreatePopCardBackMaterial(StudioMaterials.TeamBMagenta, StudioMaterials.PopYellow);
-            float span = Math.Min(6.8f, (oppHand - 1) * 0.82f);
-            for (int i = 0; i < oppHand; i++)
+            if (seeEnemyHidden)
             {
-                float x = oppHand == 1 ? 0f : -span * 0.5f + span * i / (oppHand - 1);
-                var m = new MeshInstance3D
+                // 神器「千年眼」：敌方手牌正面展示为真实亚克力卡砖，支持悬停/长按检视！
+                float span = Math.Min(8.2f, (oppHand - 1) * 1.16f);
+                for (int i = 0; i < oppHand; i++)
                 {
-                    Mesh = backMesh,
-                    Position = new Vector3(x, 0.25f, -4.65f),
-                    RotationDegrees = new Vector3(-35f, 0f, 0f),
-                    MaterialOverride = backMat,
-                };
-                _boardActors.AddChild(m);
+                    int eid = p1.Hand[i];
+                    var cEnt = st.GetEntity(eid);
+                    var cDef = eng.GetCardDef(cEnt.CardId);
+                    float x = oppHand == 1 ? 0f : -span * 0.5f + span * i / (oppHand - 1);
+                    var slab = AcrylicActors.CreateHandSlab(cDef, false,
+                        entityId: eid,
+                        overrideCost: eng.GetCost(st, cEnt),
+                        overrideAtk: cDef.IsEquipment ? cDef.Attack : (cDef.Type == CardType.Minion ? eng.GetAttack(st, cEnt) : null),
+                        overrideHp: cDef.IsEquipment ? cDef.Durability : (cDef.Type == CardType.Minion ? eng.GetHealth(st, cEnt) : null),
+                        isPlayable: false,
+                        isSelected: false,
+                        isEchoCopy: cEnt.IsEchoCopy);
+                    slab.Scale = Vector3.One * 0.64f;
+                    slab.Position = new Vector3(x, 0.42f + i * 0.01f, -4.55f);
+                    slab.RotationDegrees = new Vector3(-44f, 0f, 0f);
+                    RegisterEntityNode(eid, slab);
+                }
+            }
+            else
+            {
+                var backMesh = AcrylicSlabMesh.Create(0.76f, 0.76f, 0.045f, cornerRadius: 0.06f, bevel: 0.01f);
+                var backMat = StudioMaterials.CreatePopCardBackMaterial(StudioMaterials.TeamBMagenta, StudioMaterials.PopYellow);
+                float span = Math.Min(6.8f, (oppHand - 1) * 0.82f);
+                for (int i = 0; i < oppHand; i++)
+                {
+                    float x = oppHand == 1 ? 0f : -span * 0.5f + span * i / (oppHand - 1);
+                    var m = new MeshInstance3D
+                    {
+                        Mesh = backMesh,
+                        Position = new Vector3(x, 0.25f, -4.65f),
+                        RotationDegrees = new Vector3(-35f, 0f, 0f),
+                        MaterialOverride = backMat,
+                    };
+                    _boardActors.AddChild(m);
+                }
             }
         }
 
@@ -2243,6 +2513,8 @@ public partial class BattleScene : Node3D
         UpdateSlotHighlights();
         RefreshHudStatus();
         SyncPopupsWithState();
+        if (_forcedEquipLinkEntityId > 0)
+            UpdateEquipmentHoverLink(_forcedEquipLinkEntityId);
     }
 
     private string GetHeroFallbackArt(string heroId)
@@ -2266,27 +2538,11 @@ public partial class BattleScene : Node3D
             _windSwirlNodes.Add(windGroup);
     }
 
-    /// <summary>在宿主旁生成装备/协同后援小立牌。</summary>
+    /// <summary>在宿主旁生成协同后援小立牌（装备牌已改为统一陈列在后援区）。</summary>
     private void SpawnAttachmentTokens(GameState st, GameEngine eng, Entity host, Vector3 hostPos, Color teamColor, bool refract, bool isEnemy)
     {
         var highlighted = ComputeHighlightedTargetIds();
         float scale = host.Zone == Zone.HeroZone ? 0.96f : 0.80f;
-
-        if (host.EquipmentId > 0)
-        {
-            var equipment = st.TryGetEntity(host.EquipmentId);
-            if (equipment is { Zone: Zone.Attached, AttachmentKind: AttachmentKind.Equipment })
-            {
-                var def = eng.GetCardDef(equipment.CardId);
-                var node = AcrylicActors.CreateEquipmentToken(def, teamColor, equipment.BaseAtk, equipment.Durability,
-                    entityId: equipment.Id, isHighlightedTarget: highlighted.Contains(equipment.Id));
-                node.Scale = Vector3.One * scale;
-                node.Position = hostPos + (host.Zone == Zone.HeroZone
-                    ? new Vector3(+1.28f, 0.02f, -0.62f)
-                    : new Vector3(-0.56f, 0.02f, -0.34f));
-                RegisterEntityNode(equipment.Id, node);
-            }
-        }
 
         for (int i = 0; i < host.SupportIds.Count; i++)
         {
@@ -2300,6 +2556,80 @@ public partial class BattleScene : Node3D
                 ? new Vector3(+1.95f + i * 0.16f, 0.02f, -0.62f)
                 : new Vector3(+0.52f + i * 0.17f, 0.02f, -0.34f));
             RegisterEntityNode(support.Id, node);
+        }
+    }
+
+    /// <summary>将指定阵营全部生效中的装备牌（含英雄武器与随从装备）放置在后援区空槽，并登记与装备目标的双向映射。</summary>
+    private void SpawnBackrowEquipmentTokens(GameState st, GameEngine eng, int seat, Color teamColor, HashSet<int> highlighted)
+    {
+        var p = st.Players[seat];
+        float backrowZ = seat == 1 ? EnemySpellZ : PlayerSpellZ;
+        var usedSlots = new bool[5];
+        for (int s = 0; s < 5; s++)
+            if (p.SpellSlots[s] != 0) usedSlots[s] = true;
+
+        var items = new List<(Entity Equipment, Entity Host, int PreferredSlot)>();
+        var hero = st.GetEntity(p.HeroEntityId);
+        if (hero.EquipmentId > 0)
+        {
+            var eq = st.TryGetEntity(hero.EquipmentId);
+            if (eq is { Zone: Zone.Attached, AttachmentKind: AttachmentKind.Equipment })
+                items.Add((eq, hero, 0)); // 英雄装备优先贴近左侧英雄的 0 号后援槽
+        }
+        for (int s = 0; s < p.MinionSlots.Length; s++)
+        {
+            int mid = p.MinionSlots[s];
+            if (mid == 0) continue;
+            var m = st.GetEntity(mid);
+            if (m.EquipmentId <= 0) continue;
+            var eq = st.TryGetEntity(m.EquipmentId);
+            if (eq is { Zone: Zone.Attached, AttachmentKind: AttachmentKind.Equipment })
+                items.Add((eq, m, s)); // 随从装备优先放在该随从正后方的同列后援槽
+        }
+
+        int overflowIdx = 0;
+        foreach (var (eq, host, prefSlot) in items)
+        {
+            int chosenSlot = -1;
+            if (prefSlot >= 0 && prefSlot < 5 && !usedSlots[prefSlot])
+            {
+                chosenSlot = prefSlot;
+            }
+            else
+            {
+                // 按距离优先槽位由近到远挑一个空后援槽
+                int bestDist = int.MaxValue;
+                for (int s = 0; s < 5; s++)
+                {
+                    if (usedSlots[s]) continue;
+                    int dist = Math.Abs(s - Math.Clamp(prefSlot, 0, 4));
+                    if (dist < bestDist) { bestDist = dist; chosenSlot = s; }
+                }
+            }
+
+            Vector3 pos;
+            if (chosenSlot >= 0)
+            {
+                usedSlots[chosenSlot] = true;
+                pos = new Vector3(SlotX(chosenSlot), 0.025f, backrowZ);
+            }
+            else
+            {
+                // 极端情况（如后援 5 槽全被陷阱占满或「超载」6 装备）整齐顺延在后援排外沿
+                int side = (overflowIdx % 2 == 0) ? -1 : 1;
+                int step = overflowIdx / 2 + 1;
+                overflowIdx++;
+                float x = side < 0 ? SlotX(0) - step * 1.32f : SlotX(4) + step * 1.32f;
+                pos = new Vector3(x, 0.025f, backrowZ + (seat == 1 ? -0.18f : +0.18f));
+            }
+
+            var def = eng.GetCardDef(eq.CardId);
+            var node = AcrylicActors.CreateEquipmentToken(def, teamColor, eq.BaseAtk, eq.Durability,
+                entityId: eq.Id, isHighlightedTarget: highlighted.Contains(eq.Id));
+            node.Position = pos;
+            RegisterEntityNode(eq.Id, node);
+            _equipmentHostMap[eq.Id] = host.Id;
+            _hostEquipmentMap[host.Id] = eq.Id;
         }
     }
 
@@ -2403,6 +2733,107 @@ public partial class BattleScene : Node3D
             }
         }
         _burstToggleBtn.Visible = showBurst;
+        RefreshRelicBarHud(p0);
+    }
+
+    private void RefreshRelicBarHud(PlayerState p0)
+    {
+        if (_relicBarPanel == null) return;
+        if (p0.RelicIds.Count == 0)
+        {
+            _relicBarPanel.Visible = false;
+            return;
+        }
+        _relicBarPanel.Visible = true;
+        ClearChildrenImmediate(_relicBarRow);
+        _relicChipNodes.Clear();
+
+        var cat = GameApp.RogueCatalog;
+        foreach (var rid in p0.RelicIds)
+        {
+            var rel = cat.TryGetRelic(rid);
+            if (rel == null) continue;
+            var chip = new Button
+            {
+                Text = $"✦ {rel.Name}",
+                FocusMode = Control.FocusModeEnum.None,
+                CustomMinimumSize = new Vector2(0f, 34f),
+            };
+            chip.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+            chip.AddThemeFontSizeOverride("font_size", 15);
+            chip.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
+            var stNorm = new StyleBoxFlat
+            {
+                BgColor = new Color("1D1A38"),
+                BorderColor = StudioMaterials.PopYellow,
+                BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+                CornerRadiusTopLeft = 9, CornerRadiusTopRight = 9, CornerRadiusBottomLeft = 9, CornerRadiusBottomRight = 9,
+                ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 3, ContentMarginBottom = 3,
+            };
+            chip.AddThemeStyleboxOverride("normal", stNorm);
+            chip.AddThemeStyleboxOverride("hover", stNorm);
+            chip.AddThemeStyleboxOverride("pressed", stNorm);
+
+            RelicDef captured = rel;
+            string capId = rid;
+            chip.MouseEntered += () =>
+            {
+                _hoveredRelicId = capId;
+                UpdateRelicTooltipVisual();
+            };
+            chip.MouseExited += () =>
+            {
+                if (_hoveredRelicId == capId) _hoveredRelicId = null;
+                UpdateRelicTooltipVisual();
+            };
+            chip.Pressed += () =>
+            {
+                SoundManager.Play(this, SfxId.UiClick);
+                _pinnedRelicId = _pinnedRelicId == capId ? null : capId;
+                UpdateRelicTooltipVisual();
+            };
+            chip.GuiInput += (ev) =>
+            {
+                if (ev is InputEventScreenTouch st && st.Pressed)
+                {
+                    _hoveredRelicId = capId;
+                    UpdateRelicTooltipVisual();
+                }
+            };
+            _relicBarRow.AddChild(chip);
+            _relicChipNodes[rid] = chip;
+        }
+        UpdateRelicTooltipVisual();
+    }
+
+    private void UpdateRelicTooltipVisual()
+    {
+        if (_relicTooltipPanel == null) return;
+        string? activeId = _hoveredRelicId ?? _pinnedRelicId;
+        if (string.IsNullOrEmpty(activeId))
+        {
+            _relicTooltipPanel.Visible = false;
+            return;
+        }
+        var rel = GameApp.RogueCatalog.TryGetRelic(activeId);
+        if (rel == null)
+        {
+            _relicTooltipPanel.Visible = false;
+            return;
+        }
+
+        _relicTooltipTitle.Text = $"✦ {rel.Name}";
+        _relicTooltipBody.Text = rel.Description;
+        _relicTooltipPanel.Visible = true;
+        _relicTooltipPanel.ResetSize();
+
+        var vpSize = GetViewport().GetVisibleRect().Size;
+        float panelW = Math.Max(320f, _relicTooltipPanel.Size.X);
+        float centerX = vpSize.X * 0.5f;
+        if (_relicChipNodes.TryGetValue(activeId, out var chip) && IsInstanceValid(chip))
+            centerX = chip.GlobalPosition.X + chip.Size.X * 0.5f;
+        float px = Mathf.Clamp(centerX - panelW * 0.5f, 20f, Math.Max(20f, vpSize.X - panelW - 20f));
+        _relicTooltipPanel.Position = new Vector2(px, 64f);
     }
 
     private void SyncPopupsWithState()
@@ -2596,6 +3027,16 @@ public partial class BattleScene : Node3D
         {
             bool wasHidden = !_gameOverOverlay.Visible;
             _gameOverOverlay.Visible = true;
+            if (_isRogueBattle)
+            {
+                _gameOverPrimaryBtn.Text = st.WinningTeam == 0 ? "领取战利品与决斗点 ➡" : "查看冒险结算";
+                _gameOverHomeBtn.Text = "结算并返回主菜单";
+            }
+            else
+            {
+                _gameOverPrimaryBtn.Text = "再来一局";
+                _gameOverHomeBtn.Text = "返回主菜单";
+            }
             if (st.WinningTeam == 0)
             {
                 _gameOverTitle.Text = "VICTORY · 胜利";
@@ -2645,6 +3086,12 @@ public partial class BattleScene : Node3D
     public override void _UnhandledInput(InputEvent @event)
     {
         if (_inspectOverlay.IsOpen) return;
+
+        if ((@event is InputEventMouseButton { Pressed: true } || @event is InputEventScreenTouch { Pressed: true }) && _pinnedRelicId != null)
+        {
+            _pinnedRelicId = null;
+            UpdateRelicTooltipVisual();
+        }
 
         if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
         {
@@ -2778,10 +3225,14 @@ public partial class BattleScene : Node3D
         {
             if (picked is { Kind: PickTargetKind.HandCard } hc && hc.EntityId != _selectedHandCardId)
             {
-                ClearSelection();
-                SelectHandCard(hc.EntityId);
-                RebuildAllVisuals();
-                return;
+                var handEnt = _session.State.TryGetEntity(hc.EntityId);
+                if (handEnt != null && handEnt.OwnerSeat == 0)
+                {
+                    ClearSelection();
+                    SelectHandCard(hc.EntityId);
+                    RebuildAllVisuals();
+                    return;
+                }
             }
             if (HandlePointerReleaseOrClickTarget(screenPos, fromDrag: false))
                 return;
@@ -2805,11 +3256,20 @@ public partial class BattleScene : Node3D
                 break;
 
             case PickTargetKind.HandCard:
+            {
+                var handEnt = _session.State.TryGetEntity(picked.EntityId);
+                if (handEnt != null && handEnt.OwnerSeat != 0)
+                {
+                    // 千年眼展示的敌方手牌：点击直接放大检视，不作为我方出牌选中
+                    _inspectOverlay.ShowCard(_session.Engine.GetCardDef(handEnt.CardId), _session.State, _session.Engine, handEnt);
+                    break;
+                }
                 ClearSelection();
                 SoundManager.Play(this, SfxId.CardSelect);
                 SelectHandCard(picked.EntityId);
                 RebuildAllVisuals();
                 break;
+            }
 
             case PickTargetKind.BoardEntity:
                 var ent = _session.State.TryGetEntity(picked.EntityId);
@@ -3409,6 +3869,40 @@ public partial class BattleScene : Node3D
                     batchDuration = Math.Max(batchDuration, 0.36f / speed);
                     break;
                 }
+
+                case RelicTriggeredEvt rt:
+                {
+                    var rel = GameApp.RogueCatalog.TryGetRelic(rt.RelicId);
+                    string rName = rel?.Name ?? rt.RelicId;
+                    AppendLog($"✦ 神器触发：【{rName}】！");
+                    int heroEid = _session.State.Players[rt.Seat].HeroEntityId;
+                    SpawnFloatingChip(heroEid, $"✦ {rName}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, speed);
+                    if (rt.Seat == 0 && _relicChipNodes.TryGetValue(rt.RelicId, out var chipBtn))
+                    {
+                        var tw = CreateTween();
+                        tw.TweenProperty(chipBtn, "modulate", new Color(1.6f, 1.4f, 0.7f), 0.12f);
+                        tw.TweenProperty(chipBtn, "modulate", Colors.White, 0.25f);
+                    }
+                    break;
+                }
+
+                case TurnSkippedEvt ts:
+                {
+                    SoundManager.Play(this, SfxId.TrapTrigger, pitchScale: 0.9f);
+                    AppendLog("⏱ 绯红之王发动！削去了对方的第一个回合！");
+                    SpawnBannerChip3D(new Vector3(0f, 2.2f, 0f), "⏱ 绯红之王 · 跳过对方回合！", StudioMaterials.PopRed, Colors.White, 0.85f / speed);
+                    batchDuration = Math.Max(batchDuration, 0.65f / speed);
+                    break;
+                }
+
+                case CardAddedToCollectionEvt col:
+                {
+                    var cDef = _session.Engine.GetCardDef(col.CardId);
+                    AppendLog($"★ 神·强夺：「{cDef.Name}」已永久收入本次肉鸽收藏！");
+                    int heroEid = _session.State.Players[col.Seat].HeroEntityId;
+                    SpawnFloatingChip(heroEid, $"收入收藏：{cDef.Name}", StudioMaterials.RarityMythic, Colors.White, speed);
+                    break;
+                }
             }
         }
 
@@ -3875,6 +4369,7 @@ public partial class BattleScene : Node3D
         if (_inspectOverlay.IsOpen || _isDragging || _mulliganOverlay.Visible || _choiceOverlay.Visible || _evolveOverlay.Visible || _graveyardOverlay.Visible || _fusionOverlay.Visible || _menuOverlay.Visible || _gameOverOverlay.Visible)
         {
             _tooltipPanel.Visible = false;
+            UpdateEquipmentHoverLink(0);
             return;
         }
 
@@ -3883,11 +4378,13 @@ public partial class BattleScene : Node3D
         if (isMobile && !_touchHoldShowing)
         {
             _tooltipPanel.Visible = false;
+            UpdateEquipmentHoverLink(_forcedEquipLinkEntityId);
             return;
         }
 
         var mp = _touchHoldShowing ? _touchHoldScreenPos : GetViewport().GetMousePosition();
         var picked = PickAtScreen(mp);
+        UpdateEquipmentHoverLink(picked != null ? picked.EntityId : _forcedEquipLinkEntityId);
         if (picked?.Card is { } card)
         {
             var entity = _session.State.TryGetEntity(picked.EntityId);
@@ -3898,6 +4395,16 @@ public partial class BattleScene : Node3D
             _tooltipTitle.AddThemeColorOverride("font_color", card.Rarity == Rarity.Common ? Colors.White : tipAccent);
             _tooltipPanel.AddThemeStyleboxOverride("panel", MakePopBox(StudioMaterials.InkBlack, tipAccent));
             string metaText = BuildCardMetaLine(card, entity);
+            if (entity != null && _equipmentHostMap.TryGetValue(entity.Id, out int eqHostId))
+            {
+                var hostEnt = _session.State.TryGetEntity(eqHostId);
+                string hostName = hostEnt == null ? ""
+                    : hostEnt.Zone == Zone.HeroZone
+                        ? (_session.State.Players[hostEnt.OwnerSeat].DisplayNameOverride ?? _db.GetHero(_session.State.Players[hostEnt.OwnerSeat].HeroId).Name)
+                        : _session.Engine.GetCardDef(hostEnt.CardId).Name;
+                if (hostName.Length > 0)
+                    metaText = metaText.Length > 0 ? $"{metaText} · 装备于 {hostName}" : $"装备于 {hostName}";
+            }
             _tooltipMeta.Text = metaText;
             _tooltipMeta.Visible = metaText.Length > 0;
 
@@ -3970,12 +4477,62 @@ public partial class BattleScene : Node3D
         return string.Join(" · ", parts);
     }
 
+    private void UpdateEquipmentHoverLink(int hoveredEntityId)
+    {
+        if (_equipLinkRoot == null) return;
+        int eqId = 0, hostId = 0;
+        if (hoveredEntityId > 0)
+        {
+            if (_equipmentHostMap.TryGetValue(hoveredEntityId, out int h))
+            {
+                eqId = hoveredEntityId;
+                hostId = h;
+            }
+            else if (_hostEquipmentMap.TryGetValue(hoveredEntityId, out int e))
+            {
+                eqId = e;
+                hostId = hoveredEntityId;
+            }
+        }
+
+        if (eqId <= 0 || hostId <= 0
+            || !_entityNodes.TryGetValue(eqId, out var eqNode) || !IsInstanceValid(eqNode)
+            || !_entityNodes.TryGetValue(hostId, out var hostNode) || !IsInstanceValid(hostNode))
+        {
+            _equipLinkRoot.Visible = false;
+            return;
+        }
+
+        _equipLinkRoot.Visible = true;
+        Vector3 start = eqNode.GlobalPosition + new Vector3(0f, 0.72f, 0f);
+        Vector3 end = hostNode.GlobalPosition + new Vector3(0f, 0.78f, 0f);
+        float flow = (_pulseClock * 0.45f) % 1f;
+        int count = _equipLinkBeads.Count;
+        for (int i = 0; i < count; i++)
+        {
+            float t = (i == count - 1) ? 1.0f : ((float)i / (count - 1));
+            Vector3 p = start.Lerp(end, t);
+            p.Y += Mathf.Sin(t * Mathf.Pi) * 1.35f;
+            var bead = _equipLinkBeads[i];
+            bead.GlobalPosition = p;
+            float wave = 0.85f + 0.30f * Mathf.Sin((t - flow) * Mathf.Pi * 4f);
+            float baseScale = i == count - 1 ? 1.40f : 0.92f;
+            bead.Scale = new Vector3(baseScale * wave, baseScale * wave, 1.05f);
+        }
+
+        var hostEnt = _session.State.TryGetEntity(hostId);
+        float ringScale = hostEnt is { Zone: Zone.HeroZone } ? 1.32f : 1.02f;
+        _equipLinkTargetRing.GlobalPosition = new Vector3(hostNode.GlobalPosition.X, 0.08f, hostNode.GlobalPosition.Z);
+        _equipLinkTargetRing.Scale = new Vector3(ringScale, 1f, ringScale);
+    }
+
     public static string FormatRarityZh(Rarity r) => r switch
     {
         Rarity.Common => "普通",
         Rarity.Rare => "稀有",
         Rarity.Epic => "史诗",
         Rarity.Legendary => "传说",
+        Rarity.Mythic => "神话",
         _ => r.ToString(),
     };
 

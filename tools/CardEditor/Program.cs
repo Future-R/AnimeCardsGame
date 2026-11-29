@@ -2,9 +2,12 @@ using System.Diagnostics;
 using CardEditor;
 using CardGame.Core.Data;
 using CardGame.Core.Effects;
+using CardGame.Core.Rogue;
+using CardGame.Core.Util;
 
 string repoRoot = CardRepository.FindRepoRoot();
 var repo = new CardRepository(repoRoot);
+var rogueRepo = new RogueRepository(repo);
 
 // 支持自动化无头自检模式：dotnet run --project tools/CardEditor -- --verify
 if (args.Contains("--verify", StringComparer.OrdinalIgnoreCase))
@@ -38,6 +41,15 @@ if (args.Contains("--verify", StringComparer.OrdinalIgnoreCase))
     var smoke = BalanceRunner.Run(db, decks, new StressTestRequest(Mode: "round_robin", GamesPerPair: 4, Seed: 1001UL));
     Console.WriteLine($"[CardEditor Verify] 压测自检：{smoke.TotalGames} 局，错误={smoke.Errors}，确定性={(smoke.DeterminismPassed ? "通过" : "失败")}，耗时 {smoke.ElapsedMs}ms");
     if (smoke.Errors > 0 || !smoke.DeterminismPassed) return 1;
+
+    var rcat = rogueRepo.LoadCatalog();
+    var rErrs = rcat.Validate(db);
+    if (rErrs.Count > 0)
+    {
+        foreach (var e in rErrs) Console.Error.WriteLine($"[肉鸽数据校验错误] {e}");
+        return 1;
+    }
+    Console.WriteLine($"[CardEditor Verify] 肉鸽总库校验通过（神器 {rcat.Relics.Count} / 补充包 {rcat.Packs.Count} / 敌人关卡 {rcat.Enemies.Count}）。");
     return 0;
 }
 
@@ -188,6 +200,82 @@ app.MapPost("/api/stress-test", (StressTestRequest body) =>
         return Results.BadRequest(new { ok = false, error = "没有可用于压测的卡组" });
     var report = BalanceRunner.Run(db, decks, body);
     return Results.Ok(report);
+});
+
+// ======================== 肉鸽补充包 & 关卡编辑器 API ========================
+
+app.MapGet("/api/rogue/all", () =>
+{
+    var cat = rogueRepo.LoadCatalog();
+    return Results.Ok(new
+    {
+        relics = cat.Relics,
+        packs = cat.Packs,
+        enemies = cat.Enemies,
+        heroes = cat.HeroConfigs,
+        economy = cat.Economy,
+        packCovers = rogueRepo.ListPackCoverFiles(),
+    });
+});
+
+app.MapGet("/api/pack-cover/{fileName}", (string fileName) =>
+{
+    string safe = Path.GetFileName(fileName);
+    string p = Path.Combine(rogueRepo.PacksArtDir, safe);
+    if (!File.Exists(p)) return Results.NotFound();
+    string ct = safe.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp"
+        : safe.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ? "image/jpeg" : "image/png";
+    return Results.File(File.ReadAllBytes(p), ct);
+});
+
+app.MapPost("/api/pack-cover/{packId}/upload", async (string packId, HttpRequest req) =>
+{
+    string safe = Path.GetFileName(packId).Replace(" ", "_");
+    if (string.IsNullOrWhiteSpace(safe)) return Results.BadRequest(new { error = "无效卡包 ID" });
+    Directory.CreateDirectory(rogueRepo.PacksArtDir);
+    using var ms = new MemoryStream();
+    await req.Body.CopyToAsync(ms);
+    if (ms.Length < 16) return Results.BadRequest(new { error = "封面图片为空" });
+    string ext = req.ContentType?.Contains("webp", StringComparison.OrdinalIgnoreCase) == true ? ".webp" : ".png";
+    string fileName = $"{safe}{ext}";
+    await File.WriteAllBytesAsync(Path.Combine(rogueRepo.PacksArtDir, fileName), ms.ToArray());
+    return Results.Ok(new { coverArt = $"res://assets/packs/{fileName}", fileName });
+});
+
+app.MapPost("/api/rogue/packs", (List<BoosterPackDef> packs) =>
+{
+    var (ok, errors) = rogueRepo.SavePacks(packs);
+    return ok ? Results.Ok(new { ok = true, count = packs.Count }) : Results.BadRequest(new { ok = false, errors });
+});
+
+app.MapPost("/api/rogue/packs/simulate", (BoosterPackDef pack) =>
+{
+    var db = repo.LoadDatabase();
+    var cat = rogueRepo.LoadCatalog();
+    var ctrl = new RogueRunController(db, cat);
+    var rng = new DeterministicRng((ulong)DateTime.UtcNow.Ticks);
+    var pulls = ctrl.RollPackCards(pack, rng);
+    return Results.Ok(new
+    {
+        ok = true,
+        pulls = pulls.Select(p =>
+        {
+            var c = db.Get(p.CardId);
+            return new { cardId = c.Id, name = c.Name, rarity = c.Rarity.ToString(), cost = c.Cost, wasGuaranteedRare = p.WasGuaranteedRare };
+        }),
+    });
+});
+
+app.MapPost("/api/rogue/enemies", (List<EnemyDef> enemies) =>
+{
+    var (ok, errors) = rogueRepo.SaveEnemies(enemies);
+    return ok ? Results.Ok(new { ok = true, count = enemies.Count }) : Results.BadRequest(new { ok = false, errors });
+});
+
+app.MapPost("/api/rogue/economy", (RogueEconomyConfig eco) =>
+{
+    var (ok, errors) = rogueRepo.SaveEconomy(eco);
+    return ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false, errors });
 });
 
 app.Lifetime.ApplicationStarted.Register(() =>

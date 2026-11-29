@@ -56,4 +56,7 @@ public sealed record DestroyedEvt(int EntityId) : GameEvent;
 public sealed record EntityDiedEvt(int EntityId, string CardId, int OwnerSeat, int SlotIndex) : GameEvent;
 public sealed record HeroEliminatedEvt(int Seat) : GameEvent;
 public sealed record TurnEndedEvt(int Seat) : GameEvent;
+public sealed record RelicTriggeredEvt(int Seat, string RelicId) : GameEvent;
+public sealed record TurnSkippedEvt(int SkippedTeam) : GameEvent;
+public sealed record CardAddedToCollectionEvt(int Seat, string CardId) : GameEvent;
 public sealed record GameOverEvt(int WinningTeam) : GameEvent;

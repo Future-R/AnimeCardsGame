@@ -21,17 +21,19 @@ public static class StudioMaterials
     public static readonly Color IceCyan = new("38ECFF");
     public static readonly Color StudioBackdrop = new("DCE4F2");
 
-    // 四阶高辨识度稀有度主题色（银灰普通 / 电光蓝稀有 / 霓虹紫史诗 / 璀璨金传说）
+    // 五阶高辨识度稀有度主题色（银灰普通 / 电光蓝稀有 / 霓虹紫史诗 / 璀璨金传说 / 炽虹玫瑰神话）
     public static readonly Color RarityCommon = new("94A3B8");
     public static readonly Color RarityRare = new("00A8FF");
     public static readonly Color RarityEpic = new("D946EF");
     public static readonly Color RarityLegendary = new("FFB800");
+    public static readonly Color RarityMythic = new("FF3377");
 
     public static Color GetRarityColor(Rarity rarity) => rarity switch
     {
         Rarity.Rare => RarityRare,
         Rarity.Epic => RarityEpic,
         Rarity.Legendary => RarityLegendary,
+        Rarity.Mythic => RarityMythic,
         _ => RarityCommon,
     };
 
@@ -40,6 +42,7 @@ public static class StudioMaterials
         Rarity.Rare => "稀",
         Rarity.Epic => "史",
         Rarity.Legendary => "传",
+        Rarity.Mythic => "神",
         _ => "普",
     };
 
@@ -62,6 +65,54 @@ public static class StudioMaterials
     private static StandardMaterial3D? _iceCrystalMat;
     private static readonly Dictionary<ulong, StandardMaterial3D> CardBackCache = new();
     private static Sky? _cachedStudioSky;
+    private static ImageTexture? _mythicPlaceholderTex;
+
+    /// <summary>生成肉鸽神话牌无卡图占位时的精致 256×256 炽虹星钻神徽纹理。</summary>
+    public static Texture2D GetMythicPlaceholderTexture()
+    {
+        if (_mythicPlaceholderTex != null) return _mythicPlaceholderTex;
+        const int S = 256;
+        var img = Image.CreateEmpty(S, S, false, Image.Format.Rgba8);
+        float c = S * 0.5f;
+        Color deep = new("1A091A");
+        Color mid = new("5B1139");
+        Color rose = new("FF2E78");
+        Color gold = new("FFD600");
+
+        for (int y = 0; y < S; y++)
+        {
+            for (int x = 0; x < S; x++)
+            {
+                float dx = (x - c) / c;
+                float dy = (y - c) / c;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float ang = Mathf.Atan2(dy, dx);
+                float rays = 0.5f + 0.5f * Mathf.Cos(ang * 8f);
+
+                Color col = deep.Lerp(mid, Mathf.Clamp(1.0f - r * 0.85f, 0f, 1f));
+                col = col.Lerp(rose, rays * Mathf.Clamp(0.55f - r * 0.45f, 0f, 0.55f));
+
+                // 中心八芒星钻几何徽记
+                float dDiamond = Mathf.Abs(dx) + Mathf.Abs(dy);
+                float dSquare = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy));
+                float star = Mathf.Min(dDiamond, dSquare * 1.38f);
+                if (star < 0.42f)
+                    col = rose.Lerp(gold, Mathf.Clamp(1f - star / 0.42f, 0f, 1f));
+                else if (star < 0.46f)
+                    col = gold;
+
+                // 精致内外双金边
+                if (x < 8 || x >= S - 8 || y < 8 || y >= S - 8)
+                    col = gold;
+                else if (x < 14 || x >= S - 14 || y < 14 || y >= S - 14)
+                    col = deep;
+
+                img.SetPixel(x, y, col);
+            }
+        }
+        _mythicPlaceholderTex = ImageTexture.CreateFromImage(img);
+        return _mythicPlaceholderTex;
+    }
 
     public static StandardMaterial3D CreateClearAcrylicFace(bool enableRefraction, int renderPriority = 1)
     {
@@ -193,6 +244,7 @@ public static class StudioMaterials
             Rarity.Rare => (new Color(0.00f, 0.66f, 1.00f, 0.88f), RarityRare, 0.44f),
             Rarity.Epic => (new Color(0.85f, 0.27f, 0.94f, 0.90f), RarityEpic, 0.48f),
             Rarity.Legendary => (new Color(1.00f, 0.74f, 0.00f, 0.94f), RarityLegendary, 0.56f),
+            Rarity.Mythic => (new Color(1.00f, 0.22f, 0.52f, 0.96f), RarityMythic, 0.68f),
             _ => (new Color(0.76f, 0.80f, 0.86f, 0.55f), new Color("CBD5E1"), 0.06f),
         };
         var mat = new StandardMaterial3D
@@ -266,6 +318,7 @@ public static class StudioMaterials
         Color emitCol = rarity == Rarity.Common ? new Color("E2E8F0") : GetRarityColor(rarity);
         float emitEnergy = rarity switch
         {
+            Rarity.Mythic => 0.18f,
             Rarity.Legendary => 0.12f,
             Rarity.Epic => 0.09f,
             Rarity.Rare => 0.08f,

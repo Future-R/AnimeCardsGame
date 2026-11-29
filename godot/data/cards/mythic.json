@@ -1,0 +1,302 @@
+[
+  {
+    "id": "MY-001",
+    "name": "神·强夺",
+    "set": "MYTHIC",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Mythic",
+    "cost": 1,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "从对手牌库抽一张牌，这张牌加入你的收藏。",
+    "art": "res://assets/cards/MY-001.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "MythicSnatchSteal"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "MY-002",
+    "name": "神·死者苏生",
+    "set": "MYTHIC",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Mythic",
+    "cost": 1,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "从墓地将随从尽可能召唤，并使其获得突袭。",
+    "art": "res://assets/cards/MY-002.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "MythicMonsterReborn"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "MY-003",
+    "name": "神·天使的施舍",
+    "set": "MYTHIC",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Mythic",
+    "cost": 1,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "弃2张牌，然后抽3张牌，这些牌的法力消耗都变为0。",
+    "art": "res://assets/cards/MY-003.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "MythicGracefulCharity"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "MY-004",
+    "name": "天降宝牌",
+    "set": "MYTHIC",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Mythic",
+    "cost": 1,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "抽牌直到手牌上限，这些牌的法力消耗-1。",
+    "art": "res://assets/cards/MY-004.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "MythicCardOfSanctity"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "MY-005",
+    "name": "圣剑 石中剑",
+    "set": "MYTHIC",
+    "type": "Spell",
+    "spellKind": "Equipment",
+    "durability": 3,
+    "rarity": "Mythic",
+    "cost": 1,
+    "attack": 3,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "canEquipHero": true,
+    "text": "亡语：将「圣剑 湖中剑」置入手牌。",
+    "art": "res://assets/cards/MY-005.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "AddToHand",
+            "cardName": "圣剑 湖中剑",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "MY-006",
+    "name": "万华镜 华丽的分身",
+    "set": "MYTHIC",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Mythic",
+    "cost": 3,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "选择一名随从，在我方场上尽可能召唤复制。",
+    "art": "res://assets/cards/MY-006.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "MythicKaleidoscope"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "MY-007",
+    "name": "狮子男巫",
+    "set": "MYTHIC",
+    "type": "Minion",
+    "rarity": "Mythic",
+    "cost": 5,
+    "attack": 6,
+    "health": 2,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "亡语：召唤「狮子男巫」。",
+    "art": "res://assets/cards/MY-007.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Summon",
+            "cardName": "狮子男巫",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "MY-008",
+    "name": "圣骑士 阿尔托莉雅",
+    "set": "MYTHIC",
+    "type": "Minion",
+    "rarity": "Mythic",
+    "cost": 4,
+    "attack": 8,
+    "health": 8,
+    "tribes": [
+      "Warrior"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "",
+    "art": "res://assets/cards/MY-008.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "MY-009",
+    "name": "龙女仆 托尔",
+    "set": "MYTHIC",
+    "type": "Minion",
+    "rarity": "Mythic",
+    "cost": 3,
+    "attack": 5,
+    "health": 5,
+    "tribes": [
+      "Dragon"
+    ],
+    "keywords": [
+      "DivineShield",
+      "Taunt",
+      "Rush",
+      "Lifesteal"
+    ],
+    "multiStrike": 2,
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "屏障，守护，突袭，系命，2连击。",
+    "art": "res://assets/cards/MY-009.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "MY-010",
+    "name": "圣剑 湖中剑",
+    "set": "MYTHIC",
+    "type": "Spell",
+    "spellKind": "Equipment",
+    "durability": 5,
+    "rarity": "Mythic",
+    "cost": 1,
+    "attack": 5,
+    "tribes": [],
+    "keywords": [
+      "Spellproof"
+    ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "canEquipHero": true,
+    "text": "装备者具有魔免。",
+    "art": "res://assets/cards/MY-010.webp",
+    "artSource": "",
+    "collectible": false,
+    "effects": []
+  }
+]

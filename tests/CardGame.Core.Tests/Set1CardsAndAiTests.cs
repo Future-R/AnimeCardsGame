@@ -217,7 +217,7 @@ public class Set1CardsAndAiTests
         engine.Apply(state, new AttackCmd(0, kaibaman.Id, enemyAxe.Id));
         Assert.Equal(Zone.Hand, deckDragon.Zone);
 
-        // 天使的施舍：抽 3 张，选弃 2 张
+        // 天使的施舍：抽 3 张，随机弃 2 张（不弹出手动选弃窗口）
         GiveDeck(engine, state, 0, "栗子球");
         GiveDeck(engine, state, 0, "精灵剑士");
         GiveDeck(engine, state, 0, "岩石巨兵");
@@ -225,10 +225,6 @@ public class Set1CardsAndAiTests
         var charity = GiveHand(engine, state, 0, "天使的施舍");
         int handBefore = state.Players[0].Hand.Count - 1; // 扣除施舍自身
         engine.Apply(state, new PlayCardCmd(0, charity.Id));
-        Assert.Equal(ChoiceKind.DiscardFromHand, state.PendingChoice!.Kind);
-        engine.Apply(state, new ChooseCmd(0, 0));
-        Assert.Equal(ChoiceKind.DiscardFromHand, state.PendingChoice!.Kind);
-        engine.Apply(state, new ChooseCmd(0, 0));
         Assert.Null(state.PendingChoice);
         Assert.Equal(handBefore + 3 - 2, state.Players[0].Hand.Count);
     }

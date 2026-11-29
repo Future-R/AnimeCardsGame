@@ -13,6 +13,10 @@ public enum Trigger
     TurnStartSelf, TurnEndSelf, OnAmuletTick, OnAmuletExpire, Aura,
     TrapEnemyMinionAttacks, TrapHeroAttacked, OnPlaySpell, HeroPower, TrapMinionSummoned, TrapEnemyMinionPlayed,
     TrapFriendlyMinionDestroyedByEnemy, OnHealedSelf, OnCardAddedToHand,
+    /// <summary>任意随从（双方）获得治疗时。</summary>
+    OnAnyMinionHealed,
+    /// <summary>任意一方进行融合召唤时。</summary>
+    OnFusionSummon,
 }
 
 public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }
@@ -96,6 +100,8 @@ public sealed class ActionDef
     public string? CardName { get; init; }
     /// <summary>AddToHand / Discover 生成或移动后的法力消耗覆盖（如鹰身先知变为0费）。</summary>
     public int? Cost { get; init; }
+    /// <summary>Discover / AddToHand 生成或移动后追加的费用修正附魔（如千年天平 -1 费）。</summary>
+    public int? CostDelta { get; init; }
     public DiscoverThen? Then { get; init; }
     public List<ActionDef>? ThenActions { get; init; }
     public Pick? Pick { get; init; }

@@ -53,9 +53,9 @@ public sealed partial class RarityGem2D : Control
             return;
         }
 
-        if (Rarity == Rarity.Legendary)
+        if (Rarity is Rarity.Legendary or Rarity.Mythic)
         {
-            // 传说：皇家双翼金钻徽记 + 璀璨白金星核
+            // 传说 / 神话：皇家双翼星钻徽记 + 璀璨白金星核
             Vector2[] wingBezel =
             {
                 new(c.X - rx, c.Y),

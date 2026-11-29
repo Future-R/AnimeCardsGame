@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Generic;
+using CardGame.Core.Data;
+
+namespace CardGame.Core.Rogue;
+
+public enum RunPhase
+{
+    OpeningInitialPacks, // 开局开 4 包角色包
+    ChooseEnemy,         // 8 关地图：选择敌人与整理卡组
+    InBattle,            // 战斗进行中
+    BattleReward,        // 战后结算 DP + 发现神话牌(奇)/神器(偶)
+    OpeningRewardPacks,  // 开战后奖励卡包（角色包 + 敌人包）
+    Shop,                // 关间中场牌店
+    OpeningShopPack,     // 在牌店购买补充包后的 3D 开包环节（开完回到 Shop）
+    Victory,             // 第 8 关通关结算
+    Defeat,              // 战败结算
+}
+
+public sealed class FloorNodeState
+{
+    public int Floor { get; set; }
+    /// <summary>本层随机生成的候选敌人 ID（第 1 关和第 8 关 1 名，第 2~7 关 2 名二选一）。</summary>
+    public List<string> CandidateEnemyIds { get; set; } = new();
+    public string? ChosenEnemyId { get; set; }
+    public bool Cleared { get; set; }
+}
+
+public sealed class PackCardPull
+{
+    public required string CardId { get; set; }
+    public bool ConvertedToDp { get; set; }
+    public int DustDp { get; set; }
+    public bool WasGuaranteedRare { get; set; }
+}
+
+public sealed class PackOpenResult
+{
+    public required string PackId { get; set; }
+    public required string PackName { get; set; }
+    public BoosterPackKind Kind { get; set; }
+    public string CoverArt { get; set; } = "";
+    public string AccentColor { get; set; } = "#00D8FF";
+    public List<PackCardPull> Pulls { get; set; } = new();
+    public int TotalDustDp { get; set; }
+}
+
+public sealed class DpBreakdownItem
+{
+    public required string Label { get; set; }
+    public int Amount { get; set; }
+}
+
+public sealed class DpReport
+{
+    public int Floor { get; set; }
+    public string EnemyName { get; set; } = "";
+    public List<DpBreakdownItem> Items { get; set; } = new();
+    public int TotalDp { get; set; }
+}
+
+public sealed class ShopCardOffer
+{
+    public required string CardId { get; set; }
+    public int BasePrice { get; set; }
+    public int FinalPrice { get; set; }
+    public bool Sold { get; set; }
+}
+
+public sealed class ShopPackOffer
+{
+    public required string PackId { get; set; }
+    public int BasePrice { get; set; }
+    public int FinalPrice { get; set; }
+    public bool Sold { get; set; }
+}
+
+public sealed class ShopRelicOffer
+{
+    public required string RelicId { get; set; }
+    public int BasePrice { get; set; }
+    public int FinalPrice { get; set; }
+    public bool Sold { get; set; }
+}
+
+public sealed class ShopState
+{
+    public int FloorAfter { get; set; }
+    public int RefreshCount { get; set; }
+    public int FreeRefreshesRemaining { get; set; }
+    public List<ShopCardOffer> Cards { get; set; } = new();
+    public List<ShopPackOffer> Packs { get; set; } = new();
+    public List<ShopRelicOffer> Relics { get; set; } = new();
+}
+
+public sealed class PendingRewardState
+{
+    public int Floor { get; set; }
+    public string EnemyId { get; set; } = "";
+    public string EnemyName { get; set; } = "";
+    public DpReport DpReport { get; set; } = new();
+    public bool IsMythicOffer { get; set; }
+    /// <summary>奇数关发现神话牌 ID 列表，偶数关发现神器 ID 列表。</summary>
+    public List<string> OfferIds { get; set; } = new();
+    public bool DiscoveryClaimed { get; set; }
+    public string? ClaimedId { get; set; }
+    public List<string> StolenCardIds { get; set; } = new();
+    public List<string> RewardPackIds { get; set; } = new();
+}
+
+/// <summary>单轮肉鸽冒险完整状态（支持 JSON 持久化至 user://run.json 并跨进程确定性续关）。</summary>
+public sealed class RunState
+{
+    public const int TotalFloors = 8;
+    public const int MaxDecks = 4;
+
+    public ulong Seed { get; set; }
+    public uint RngS0 { get; set; }
+    public uint RngS1 { get; set; }
+    public uint RngS2 { get; set; }
+    public uint RngS3 { get; set; }
+
+    public string HeroId { get; set; } = "H-KAIBA";
+    public RunPhase Phase { get; set; } = RunPhase.OpeningInitialPacks;
+    public int CurrentFloor { get; set; } = 1;
+    public int DuelPoints { get; set; }
+    public int TotalDpEarned { get; set; }
+    public int BattlesWon { get; set; }
+
+    /// <summary>玩家当前拥有的卡牌收藏（CardId → 持有张数）。</summary>
+    public Dictionary<string, int> Collection { get; set; } = new(StringComparer.Ordinal);
+    public List<string> OwnedRelicIds { get; set; } = new();
+    /// <summary>冒险中最多可构筑 4 套卡组，共享同一收藏。</summary>
+    public List<DeckDefinition> Decks { get; set; } = new();
+    public int ActiveDeckIndex { get; set; }
+
+    /// <summary>8 关地图节点（下标 0..7 对应第 1..8 关）。</summary>
+    public List<FloorNodeState> Floors { get; set; } = new();
+    public string? ActiveEnemyId { get; set; }
+
+    /// <summary>待开启的补充包队列（开局 4 包、战后奖励包、牌店刚买的包）。</summary>
+    public List<string> PendingPackIds { get; set; } = new();
+    public PackOpenResult? LastOpenedPack { get; set; }
+    public PendingRewardState? PendingReward { get; set; }
+    public ShopState? CurrentShop { get; set; }
+    public int BattleIndexCounter { get; set; }
+
+    public static int GetRequiredDeckSize(int floor) => floor switch
+    {
+        <= 3 => 10,
+        <= 6 => 20,
+        _ => 30,
+    };
+
+    public static int GetHeroBaseHealth(int floor) => floor switch
+    {
+        <= 3 => 10,
+        <= 6 => 20,
+        _ => 30,
+    };
+}
+
+/// <summary>元进度（跨局持久化到 user://meta.json）：解锁英雄、战绩统计与图鉴记录。</summary>
+public sealed class RogueMetaProgress
+{
+    public int TotalRuns { get; set; }
+    public int TotalVictories { get; set; }
+    public int HighestFloorReached { get; set; }
+    public int TotalDpLifetime { get; set; }
+    public List<string> UnlockedHeroIds { get; set; } = new() { "H-KAIBA", "H-YUGI", "H-JOEY" };
+    public List<string> DiscoveredRelicIds { get; set; } = new();
+    public List<string> DiscoveredMythicIds { get; set; } = new();
+    public List<string> ClearedHeroIds { get; set; } = new();
+}

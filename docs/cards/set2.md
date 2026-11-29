@@ -146,7 +146,7 @@
 类型：法术
 费用：1
 效果：双方弃置所有手牌，抽相同数量的牌。
-卡图：C:/Users/Administrator/OneDrive/Rush Duel 最强混战/15942.png
+卡图：rush-duel/15942.png
 
 名称：被封印的艾克佐迪亚
 稀有：传说
@@ -227,7 +227,7 @@
 类型：法术
 费用：2
 效果：为所有友方角色恢复7点生命。
-卡图：C:/Users/Administrator/OneDrive/Rush Duel 最强混战/16285.png
+卡图：rush-duel/16285.png
 
 名称：黑项链
 稀有：稀有
@@ -277,7 +277,7 @@
 生命：1
 标签：战士
 效果：屏障。登场：双方战场和墓地每有一个龙随从，本随从获得+1/+1。
-卡图：C:/Users/Administrator/OneDrive/Rush Duel 最强混战/16307.png
+卡图：rush-duel/16307.png
 
 名称：注射天使 莉莉
 稀有：稀有
@@ -287,7 +287,7 @@
 生命：4
 标签：无
 效果：死触。本随从获得治疗时，随机攻击一次。
-卡图：C:\Users\Administrator\Downloads\Gemini_Generated_Image_7m2elw7m2elw7m2e.png
+卡图：Gemini_Generated_Image_7m2elw7m2elw7m2e.png
 
 名称：X-首领加农
 稀有：普通
@@ -336,4 +336,44 @@
 生命：1
 标签：战士
 效果：登场：和一个随从交换攻击和生命。
-卡图：C:/Users/Administrator/OneDrive/Rush Duel 最强混战/16983.png
+卡图：rush-duel/16983.png
+
+名称：圣精灵
+稀有：稀有
+类型：随从
+费用：1
+攻击：1
+生命：3
+标签：无
+效果：双方随从获得治疗时，你抽一张牌。
+卡图：rush-duel/16766.png
+
+名称：守墓的使徒
+稀有：普通
+类型：随从
+费用：2
+攻击：1
+生命：1
+标签：魔法使
+效果：亡语：从牌库召唤一个「守墓的使徒」以外的「守墓」随从。
+卡图：http://www.ygotoken.com/images/webp/10917.webp
+
+名称：守墓的灵术师
+稀有：稀有
+类型：随从
+费用：3
+攻击：2
+生命：4
+标签：魔法使
+效果：双方融合召唤时，将素材的复制置入你的手牌。
+卡图：http://www.ygotoken.com/images/webp/13900.webp
+
+名称：守墓的巫女
+稀有：稀有
+类型：随从
+费用：4
+攻击：1
+生命：5
+标签：魔法使
+效果：你的其它随从拥有+1/+2。
+卡图：http://www.ygotoken.com/images/webp/8761.webp

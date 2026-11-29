@@ -27,6 +27,7 @@ public partial class DeckBuilderScene : Control
     private Button _deckSlotBtn = null!;
     private Button _mainDeckTab = null!;
     private Button _extraDeckTab = null!;
+    private ManaCurveChart2D _manaCurve = null!;
     private Label _statusToast = null!;
     private Label _detailTitle = null!;
     private Label _detailText = null!;
@@ -262,6 +263,10 @@ public partial class DeckBuilderScene : Control
         deckTabs.AddChild(_mainDeckTab);
         deckTabs.AddChild(_extraDeckTab);
 
+        // 主卡组法力曲线（不统计额外卡组）
+        _manaCurve = new ManaCurveChart2D(darkTheme: false);
+        rightCol.AddChild(_manaCurve);
+
         var deckScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         rightCol.AddChild(deckScroll);
 
@@ -345,7 +350,7 @@ public partial class DeckBuilderScene : Control
 
         var counts = _working.CardIds.Concat(_working.ExtraCardIds).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         var cards = GameApp.Db.All
-            .Where(c => c.Collectible && MatchesFilter(c))
+            .Where(c => c.Collectible && c.Rarity != Rarity.Mythic && MatchesFilter(c))
             .OrderBy(c => c.Cost)
             .ThenBy(c => c.Id, StringComparer.Ordinal);
 
@@ -383,6 +388,7 @@ public partial class DeckBuilderScene : Control
         _extraDeckTab.Text = $"额外 {_working.ExtraCardIds.Count}/{_rules.ExtraDeckSize}";
         _mainDeckTab.Modulate = _editingExtra ? new Color("CBD5E8") : Colors.White;
         _extraDeckTab.Modulate = _editingExtra ? Colors.White : new Color("CBD5E8");
+        _manaCurve?.SetCosts(_working.CardIds.Select(id => GameApp.Db.Get(id).Cost));
 
         var grouped = visibleCards
             .GroupBy(id => id, StringComparer.Ordinal)

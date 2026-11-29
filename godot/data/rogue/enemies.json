@@ -1,0 +1,1730 @@
+[
+  {
+    "id": "E-01-A",
+    "name": "迷途白骨侍从",
+    "floor": 1,
+    "title": "墓园看门人",
+    "heroId": "H-YUGI",
+    "avatarArt": "res://assets/cards/S1-068.webp",
+    "heroHealth": 10,
+    "heroPower": {
+      "name": "白骨复苏",
+      "cost": 4,
+      "passive": false,
+      "text": "召唤一只 1/1 白骨。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Summon",
+              "count": 1,
+              "cardId": "S1-068",
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-068",
+      "S1-068",
+      "S1-068",
+      "S1-084",
+      "S1-084",
+      "S1-024",
+      "S1-024",
+      "S1-065",
+      "S1-031",
+      "S1-046"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "试炼新兵",
+      "boardWeightPct": 95,
+      "aggroWeightPct": 90,
+      "handWeightPct": 80,
+      "mistakePercent": 28,
+      "smartDiscover": false
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-UNDEAD"
+  },
+  {
+    "id": "E-01-B",
+    "name": "街头见习剑士",
+    "floor": 1,
+    "title": "武馆学徒",
+    "heroId": "H-JOEY",
+    "avatarArt": "res://assets/cards/S1-025.webp",
+    "heroHealth": 10,
+    "heroPower": {
+      "name": "基础剑术",
+      "cost": 4,
+      "passive": false,
+      "text": "直到回合结束，所有友方随从+1/+0。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Buff",
+              "target": {
+                "who": "All",
+                "side": "Friendly",
+                "kind": "Minion",
+                "excludeSelf": false
+              },
+              "atk": 1,
+              "hp": 0,
+              "spell": false,
+              "temporary": true,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-062",
+      "S1-062",
+      "S1-025",
+      "S1-025",
+      "S1-069",
+      "S1-072",
+      "S1-077",
+      "S1-086",
+      "S1-062",
+      "S1-072"
+    ],
+    "extraDeck": [
+      "S1-063"
+    ],
+    "aiProfile": {
+      "name": "莽撞学徒",
+      "boardWeightPct": 95,
+      "aggroWeightPct": 115,
+      "handWeightPct": 75,
+      "mistakePercent": 28,
+      "smartDiscover": false
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-WARRIOR"
+  },
+  {
+    "id": "E-01-C",
+    "name": "学院幼龙驯兽师",
+    "floor": 1,
+    "title": "雏龙饲育员",
+    "heroId": "H-KAIBA",
+    "avatarArt": "res://assets/cards/S1-066.webp",
+    "heroHealth": 10,
+    "heroPower": {
+      "name": "龙鳞护身",
+      "cost": 2,
+      "passive": false,
+      "text": "获得2点护甲。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "GainArmor",
+              "amount": 2,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-003",
+      "S1-003",
+      "S1-004",
+      "S1-004",
+      "S1-066",
+      "S1-066",
+      "S1-014",
+      "S1-039",
+      "S1-076",
+      "S1-067"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "温和饲育员",
+      "boardWeightPct": 100,
+      "aggroWeightPct": 85,
+      "handWeightPct": 90,
+      "mistakePercent": 26,
+      "smartDiscover": false
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-DRAGONS"
+  },
+  {
+    "id": "E-02-A",
+    "name": "羽翼侦察兵",
+    "floor": 2,
+    "title": "鹰身先锋",
+    "heroId": "H-JOEY",
+    "avatarArt": "res://assets/cards/S1-075.webp",
+    "heroHealth": 12,
+    "heroPower": {
+      "name": "疾风飞羽",
+      "cost": 2,
+      "passive": false,
+      "text": "对一名敌方角色造成1点法术伤害。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "target": {
+            "who": "Chosen",
+            "side": "Enemy",
+            "kind": "Character",
+            "excludeSelf": false
+          },
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 1,
+              "target": {
+                "who": "Chosen",
+                "excludeSelf": false
+              },
+              "spell": true,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-075",
+      "S1-075",
+      "S1-050",
+      "S1-050",
+      "S1-044",
+      "S1-044",
+      "S2-003",
+      "S2-003",
+      "S1-064",
+      "S1-078"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "疾风袭扰",
+      "boardWeightPct": 95,
+      "aggroWeightPct": 125,
+      "handWeightPct": 80,
+      "mistakePercent": 22,
+      "smartDiscover": false
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-HARPIE"
+  },
+  {
+    "id": "E-02-B",
+    "name": "火花学徒",
+    "floor": 2,
+    "title": "元素研修生",
+    "heroId": "H-YUGI",
+    "avatarArt": "res://assets/cards/S1-056.webp",
+    "heroHealth": 12,
+    "heroPower": {
+      "name": "炽热火星",
+      "cost": 2,
+      "passive": false,
+      "text": "对敌方英雄造成1点伤害。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 1,
+              "target": {
+                "who": "All",
+                "side": "Enemy",
+                "kind": "Hero",
+                "excludeSelf": false
+              },
+              "spell": true,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-057",
+      "S1-057",
+      "S1-052",
+      "S1-052",
+      "S1-056",
+      "S1-056",
+      "S1-041",
+      "S1-023",
+      "S1-023",
+      "S1-070"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "元素燃手",
+      "boardWeightPct": 90,
+      "aggroWeightPct": 115,
+      "handWeightPct": 95,
+      "mistakePercent": 22,
+      "smartDiscover": false
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-SPELL"
+  },
+  {
+    "id": "E-02-C",
+    "name": "废铁炮手",
+    "floor": 2,
+    "title": "工坊技师",
+    "heroId": "H-KAIBA",
+    "avatarArt": "res://assets/cards/S1-081.webp",
+    "heroHealth": 12,
+    "heroPower": {
+      "name": "试射炮火",
+      "cost": 2,
+      "passive": false,
+      "text": "对一个随机敌方随从造成1点伤害。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 1,
+              "target": {
+                "who": "Random",
+                "count": 1,
+                "side": "Enemy",
+                "kind": "Minion",
+                "excludeSelf": false
+              },
+              "spell": true,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-081",
+      "S1-081",
+      "S1-042",
+      "S1-042",
+      "S1-033",
+      "S1-033",
+      "S2-034",
+      "S2-034",
+      "S1-079",
+      "S1-085"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "稳健炮手",
+      "boardWeightPct": 105,
+      "aggroWeightPct": 100,
+      "handWeightPct": 90,
+      "mistakePercent": 22,
+      "smartDiscover": false
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-MECH"
+  },
+  {
+    "id": "E-03-A",
+    "name": "暗影潜行者 戈兰",
+    "floor": 3,
+    "title": "深巷暗魔",
+    "heroId": "H-YUGI",
+    "avatarArt": "res://assets/cards/S1-083.webp",
+    "heroHealth": 15,
+    "heroPower": {
+      "name": "暗影刺击",
+      "cost": 2,
+      "passive": false,
+      "text": "对一名敌方角色造成1点法术伤害。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "target": {
+            "who": "Chosen",
+            "side": "Enemy",
+            "kind": "Character",
+            "excludeSelf": false
+          },
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 1,
+              "target": {
+                "who": "Chosen",
+                "excludeSelf": false
+              },
+              "spell": true,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-083",
+      "S1-083",
+      "S1-031",
+      "S1-031",
+      "S2-014",
+      "S2-014",
+      "S2-015",
+      "S2-016",
+      "S1-024",
+      "S1-090",
+      "S1-074",
+      "S2-026"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "暗魔袭杀",
+      "boardWeightPct": 100,
+      "aggroWeightPct": 120,
+      "handWeightPct": 95,
+      "mistakePercent": 16,
+      "smartDiscover": true
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-DARKWORLD"
+  },
+  {
+    "id": "E-03-B",
+    "name": "炎刃武士",
+    "floor": 3,
+    "title": "融合道场师范",
+    "heroId": "H-JOEY",
+    "avatarArt": "res://assets/cards/S1-059.webp",
+    "heroHealth": 15,
+    "heroPower": {
+      "name": "炎剑鼓舞",
+      "cost": 2,
+      "passive": false,
+      "text": "直到回合结束，所有友方随从+1/+0。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Buff",
+              "target": {
+                "who": "All",
+                "side": "Friendly",
+                "kind": "Minion",
+                "excludeSelf": false
+              },
+              "atk": 1,
+              "hp": 0,
+              "spell": false,
+              "temporary": true,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-056",
+      "S1-056",
+      "S1-058",
+      "S1-058",
+      "S1-025",
+      "S1-025",
+      "S1-047",
+      "S1-086",
+      "S1-069",
+      "S2-027",
+      "S1-057",
+      "S1-077"
+    ],
+    "extraDeck": [
+      "S1-059",
+      "S1-059"
+    ],
+    "aiProfile": {
+      "name": "炎剑连携",
+      "boardWeightPct": 110,
+      "aggroWeightPct": 105,
+      "handWeightPct": 95,
+      "mistakePercent": 16,
+      "smartDiscover": true
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-WARRIOR"
+  },
+  {
+    "id": "E-03-C",
+    "name": "白石祭司",
+    "floor": 3,
+    "title": "苍蓝龙裔",
+    "heroId": "H-KAIBA",
+    "avatarArt": "res://assets/cards/S1-005.webp",
+    "heroHealth": 15,
+    "heroPower": {
+      "name": "龙脉启示",
+      "cost": 3,
+      "passive": false,
+      "text": "抽1张牌。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Draw",
+              "count": 1,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-003",
+      "S1-003",
+      "S1-004",
+      "S1-004",
+      "S1-005",
+      "S1-005",
+      "S1-039",
+      "S1-039",
+      "S1-010",
+      "S1-007",
+      "S1-006",
+      "S2-009"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "龙裔护卫",
+      "boardWeightPct": 110,
+      "aggroWeightPct": 95,
+      "handWeightPct": 105,
+      "mistakePercent": 16,
+      "smartDiscover": true
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-DRAGONS"
+  },
+  {
+    "id": "E-04-A",
+    "name": "鹰身姐妹长",
+    "floor": 4,
+    "title": "狂风峡谷之主",
+    "heroId": "H-JOEY",
+    "avatarArt": "res://assets/cards/S2-005.webp",
+    "heroHealth": 20,
+    "heroPower": {
+      "name": "飓风号角",
+      "cost": 2,
+      "passive": false,
+      "text": "直到回合结束，所有友方随从+1/+0。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Buff",
+              "target": {
+                "who": "All",
+                "side": "Friendly",
+                "kind": "Minion",
+                "excludeSelf": false
+              },
+              "atk": 1,
+              "hp": 0,
+              "spell": false,
+              "temporary": true,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-050",
+      "S1-050",
+      "S1-050",
+      "S1-075",
+      "S1-075",
+      "S2-003",
+      "S2-003",
+      "S2-004",
+      "S2-004",
+      "S2-006",
+      "S2-006",
+      "S2-007",
+      "S2-002",
+      "S1-044",
+      "S1-064",
+      "S1-085",
+      "S1-078",
+      "S2-001",
+      "S2-031",
+      "S1-037"
+    ],
+    "extraDeck": [
+      "S2-005",
+      "S2-005"
+    ],
+    "aiProfile": {
+      "name": "疾风突击",
+      "boardWeightPct": 105,
+      "aggroWeightPct": 125,
+      "handWeightPct": 100,
+      "mistakePercent": 12,
+      "smartDiscover": true
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-HARPIE"
+  },
+  {
+    "id": "E-04-B",
+    "name": "秘术大魔导",
+    "floor": 4,
+    "title": "塔楼首席",
+    "heroId": "H-YUGI",
+    "avatarArt": "res://assets/cards/S1-022.webp",
+    "heroHealth": 20,
+    "heroPower": {
+      "name": "魔力弹幕",
+      "cost": 2,
+      "passive": false,
+      "text": "对一名敌方角色造成1点法术伤害。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "target": {
+            "who": "Chosen",
+            "side": "Enemy",
+            "kind": "Character",
+            "excludeSelf": false
+          },
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 1,
+              "target": {
+                "who": "Chosen",
+                "excludeSelf": false
+              },
+              "spell": true,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-023",
+      "S1-023",
+      "S1-022",
+      "S1-022",
+      "S1-022",
+      "S1-026",
+      "S1-026",
+      "S1-048",
+      "S1-048",
+      "S1-017",
+      "S1-017",
+      "S1-008",
+      "S1-009",
+      "S1-021",
+      "S1-020",
+      "S1-034",
+      "S1-035",
+      "S1-054",
+      "S1-070",
+      "S2-022"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "控场法尊",
+      "boardWeightPct": 105,
+      "aggroWeightPct": 100,
+      "handWeightPct": 115,
+      "mistakePercent": 12,
+      "smartDiscover": true
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-SPELL"
+  },
+  {
+    "id": "E-04-C",
+    "name": "疗愈天使 莉莉",
+    "floor": 4,
+    "title": "红十字战术官",
+    "heroId": "H-YUGI",
+    "avatarArt": "res://assets/cards/S2-031.webp",
+    "heroHealth": 20,
+    "heroPower": {
+      "name": "急救注射",
+      "cost": 2,
+      "passive": false,
+      "text": "为己方英雄恢复3点生命。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Heal",
+              "amount": 3,
+              "target": {
+                "who": "All",
+                "side": "Friendly",
+                "kind": "Hero",
+                "excludeSelf": false
+              },
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S2-031",
+      "S2-031",
+      "S2-031",
+      "S2-025",
+      "S2-025",
+      "S1-065",
+      "S1-065",
+      "S1-067",
+      "S1-067",
+      "S1-084",
+      "S1-084",
+      "S1-087",
+      "S1-087",
+      "S1-033",
+      "S1-033",
+      "S1-080",
+      "S1-080",
+      "S1-055",
+      "S1-027",
+      "S1-028"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "持久反击",
+      "boardWeightPct": 115,
+      "aggroWeightPct": 95,
+      "handWeightPct": 105,
+      "mistakePercent": 12,
+      "smartDiscover": true
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-UNDEAD"
+  },
+  {
+    "id": "E-05-A",
+    "name": "XYZ 机甲指挥官",
+    "floor": 5,
+    "title": "重装要塞主控",
+    "heroId": "H-KAIBA",
+    "avatarArt": "res://assets/cards/S2-035.webp",
+    "heroHealth": 25,
+    "heroPower": {
+      "name": "装甲充能",
+      "cost": 2,
+      "passive": false,
+      "text": "获得3点护甲。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "GainArmor",
+              "amount": 3,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S2-032",
+      "S2-032",
+      "S2-032",
+      "S2-033",
+      "S2-033",
+      "S2-033",
+      "S2-034",
+      "S2-034",
+      "S2-034",
+      "S1-081",
+      "S1-081",
+      "S1-042",
+      "S1-042",
+      "S1-051",
+      "S1-051",
+      "S1-029",
+      "S1-087",
+      "S1-053",
+      "S1-079",
+      "S1-085"
+    ],
+    "extraDeck": [
+      "S2-035",
+      "S2-035"
+    ],
+    "aiProfile": {
+      "name": "机甲重装",
+      "boardWeightPct": 120,
+      "aggroWeightPct": 100,
+      "handWeightPct": 100,
+      "mistakePercent": 8,
+      "smartDiscover": true
+    },
+    "specialRules": [
+      {
+        "kind": "StartArmor",
+        "amount": 4,
+        "description": "开局自带 4 点护甲"
+      }
+    ],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-MECH"
+  },
+  {
+    "id": "E-05-B",
+    "name": "暗黑界骑士 暗黑之剑",
+    "floor": 5,
+    "title": "深渊先锋",
+    "heroId": "H-YUGI",
+    "avatarArt": "res://assets/cards/S2-011.webp",
+    "heroHealth": 25,
+    "heroPower": {
+      "name": "暗黑雷击",
+      "cost": 2,
+      "passive": false,
+      "text": "对一个随机敌方随从造成2点伤害。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 2,
+              "target": {
+                "who": "Random",
+                "count": 1,
+                "side": "Enemy",
+                "kind": "Minion",
+                "excludeSelf": false
+              },
+              "spell": true,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S2-010",
+      "S2-010",
+      "S2-014",
+      "S2-014",
+      "S2-014",
+      "S2-015",
+      "S2-015",
+      "S2-016",
+      "S2-016",
+      "S2-013",
+      "S2-013",
+      "S2-009",
+      "S2-009",
+      "S2-008",
+      "S2-008",
+      "S1-009",
+      "S1-009",
+      "S1-074",
+      "S2-024",
+      "S2-012"
+    ],
+    "extraDeck": [
+      "S2-011",
+      "S2-011"
+    ],
+    "aiProfile": {
+      "name": "暗黑弃牌",
+      "boardWeightPct": 110,
+      "aggroWeightPct": 115,
+      "handWeightPct": 105,
+      "mistakePercent": 8,
+      "smartDiscover": true
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-DARKWORLD"
+  },
+  {
+    "id": "E-05-C",
+    "name": "破坏剑圣",
+    "floor": 5,
+    "title": "屠龙大剑豪",
+    "heroId": "H-JOEY",
+    "avatarArt": "res://assets/cards/S2-030.webp",
+    "heroHealth": 25,
+    "heroPower": {
+      "name": "斩龙战意",
+      "cost": 2,
+      "passive": false,
+      "text": "直到回合结束，所有友方随从+2/+0。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Buff",
+              "target": {
+                "who": "All",
+                "side": "Friendly",
+                "kind": "Minion",
+                "excludeSelf": false
+              },
+              "atk": 2,
+              "hp": 0,
+              "spell": false,
+              "temporary": true,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S2-030",
+      "S2-030",
+      "S2-027",
+      "S2-027",
+      "S2-036",
+      "S2-036",
+      "S1-058",
+      "S1-058",
+      "S1-047",
+      "S1-047",
+      "S1-086",
+      "S1-086",
+      "S1-069",
+      "S1-069",
+      "S1-032",
+      "S1-032",
+      "S1-025",
+      "S1-025",
+      "S1-056",
+      "S1-016"
+    ],
+    "extraDeck": [
+      "S1-059"
+    ],
+    "aiProfile": {
+      "name": "强攻剑圣",
+      "boardWeightPct": 115,
+      "aggroWeightPct": 120,
+      "handWeightPct": 95,
+      "mistakePercent": 8,
+      "smartDiscover": true
+    },
+    "specialRules": [],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-WARRIOR"
+  },
+  {
+    "id": "E-06-A",
+    "name": "龙骑兵大将军",
+    "floor": 6,
+    "title": "天空龙骑团长",
+    "heroId": "H-KAIBA",
+    "avatarArt": "res://assets/cards/S1-061.webp",
+    "heroHealth": 30,
+    "heroPower": {
+      "name": "龙骑冲锋",
+      "cost": 2,
+      "passive": false,
+      "text": "直到回合结束，所有友方随从+2/+0。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Buff",
+              "target": {
+                "who": "All",
+                "side": "Friendly",
+                "kind": "Minion",
+                "excludeSelf": false
+              },
+              "atk": 2,
+              "hp": 0,
+              "spell": false,
+              "temporary": true,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-066",
+      "S1-066",
+      "S1-060",
+      "S1-060",
+      "S1-039",
+      "S1-039",
+      "S1-010",
+      "S1-010",
+      "S1-011",
+      "S1-011",
+      "S1-076",
+      "S1-076",
+      "S1-012",
+      "S1-002",
+      "S1-001",
+      "S2-008",
+      "S2-008",
+      "S2-009",
+      "S2-009",
+      "S1-018"
+    ],
+    "extraDeck": [
+      "S1-061",
+      "S1-061"
+    ],
+    "aiProfile": {
+      "name": "龙骑铁壁",
+      "boardWeightPct": 120,
+      "aggroWeightPct": 115,
+      "handWeightPct": 100,
+      "mistakePercent": 5,
+      "smartDiscover": true
+    },
+    "specialRules": [
+      {
+        "kind": "StartWithMinion",
+        "cardId": "S1-066",
+        "amount": 1,
+        "description": "开局场上自带 1 只「宝贝龙」"
+      }
+    ],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-DRAGONS"
+  },
+  {
+    "id": "E-06-B",
+    "name": "冥界招魂师",
+    "floor": 6,
+    "title": "灵魂摆渡人",
+    "heroId": "H-YUGI",
+    "avatarArt": "res://assets/cards/S1-015.webp",
+    "heroHealth": 30,
+    "heroPower": {
+      "name": "冥火吸魂",
+      "cost": 2,
+      "passive": false,
+      "text": "对敌方英雄造成2点伤害。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 2,
+              "target": {
+                "who": "All",
+                "side": "Enemy",
+                "kind": "Hero",
+                "excludeSelf": false
+              },
+              "spell": true,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-015",
+      "S1-015",
+      "S1-016",
+      "S1-028",
+      "S1-089",
+      "S1-090",
+      "S1-090",
+      "S1-043",
+      "S1-043",
+      "S1-083",
+      "S1-083",
+      "S1-084",
+      "S1-084",
+      "S1-024",
+      "S1-024",
+      "S1-031",
+      "S1-031",
+      "S1-019",
+      "S1-074",
+      "S2-026"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "墓地大师",
+      "boardWeightPct": 115,
+      "aggroWeightPct": 105,
+      "handWeightPct": 115,
+      "mistakePercent": 5,
+      "smartDiscover": true
+    },
+    "specialRules": [
+      {
+        "kind": "StartWithMinion",
+        "cardId": "S1-024",
+        "amount": 1,
+        "description": "开局场上自带 1 只「栗子球」"
+      }
+    ],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-UNDEAD"
+  },
+  {
+    "id": "E-06-C",
+    "name": "人造人镇压官",
+    "floor": 6,
+    "title": "念力反制统帅",
+    "heroId": "H-JOEY",
+    "avatarArt": "res://assets/cards/S1-029.webp",
+    "heroHealth": 30,
+    "heroPower": {
+      "name": "念力脉冲",
+      "cost": 2,
+      "passive": false,
+      "text": "对一个随机敌方随从造成2点伤害。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 2,
+              "target": {
+                "who": "Random",
+                "count": 1,
+                "side": "Enemy",
+                "kind": "Minion",
+                "excludeSelf": false
+              },
+              "spell": true,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-029",
+      "S1-051",
+      "S1-051",
+      "S1-042",
+      "S1-042",
+      "S1-081",
+      "S1-081",
+      "S2-032",
+      "S2-032",
+      "S2-033",
+      "S2-033",
+      "S2-034",
+      "S2-034",
+      "S1-037",
+      "S1-053",
+      "S1-085",
+      "S1-085",
+      "S1-088",
+      "S1-088",
+      "S1-087"
+    ],
+    "extraDeck": [
+      "S2-035"
+    ],
+    "aiProfile": {
+      "name": "压制指挥官",
+      "boardWeightPct": 120,
+      "aggroWeightPct": 110,
+      "handWeightPct": 105,
+      "mistakePercent": 5,
+      "smartDiscover": true
+    },
+    "specialRules": [
+      {
+        "kind": "StartArmor",
+        "amount": 6,
+        "description": "开局自带 6 点护甲"
+      }
+    ],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-MECH"
+  },
+  {
+    "id": "E-07-A",
+    "name": "黑魔导圣殿大贤者",
+    "floor": 7,
+    "title": "法术潮汐",
+    "heroId": "H-YUGI",
+    "avatarArt": "res://assets/cards/S1-020.webp",
+    "heroHealth": 40,
+    "heroPower": {
+      "name": "黑魔导爆裂",
+      "cost": 2,
+      "passive": false,
+      "text": "对一名敌方角色造成2点法术伤害。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "target": {
+            "who": "Chosen",
+            "side": "Enemy",
+            "kind": "Character",
+            "excludeSelf": false
+          },
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 2,
+              "target": {
+                "who": "Chosen",
+                "excludeSelf": false
+              },
+              "spell": true,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-020",
+      "S1-021",
+      "S1-022",
+      "S1-022",
+      "S1-022",
+      "S1-023",
+      "S1-023",
+      "S1-023",
+      "S1-026",
+      "S1-026",
+      "S1-027",
+      "S1-027",
+      "S1-034",
+      "S1-034",
+      "S1-035",
+      "S1-035",
+      "S1-036",
+      "S1-036",
+      "S1-017",
+      "S1-017",
+      "S1-008",
+      "S1-008",
+      "S1-009",
+      "S1-009",
+      "S1-048",
+      "S1-048",
+      "S1-054",
+      "S1-028",
+      "S2-022",
+      "S2-026"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "大师级控场",
+      "boardWeightPct": 115,
+      "aggroWeightPct": 105,
+      "handWeightPct": 120,
+      "mistakePercent": 0,
+      "smartDiscover": true
+    },
+    "specialRules": [
+      {
+        "kind": "StartWithMinion",
+        "cardId": "S1-023",
+        "amount": 1,
+        "description": "开局场上自带 1 名「见习魔术师」"
+      }
+    ],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-SPELL"
+  },
+  {
+    "id": "E-07-B",
+    "name": "暗黑界龙神 黑拉法",
+    "floor": 7,
+    "title": "深渊灾厄",
+    "heroId": "H-YUGI",
+    "avatarArt": "res://assets/cards/S2-012.webp",
+    "heroHealth": 40,
+    "heroPower": {
+      "name": "深渊交易",
+      "cost": 2,
+      "passive": false,
+      "text": "抽1张牌。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Draw",
+              "count": 1,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S2-012",
+      "S2-010",
+      "S2-010",
+      "S2-010",
+      "S2-013",
+      "S2-013",
+      "S2-014",
+      "S2-014",
+      "S2-014",
+      "S2-015",
+      "S2-015",
+      "S2-015",
+      "S2-016",
+      "S2-016",
+      "S2-024",
+      "S2-024",
+      "S2-008",
+      "S2-008",
+      "S2-009",
+      "S2-009",
+      "S1-009",
+      "S1-009",
+      "S1-074",
+      "S1-074",
+      "S1-031",
+      "S1-031",
+      "S1-083",
+      "S1-083",
+      "S1-090",
+      "S1-028"
+    ],
+    "extraDeck": [
+      "S2-011",
+      "S2-011"
+    ],
+    "aiProfile": {
+      "name": "深渊主宰",
+      "boardWeightPct": 120,
+      "aggroWeightPct": 120,
+      "handWeightPct": 110,
+      "mistakePercent": 0,
+      "smartDiscover": true
+    },
+    "specialRules": [
+      {
+        "kind": "ExtraDrawPerTurn",
+        "amount": 1,
+        "description": "每回合额外抽 1 张牌"
+      }
+    ],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-DARKWORLD"
+  },
+  {
+    "id": "E-07-C",
+    "name": "女武神 希格露恩",
+    "floor": 7,
+    "title": "天界审判官",
+    "heroId": "H-KAIBA",
+    "avatarArt": "res://assets/cards/S2-028.webp",
+    "heroHealth": 40,
+    "heroPower": {
+      "name": "圣光沐浴",
+      "cost": 2,
+      "passive": false,
+      "text": "为己方英雄恢复3点生命。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Heal",
+              "amount": 3,
+              "target": {
+                "who": "All",
+                "side": "Friendly",
+                "kind": "Hero",
+                "excludeSelf": false
+              },
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S2-028",
+      "S2-028",
+      "S1-089",
+      "S1-055",
+      "S2-031",
+      "S2-031",
+      "S2-031",
+      "S2-025",
+      "S2-025",
+      "S1-027",
+      "S1-027",
+      "S1-035",
+      "S1-035",
+      "S1-043",
+      "S1-043",
+      "S1-087",
+      "S1-087",
+      "S1-088",
+      "S1-088",
+      "S1-080",
+      "S1-080",
+      "S1-028",
+      "S1-019",
+      "S1-017",
+      "S1-017",
+      "S1-008",
+      "S1-008",
+      "S1-065",
+      "S1-067",
+      "S2-001"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "天界圣壁",
+      "boardWeightPct": 125,
+      "aggroWeightPct": 100,
+      "handWeightPct": 115,
+      "mistakePercent": 0,
+      "smartDiscover": true
+    },
+    "specialRules": [
+      {
+        "kind": "StartArmor",
+        "amount": 8,
+        "description": "开局自带 8 点护甲"
+      }
+    ],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-DIVINE"
+  },
+  {
+    "id": "E-08-A",
+    "name": "终极青眼支配者",
+    "floor": 8,
+    "title": "最终 BOSS · 究极白龙",
+    "heroId": "H-KAIBA",
+    "avatarArt": "res://assets/cards/S1-082.webp",
+    "heroHealth": 60,
+    "heroPower": {
+      "name": "究极龙威",
+      "cost": 2,
+      "passive": false,
+      "text": "直到回合结束，所有友方随从+2/+1。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Buff",
+              "target": {
+                "who": "All",
+                "side": "Friendly",
+                "kind": "Minion",
+                "excludeSelf": false
+              },
+              "atk": 2,
+              "hp": 1,
+              "spell": false,
+              "temporary": true,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S1-001",
+      "S1-002",
+      "S1-002",
+      "S1-002",
+      "S1-003",
+      "S1-003",
+      "S1-003",
+      "S1-004",
+      "S1-004",
+      "S1-004",
+      "S1-005",
+      "S1-005",
+      "S1-005",
+      "S1-006",
+      "S1-006",
+      "S1-007",
+      "S1-007",
+      "S1-008",
+      "S1-008",
+      "S1-013",
+      "S1-013",
+      "S1-018",
+      "S1-018",
+      "S1-038",
+      "S1-038",
+      "S1-039",
+      "S1-039",
+      "S1-014",
+      "S1-014",
+      "S1-028"
+    ],
+    "extraDeck": [
+      "S1-082"
+    ],
+    "aiProfile": {
+      "name": "终局龙皇",
+      "boardWeightPct": 125,
+      "aggroWeightPct": 120,
+      "handWeightPct": 110,
+      "mistakePercent": 0,
+      "smartDiscover": true
+    },
+    "specialRules": [
+      {
+        "kind": "StartMaxManaBonus",
+        "amount": 1,
+        "description": "初始法力上限 +1"
+      },
+      {
+        "kind": "StartWithMinion",
+        "cardId": "S1-003",
+        "amount": 1,
+        "description": "开局场上自带「传说的白石」"
+      }
+    ],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-DRAGONS"
+  },
+  {
+    "id": "E-08-B",
+    "name": "欧贝利斯克神殿之王",
+    "floor": 8,
+    "title": "最终 BOSS · 巨神降临",
+    "heroId": "H-KAIBA",
+    "avatarArt": "res://assets/cards/S2-029.webp",
+    "heroHealth": 60,
+    "heroPower": {
+      "name": "神拳震荡",
+      "cost": 2,
+      "passive": false,
+      "text": "对一个随机敌方随从造成3点伤害。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 3,
+              "target": {
+                "who": "Random",
+                "count": 1,
+                "side": "Enemy",
+                "kind": "Minion",
+                "excludeSelf": false
+              },
+              "spell": true,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S2-029",
+      "S1-089",
+      "S1-055",
+      "S2-028",
+      "S2-028",
+      "S1-028",
+      "S1-019",
+      "S1-008",
+      "S1-008",
+      "S1-009",
+      "S1-009",
+      "S1-030",
+      "S1-030",
+      "S1-030",
+      "S1-024",
+      "S1-024",
+      "S1-087",
+      "S1-087",
+      "S1-035",
+      "S1-035",
+      "S1-043",
+      "S1-043",
+      "S1-037",
+      "S1-017",
+      "S1-017",
+      "S1-053",
+      "S1-053",
+      "S1-088",
+      "S1-088",
+      "S2-001"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "终局神王",
+      "boardWeightPct": 125,
+      "aggroWeightPct": 115,
+      "handWeightPct": 115,
+      "mistakePercent": 0,
+      "smartDiscover": true
+    },
+    "specialRules": [
+      {
+        "kind": "StartArmor",
+        "amount": 10,
+        "description": "开局自带 10 点护甲"
+      },
+      {
+        "kind": "ExtraDrawPerTurn",
+        "amount": 1,
+        "description": "每回合额外抽 1 张牌"
+      }
+    ],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-DIVINE"
+  },
+  {
+    "id": "E-08-C",
+    "name": "封印的法老王",
+    "floor": 8,
+    "title": "最终 BOSS · 艾克佐迪亚",
+    "heroId": "H-YUGI",
+    "avatarArt": "res://assets/cards/S2-017.webp",
+    "heroHealth": 60,
+    "heroPower": {
+      "name": "千年智慧",
+      "cost": 2,
+      "passive": false,
+      "text": "抽1张牌。",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "actions": [
+            {
+              "op": "Draw",
+              "count": 1,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    "deck": [
+      "S2-017",
+      "S2-018",
+      "S2-019",
+      "S2-020",
+      "S2-021",
+      "S1-008",
+      "S1-008",
+      "S1-009",
+      "S1-009",
+      "S1-070",
+      "S1-070",
+      "S1-070",
+      "S2-023",
+      "S2-023",
+      "S2-024",
+      "S2-024",
+      "S1-027",
+      "S1-027",
+      "S1-034",
+      "S1-034",
+      "S1-035",
+      "S1-035",
+      "S1-043",
+      "S1-043",
+      "S1-024",
+      "S1-024",
+      "S1-087",
+      "S1-087",
+      "S1-020",
+      "S1-021"
+    ],
+    "extraDeck": [],
+    "aiProfile": {
+      "name": "终局法老",
+      "boardWeightPct": 115,
+      "aggroWeightPct": 100,
+      "handWeightPct": 140,
+      "mistakePercent": 0,
+      "smartDiscover": true
+    },
+    "specialRules": [
+      {
+        "kind": "StartArmor",
+        "amount": 8,
+        "description": "开局自带 8 点护甲"
+      },
+      {
+        "kind": "ExtraDrawPerTurn",
+        "amount": 1,
+        "description": "每回合额外抽 1 张牌"
+      }
+    ],
+    "relicIds": [],
+    "enemyPackId": "PACK-ENEMY-SPELL"
+  }
+]

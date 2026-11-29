@@ -83,7 +83,7 @@ public partial class MainMenu : Control
         var card = new PanelContainer
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -340f, OffsetRight = 340f, OffsetTop = -310f, OffsetBottom = 310f,
+            OffsetLeft = -350f, OffsetRight = 350f, OffsetTop = -355f, OffsetBottom = 355f,
         };
         card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
@@ -116,8 +116,23 @@ public partial class MainMenu : Control
         vbox.AddChild(_deckSelectBtn);
 
         // 核心入口按钮
-        var battleBtn = MakePopActionBtn("开始对战  (1v1 AI)", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 68f, fontSize: 30);
-        battleBtn.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/battle/Battle3D.tscn");
+        string rogueText = GameApp.HasActiveRogueRun
+            ? $"继续肉鸽冒险  (第 {GameApp.ActiveRogueRun!.CurrentFloor}/8 关)"
+            : "单人肉鸽冒险  (8 关闯关)";
+        var rogueBtn = MakePopActionBtn(rogueText, StudioMaterials.TeamBMagenta, Colors.White, StudioMaterials.InkBlack, height: 68f, fontSize: 30);
+        rogueBtn.Pressed += () =>
+        {
+            GameApp.PendingRogueBattle = null;
+            GetTree().ChangeSceneToFile("res://scenes/Rogue.tscn");
+        };
+        vbox.AddChild(rogueBtn);
+
+        var battleBtn = MakePopActionBtn("快速对战  (1v1 AI)", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 62f, fontSize: 28);
+        battleBtn.Pressed += () =>
+        {
+            GameApp.PendingRogueBattle = null;
+            GetTree().ChangeSceneToFile("res://scenes/battle/Battle3D.tscn");
+        };
         vbox.AddChild(battleBtn);
 
         var deckBtn = MakePopActionBtn("收藏与卡组编辑", StudioMaterials.InkBlack, Colors.White, StudioMaterials.TeamACyan);

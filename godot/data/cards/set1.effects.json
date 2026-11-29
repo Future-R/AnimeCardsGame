@@ -319,7 +319,7 @@
           {
             "op": "Discard",
             "count": 2,
-            "pick": "Chosen",
+            "pick": "Random",
             "spell": false,
             "temporary": false,
             "keepEnchantments": false
@@ -1187,6 +1187,10 @@
     ]
   },
   "炎之剑士": {
+    "fusionMaterials": [
+      "火焰操纵者",
+      "传说的剑豪"
+    ],
     "effects": [
       {
         "trigger": "TurnEndSelf",
@@ -1200,6 +1204,18 @@
           }
         ]
       }
+    ]
+  },
+  "乘龙的飞龙": {
+    "fusionMaterials": [
+      "宝贝龙",
+      "飞龙战士"
+    ]
+  },
+  "同胞英雄": {
+    "fusionMaterials": [
+      "我方英雄",
+      "我方英雄"
     ]
   },
   "独眼白虎": {

@@ -155,7 +155,9 @@
       <div class="nav-tabs">
         <button class="nav-tab active" id="tabBtnCards" onclick="switchWorkbenchTab('cards')">🃏 卡牌编辑</button>
         <button class="nav-tab" id="tabBtnDecks" onclick="switchWorkbenchTab('decks')">📚 卡组编辑</button>
-        <button class="nav-tab" id="tabBtnStress" onclick="switchWorkbenchTab('stress')">📊 压测与平衡分析</button>
+        <button class="nav-tab" id="tabBtnStress" onclick="switchWorkbenchTab('stress')">📊 压测与平衡</button>
+        <button class="nav-tab" id="tabBtnPacks" onclick="switchWorkbenchTab('packs')">📦 肉鸽补充包</button>
+        <button class="nav-tab" id="tabBtnStages" onclick="switchWorkbenchTab('stages')">🗺️ 肉鸽关卡</button>
       </div>
     </div>
     <div class="top-actions" id="cardTopActions">
@@ -172,6 +174,18 @@
     </div>
     <div class="top-actions" id="stressTopActions" style="display:none;">
       <button class="btn-yellow" id="btnRunStressTop" onclick="wbRunStressTest()">▶ 运行 AI 压测与平衡分析</button>
+    </div>
+    <div class="top-actions" id="packsTopActions" style="display:none;">
+      <button class="btn-cyan" onclick="rgCreatePack()">＋ 新建补充包</button>
+      <button class="btn-ghost" onclick="rgSimulatePack()">🎲 模拟试抽一包</button>
+      <button class="btn-yellow" onclick="rgSavePacks()">💾 保存全部补充包</button>
+      <button class="btn-red" onclick="rgDeletePack()">删除</button>
+    </div>
+    <div class="top-actions" id="stagesTopActions" style="display:none;">
+      <button class="btn-cyan" onclick="rgCreateEnemy()">＋ 新建敌人</button>
+      <button class="btn-ghost" onclick="rgDuplicateEnemy()">复制当前敌人</button>
+      <button class="btn-yellow" onclick="rgSaveEnemies()">💾 保存全部关卡敌人</button>
+      <button class="btn-red" onclick="rgDeleteEnemy()">删除</button>
     </div>
   </header>
 
@@ -891,6 +905,191 @@
     </div>
   </div>
 
+  <!-- ==================== TAB 4: 肉鸽补充包编辑器 ==================== -->
+  <div class="tab-pane" id="panePacks">
+    <div class="workspace" style="grid-template-columns: 310px 1fr 330px;">
+      <div class="col-list">
+        <div class="filters">
+          <select id="rgPackKindFilter" onchange="rgRenderPackList()">
+            <option value="">全部补充包类型</option>
+            <option value="Character">角色包 (Character)</option>
+            <option value="Enemy">敌人包 (Enemy)</option>
+            <option value="Shop">牌店包 (Shop)</option>
+          </select>
+          <input id="rgPackSearch" placeholder="🔍 搜索卡包 ID / 名称..." oninput="rgRenderPackList()" />
+        </div>
+        <div class="card-list" id="rgPackList"></div>
+      </div>
+
+      <div class="col-form">
+        <div id="rgPackMsgBox" class="msg-box"></div>
+        <div class="section">
+          <div class="section-title"><span>📦 补充包基础信息与封面</span></div>
+          <div class="grid-4">
+            <div><label>补充包 ID</label><input id="rgPackId" oninput="rgSyncPackForm()" /></div>
+            <div><label>补充包名称</label><input id="rgPackName" oninput="rgSyncPackForm()" /></div>
+            <div>
+              <label>类型</label>
+              <select id="rgPackKind" onchange="rgSyncPackForm()">
+                <option value="Character">角色包 (Character)</option>
+                <option value="Enemy">敌人包 (Enemy)</option>
+                <option value="Shop">牌店包 (Shop)</option>
+              </select>
+            </div>
+            <div><label>牌店售价 (DP)</label><input id="rgPackPrice" type="number" min="0" oninput="rgSyncPackForm()" /></div>
+          </div>
+          <div class="grid-3" style="margin-top:10px;">
+            <div><label>每包开出张数</label><input id="rgPackCardsPerPack" type="number" min="1" max="10" oninput="rgSyncPackForm()" /></div>
+            <div><label>铝箔主题色 (Hex)</label><input id="rgPackAccent" oninput="rgSyncPackForm()" /></div>
+            <div>
+              <label>封面贴图路径</label>
+              <div style="display:flex;gap:6px;">
+                <select id="rgPackCoverSelect" onchange="rgOnCoverSelect()"></select>
+                <input type="file" id="rgPackCoverFile" accept="image/png,image/webp,image/jpeg" style="display:none;" onchange="rgUploadPackCover()" />
+                <button class="btn-cyan" style="white-space:nowrap;padding:6px 10px;" onclick="document.getElementById('rgPackCoverFile').click()">上传封面</button>
+              </div>
+              <div style="display:flex;gap:6px;margin-top:6px;">
+                <select id="rgPackCardCoverSelect" onchange="rgOnCardCoverSelect()"></select>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:10px;">
+            <label>卡包简介</label>
+            <input id="rgPackDesc" oninput="rgSyncPackForm()" />
+          </div>
+        </div>
+
+        <div class="section" style="flex:1;display:flex;flex-direction:column;min-height:360px;">
+          <div class="section-title">
+            <span>🃏 包内卡池选择（点击卡牌加入 / 移出该补充包）</span>
+            <div style="display:flex;gap:6px;">
+              <input id="rgPackPoolSearch" style="width:180px;" placeholder="🔍 搜卡名 / 种族..." oninput="rgRenderPackCardPicker()" />
+              <select id="rgPackPoolRarity" style="width:110px;" onchange="rgRenderPackCardPicker()">
+                <option value="">全稀有度</option>
+                <option value="Common">普通</option>
+                <option value="Rare">稀有</option>
+                <option value="Epic">史诗</option>
+                <option value="Legendary">传说</option>
+              </select>
+            </div>
+          </div>
+          <div class="deck-pool-grid" id="rgPackCardPicker" style="max-height:460px;"></div>
+        </div>
+      </div>
+
+      <div class="col-preview">
+        <div class="section" style="padding:12px;text-align:center;">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:800;">3D 补充包封面预览 (1:2)</div>
+          <div id="rgPackPreviewBox" style="width:150px;aspect-ratio:1/2;margin:0 auto;border-radius:10px;overflow:hidden;border:3px solid var(--cyan);box-shadow:0 12px 24px rgba(0,0,0,0.55);position:relative;background:#0b0e16;">
+            <img id="rgPackPreviewImg" style="width:100%;height:100%;object-fit:cover;display:block;" />
+            <div id="rgPackPreviewTitle" style="position:absolute;bottom:0;left:0;right:0;padding:8px 6px;background:linear-gradient(transparent,rgba(0,0,0,0.9));font-weight:900;font-size:13px;"></div>
+          </div>
+          <div id="rgPackRarityStats" style="margin-top:10px;font-size:12px;color:var(--muted);"></div>
+        </div>
+
+        <div id="rgSimResultBox" class="section" style="display:none;">
+          <div class="section-title"><span>🎲 模拟开包结果</span></div>
+          <div id="rgSimResultList" style="display:flex;flex-direction:column;gap:5px;font-size:13px;"></div>
+        </div>
+
+        <div class="section" style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+          <div class="section-title"><span id="rgPackIncludedTitle">已收录卡牌 (0)</span></div>
+          <div id="rgPackIncludedList" style="overflow-y:auto;display:flex;flex-direction:column;gap:4px;font-size:12px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 5: 肉鸽 8 关敌人编辑器 ==================== -->
+  <div class="tab-pane" id="paneStages">
+    <div class="workspace" style="grid-template-columns: 300px 1fr 370px;">
+      <div class="col-list">
+        <div class="filters">
+          <select id="rgStageFloorFilter" onchange="rgRenderEnemyList()">
+            <option value="">全部关卡 (1~8 关 · 24 敌人)</option>
+            <option value="1">第 1 关 (10血 / 10卡)</option>
+            <option value="2">第 2 关 (10血 / 10卡)</option>
+            <option value="3">第 3 关 (10血 / 10卡)</option>
+            <option value="4">第 4 关 (20血 / 20卡)</option>
+            <option value="5">第 5 关 (20血 / 20卡)</option>
+            <option value="6">第 6 关 (20血 / 20卡)</option>
+            <option value="7">第 7 关 (30血 / 30卡)</option>
+            <option value="8">第 8 关 BOSS (30血 / 30卡)</option>
+          </select>
+          <input id="rgEnemySearch" placeholder="🔍 搜索敌人名称 / 称号..." oninput="rgRenderEnemyList()" />
+        </div>
+        <div class="card-list" id="rgEnemyList"></div>
+      </div>
+
+      <div class="col-form">
+        <div id="rgEnemyMsgBox" class="msg-box"></div>
+        <div class="section">
+          <div class="section-title"><span>👹 敌人档案与关卡配置</span></div>
+          <div class="grid-4">
+            <div><label>敌人 ID</label><input id="rgEnId" oninput="rgSyncEnemyForm()" /></div>
+            <div><label>所属关卡 (1~8)</label><input id="rgEnFloor" type="number" min="1" max="8" oninput="rgSyncEnemyForm()" /></div>
+            <div><label>敌人名称</label><input id="rgEnName" oninput="rgSyncEnemyForm()" /></div>
+            <div><label>称号 / 副标题</label><input id="rgEnTitle" oninput="rgSyncEnemyForm()" /></div>
+          </div>
+          <div class="grid-4" style="margin-top:10px;">
+            <div><label>英雄生命</label><input id="rgEnHp" type="number" min="1" max="200" oninput="rgSyncEnemyForm()" /></div>
+            <div><label>底层英雄模板</label><select id="rgEnHeroId" onchange="rgSyncEnemyForm()"></select></div>
+            <div><label>战后掉落敌人包</label><select id="rgEnPackId" onchange="rgSyncEnemyForm()"></select></div>
+            <div><label>头像卡图路径</label><input id="rgEnAvatar" oninput="rgSyncEnemyForm()" /></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><span>🧠 AI 性格与难度配置</span></div>
+          <div class="grid-4">
+            <div><label>AI 标签名</label><input id="rgAiName" oninput="rgSyncEnemyForm()" /></div>
+            <div><label>失误率 (0~100%)</label><input id="rgAiMistake" type="number" min="0" max="100" oninput="rgSyncEnemyForm()" /></div>
+            <div><label>场面权重 %</label><input id="rgAiBoard" type="number" min="10" max="300" oninput="rgSyncEnemyForm()" /></div>
+            <div><label>打脸权重 %</label><input id="rgAiAggro" type="number" min="10" max="300" oninput="rgSyncEnemyForm()" /></div>
+          </div>
+          <div class="grid-2" style="margin-top:10px;">
+            <div><label>手牌权重 %</label><input id="rgAiHand" type="number" min="10" max="300" oninput="rgSyncEnemyForm()" /></div>
+            <div style="display:flex;align-items:center;gap:8px;padding-top:18px;">
+              <input id="rgAiSmart" type="checkbox" style="width:18px;height:18px;" onchange="rgSyncEnemyForm()" />
+              <label style="margin:0;color:var(--text);">发现 / 抉择使用前瞻最优解 (SmartDiscover)</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><span>⚡ 敌人决斗技能 (JSON) 与 Boss 特殊规则</span></div>
+          <div class="grid-2">
+            <div>
+              <label>决斗技能 (HeroPower JSON)</label>
+              <textarea class="code" id="rgEnHeroPowerJson" style="min-height:140px;" oninput="rgSyncEnemyJson()"></textarea>
+            </div>
+            <div>
+              <label>特殊规则 (SpecialRules JSON：StartWithMinion / ExtraDrawPerTurn / StartArmor / StartMaxManaBonus)</label>
+              <textarea class="code" id="rgEnSpecialRulesJson" style="min-height:140px;" oninput="rgSyncEnemyJson()"></textarea>
+            </div>
+          </div>
+          <div style="margin-top:10px;">
+            <label>敌人携带神器（可选）</label>
+            <div class="chips" id="rgEnRelicChips"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-preview">
+        <div class="section" style="padding:12px;">
+          <div class="section-title"><span id="rgEnDeckTitle">敌方牌组 (主 0 / 额 0)</span></div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input id="rgEnAddCardSearch" placeholder="🔍 搜索要加入敌方牌组的卡..." oninput="rgRenderEnemyCardAdder()" />
+          </div>
+          <div id="rgEnAddResults" style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-bottom:10px;"></div>
+          <div style="font-size:12px;color:var(--yellow);font-weight:800;margin-bottom:6px;">当前主牌组 + 额外牌组（点击 −1 移除）</div>
+          <div id="rgEnDeckList" style="max-height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="/workbench.js"></script>
+  <script src="/rogue_editor.js"></script>
 </body>
 </html>

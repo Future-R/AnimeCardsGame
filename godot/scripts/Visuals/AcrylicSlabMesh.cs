@@ -128,6 +128,7 @@ public static class AcrylicSlabMesh
             Rarity.Common => new Color("94A3B8"),
             Rarity.Rare => new Color("0EA5E9"),
             Rarity.Epic => new Color("A855F7"),
+            Rarity.Mythic => new Color("FF2E78"),
             _ => new Color("F59E0B"),
         };
 
@@ -201,7 +202,12 @@ public static class AcrylicSlabMesh
 
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        Color bezelCol = rarity == Rarity.Legendary ? new Color("92400E") : new Color("090D16");
+        Color bezelCol = rarity switch
+        {
+            Rarity.Mythic => new Color("FDE047"),
+            Rarity.Legendary => new Color("92400E"),
+            _ => new Color("090D16"),
+        };
 
         Vector2[] ring = rarity switch
         {

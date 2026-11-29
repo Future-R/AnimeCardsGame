@@ -25,9 +25,17 @@ public sealed class DeterministicRng
         }
     }
 
+    public DeterministicRng(uint s0, uint s1, uint s2, uint s3)
+    {
+        S0 = s0; S1 = s1; S2 = s2; S3 = s3;
+        if ((S0 | S1 | S2 | S3) == 0) S0 = 1;
+    }
+
     private DeterministicRng() { }
 
     public DeterministicRng Clone() => new() { S0 = S0, S1 = S1, S2 = S2, S3 = S3 };
+
+    public ulong NextUlong() => ((ulong)NextUInt() << 32) | NextUInt();
 
     public uint NextUInt()
     {

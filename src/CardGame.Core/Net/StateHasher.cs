@@ -49,6 +49,8 @@ public static class StateHasher
             MixBool(ref h, p.PassiveUsedThisTurn);
             MixBool(ref h, p.PlayedElementalThisTurn);
             MixBool(ref h, p.PlayedElementalLastTurn);
+            Mix(ref h, p.TurnsStarted);
+            MixBool(ref h, p.DragonMirrorUsedThisTurn);
 
             MixList(ref h, p.Deck);
             MixList(ref h, p.ExtraDeck);
@@ -59,6 +61,23 @@ public static class StateHasher
             Mix(ref h, p.SpellsCastHistory.Count);
             for (int j = 0; j < p.SpellsCastHistory.Count; j++)
                 MixStr(ref h, p.SpellsCastHistory[j]);
+            Mix(ref h, p.RelicIds.Count);
+            for (int j = 0; j < p.RelicIds.Count; j++)
+                MixStr(ref h, p.RelicIds[j]);
+            Mix(ref h, p.TriggeredOnceRelics.Count);
+            for (int j = 0; j < p.TriggeredOnceRelics.Count; j++)
+                MixStr(ref h, p.TriggeredOnceRelics[j]);
+            Mix(ref h, p.StolenToCollectionCardIds.Count);
+            for (int j = 0; j < p.StolenToCollectionCardIds.Count; j++)
+                MixStr(ref h, p.StolenToCollectionCardIds[j]);
+            Mix(ref h, p.Metrics.TurnsTaken);
+            Mix(ref h, p.Metrics.MinionsPlayed);
+            Mix(ref h, p.Metrics.SpellsPlayed);
+            Mix(ref h, p.Metrics.TrapsTriggered);
+            Mix(ref h, p.Metrics.FusionsSummoned);
+            Mix(ref h, p.Metrics.DamageTaken);
+            Mix(ref h, p.Metrics.DamageDealt);
+            Mix(ref h, p.Metrics.OverkillDamage);
         }
 
         Mix(ref h, s.Entities.Count);

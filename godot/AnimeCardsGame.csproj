@@ -6,8 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <!-- 安卓 Release 导出瘦身：裁剪未使用的 .NET 基础类库，同时完整保留游戏程序集与 JSON 反射序列化能力 -->
-  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease'">
+  <!-- 安卓 Release 导出瘦身（仅限 Android RID，绝不裁剪 Windows 桌面端的宿主互操作委托，避免 hostfxr -2146233069 闪退） -->
+  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease' And ('$(RuntimeIdentifier)' == 'android-arm64' Or '$(RuntimeIdentifier)' == 'linux-bionic-arm64')">
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>

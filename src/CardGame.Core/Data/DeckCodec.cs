@@ -22,7 +22,7 @@ public static class DeckCodec
 {
     private const string Prefix = "ACG1|";
 
-    public static List<string> ValidateDeck(CardDatabase db, DeckDefinition deck, RulesConfig? cfg = null)
+    public static List<string> ValidateDeck(CardDatabase db, DeckDefinition deck, RulesConfig? cfg = null, bool allowMythic = false)
     {
         cfg ??= new RulesConfig();
         var errors = new List<string>();
@@ -51,6 +51,8 @@ public static class DeckCodec
                 }
                 if (!card.Collectible)
                     errors.Add($"不可收集衍生物不能放入卡组：{card.Name}");
+                if (!allowMythic && card.Rarity == Rarity.Mythic)
+                    errors.Add($"肉鸽专属神话牌不能放入常规对战卡组：{card.Name}");
                 if (card.IsFusion != isExtra)
                     errors.Add(card.IsFusion ? $"融合牌只能放入额外卡组：{card.Name}" : $"额外卡组只能放入融合牌：{card.Name}");
 
@@ -59,7 +61,7 @@ public static class DeckCodec
             }
             foreach (var entry in counts.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => x.Value))
             {
-                int max = entry.Card.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : cfg.MaxCopiesPerCard;
+                int max = entry.Card.Rarity is Rarity.Legendary or Rarity.Mythic ? cfg.MaxCopiesLegendary : cfg.MaxCopiesPerCard;
                 if (entry.Count > max)
                     errors.Add($"「{entry.Card.Name}」最多携带 {max} 张（当前 {entry.Count} 张）");
             }

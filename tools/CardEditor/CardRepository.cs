@@ -274,8 +274,11 @@ public sealed class CardRepository
                 .ToList();
 
             File.WriteAllText(Path.Combine(DataCardsDir, $"{stem}.json"), jsonPerSet[setCode], new UTF8Encoding(false));
-            WriteEffectsOverlayFile(Path.Combine(DataCardsDir, $"{stem}.effects.json"), ordered);
-            WriteDesignMarkdownFile(Path.Combine(DocsCardsDir, $"{stem}.md"), setCode, ordered.Where(c => c.Collectible).ToList());
+            if (!string.Equals(setCode, "MYTHIC", StringComparison.OrdinalIgnoreCase))
+            {
+                WriteEffectsOverlayFile(Path.Combine(DataCardsDir, $"{stem}.effects.json"), ordered);
+                WriteDesignMarkdownFile(Path.Combine(DocsCardsDir, $"{stem}.md"), setCode, ordered.Where(c => c.Collectible).ToList());
+            }
         }
 
         return new List<string>();
@@ -482,6 +485,7 @@ public sealed class CardRepository
         Rarity.Rare => "稀有",
         Rarity.Epic => "史诗",
         Rarity.Legendary => "传说",
+        Rarity.Mythic => "神话",
         _ => "普通",
     };
 }

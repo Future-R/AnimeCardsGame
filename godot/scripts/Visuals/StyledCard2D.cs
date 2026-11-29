@@ -40,7 +40,9 @@ public sealed partial class StyledCard2D : Control
     private RarityGem2D _gem = null!;
     private SubViewportContainer? _gem3DViewWrap;
     private Node3D? _gem3DRoot;
-    private float _gemSpinTime;
+    private DirectionalLight3D? _gemKeyLight;
+    private DirectionalLight3D? _gemRimLight;
+    private float _gemLightTime;
     private Label _nameLabel = null!;
     private Control? _descClip;
     private Label? _descLabel;
@@ -114,7 +116,9 @@ public sealed partial class StyledCard2D : Control
 
         _nameLabel.Text = card.Name;
         _nameLabel.AddThemeColorOverride("font_color",
-            card.Rarity == Rarity.Legendary ? new Color("FDE68A") : new Color("F8FAFC"));
+            card.Rarity == Rarity.Mythic ? new Color("FDA4AF")
+            : card.Rarity == Rarity.Legendary ? new Color("FDE68A")
+            : new Color("F8FAFC"));
 
         if (_descLabel != null)
         {
@@ -168,65 +172,6 @@ public sealed partial class StyledCard2D : Control
         };
         _artClip.AddChild(_artTex);
 
-        Vector2 gemSz = _preset switch
-        {
-            Card2DPreset.LargeInspect => new Vector2(76f, 40f),
-            Card2DPreset.PopupChoice => new Vector2(40f, 18f),
-            _ => new Vector2(36f, 16f),
-        };
-        _gem = new RarityGem2D(_card.Rarity, gemSz)
-        {
-            Size = gemSz,
-            Visible = _preset != Card2DPreset.LargeInspect,
-        };
-        AddChild(_gem);
-
-        if (_preset == Card2DPreset.LargeInspect)
-        {
-            // 大号检视卡镶嵌真正的实时 3D 多面体切割水晶模型（SubViewport 独立微摄影棚受光折光）
-            _gem3DViewWrap = new SubViewportContainer
-            {
-                CustomMinimumSize = gemSz,
-                Size = gemSz,
-                Stretch = true,
-                MouseFilter = MouseFilterEnum.Ignore,
-            };
-            var svp = new SubViewport
-            {
-                Size = new Vector2I(152, 80),
-                TransparentBg = true,
-                OwnWorld3D = true,
-                Msaa3D = Viewport.Msaa.Msaa4X,
-                RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible,
-            };
-            var cam = new Camera3D
-            {
-                Projection = Camera3D.ProjectionType.Perspective,
-                Fov = 26f,
-                Position = new Vector3(0f, -0.17f, 0.72f),
-                RotationDegrees = new Vector3(13f, 0f, 0f),
-                Current = true,
-            };
-            svp.AddChild(cam);
-            svp.AddChild(new DirectionalLight3D
-            {
-                RotationDegrees = new Vector3(-38f, -32f, 0f),
-                LightEnergy = 1.45f,
-                LightColor = new Color(1.0f, 0.99f, 0.96f),
-            });
-            svp.AddChild(new DirectionalLight3D
-            {
-                RotationDegrees = new Vector3(28f, 45f, 0f),
-                LightEnergy = 0.65f,
-                LightColor = new Color(0.75f, 0.90f, 1.0f),
-            });
-            _gem3DRoot = new Node3D();
-            svp.AddChild(_gem3DRoot);
-            _gem3DViewWrap.AddChild(svp);
-            AddChild(_gem3DViewWrap);
-            SetProcess(true);
-        }
-
         _nameLabel = new Label
         {
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -261,13 +206,13 @@ public sealed partial class StyledCard2D : Control
                 MouseFilter = MouseFilterEnum.Ignore,
             };
             if (_preset == Card2DPreset.PopupChoice)
-                _descLabel.MaxLinesVisible = 2;
-            _descLabel.AddThemeFontSizeOverride("font_size", _preset == Card2DPreset.LargeInspect ? 19 : 14);
+                _descLabel.MaxLinesVisible = 3;
+            _descLabel.AddThemeFontSizeOverride("font_size", _preset == Card2DPreset.LargeInspect ? 19 : 13);
             _descLabel.AddThemeColorOverride("font_color", new Color("E2E8F0"));
             _descClip.AddChild(_descLabel);
         }
 
-        // 最顶层前景绘制层：确保 1:1 画框内衬线、左上切面法力水晶、右上张数角标与换牌章绘制在卡图之上！
+        // 前景绘制层（绘制 1:1 画框内衬线、法力水晶与角标），置于稀有度宝石下方，保证宝石图层永远在边框之上！
         _fgOverlay = new ForegroundOverlay(this)
         {
             AnchorRight = 1f,
@@ -275,6 +220,67 @@ public sealed partial class StyledCard2D : Control
             MouseFilter = MouseFilterEnum.Ignore,
         };
         AddChild(_fgOverlay);
+
+        Vector2 gemSz = _preset switch
+        {
+            Card2DPreset.LargeInspect => new Vector2(76f, 40f),
+            Card2DPreset.PopupChoice => new Vector2(40f, 18f),
+            _ => new Vector2(36f, 16f),
+        };
+        _gem = new RarityGem2D(_card.Rarity, gemSz)
+        {
+            Size = gemSz,
+            Visible = _preset != Card2DPreset.LargeInspect,
+        };
+        AddChild(_gem);
+
+        if (_preset == Card2DPreset.LargeInspect)
+        {
+            // 大号检视卡镶嵌静止不动的 3D 多面体切割水晶，通过流动双光源产生真实的切面折光闪烁
+            _gem3DViewWrap = new SubViewportContainer
+            {
+                CustomMinimumSize = gemSz,
+                Size = gemSz,
+                Stretch = true,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            var svp = new SubViewport
+            {
+                Size = new Vector2I(152, 80),
+                TransparentBg = true,
+                OwnWorld3D = true,
+                Msaa3D = Viewport.Msaa.Msaa4X,
+                RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible,
+            };
+            var cam = new Camera3D
+            {
+                Projection = Camera3D.ProjectionType.Perspective,
+                Fov = 26f,
+                Position = new Vector3(0f, -0.17f, 0.72f),
+                RotationDegrees = new Vector3(13f, 0f, 0f),
+                Current = true,
+            };
+            svp.AddChild(cam);
+            _gemKeyLight = new DirectionalLight3D
+            {
+                RotationDegrees = new Vector3(-36f, -32f, 0f),
+                LightEnergy = 1.65f,
+                LightColor = new Color(1.0f, 0.99f, 0.96f),
+            };
+            svp.AddChild(_gemKeyLight);
+            _gemRimLight = new DirectionalLight3D
+            {
+                RotationDegrees = new Vector3(26f, 45f, 0f),
+                LightEnergy = 0.85f,
+                LightColor = new Color(0.75f, 0.92f, 1.0f),
+            };
+            svp.AddChild(_gemRimLight);
+            _gem3DRoot = new Node3D();
+            svp.AddChild(_gem3DRoot);
+            _gem3DViewWrap.AddChild(svp);
+            AddChild(_gem3DViewWrap);
+            SetProcess(true);
+        }
     }
 
     /// <summary>根据大号检视卡当前文本行数，在锁定 1:1 正方形卡图尺寸的前提下动态计算理想卡高。</summary>
@@ -322,7 +328,7 @@ public sealed partial class StyledCard2D : Control
         float minDescH = _preset switch
         {
             Card2DPreset.LargeInspect => 92f,
-            Card2DPreset.PopupChoice => 38f,
+            Card2DPreset.PopupChoice => 48f,
             _ => 0f,
         };
 
@@ -417,6 +423,7 @@ public sealed partial class StyledCard2D : Control
         Rect2 bodyRect = new(outerTrim, outerTrim, sz.X - outerTrim * 2f, sz.Y - outerTrim * 2f);
         Color bodyTop = _card.Rarity switch
         {
+            Rarity.Mythic => new Color("2B0E1E"),
             Rarity.Legendary => new Color("1E1910"),
             Rarity.Epic => new Color("1B1226"),
             Rarity.Rare => new Color("101B2D"),
@@ -427,9 +434,23 @@ public sealed partial class StyledCard2D : Control
         DrawRoundedStroke(new Rect2(bodyRect.Position.X + 1f, bodyRect.Position.Y + 1f, bodyRect.Size.X - 2f, bodyRect.Size.Y - 2f),
             Math.Max(5f, radius - outerTrim - 1f), new Color(1f, 1f, 1f, 0.08f), 1.0f);
 
-        // 4. 严格 1:1 正方形卡图凹槽暗底
+        // 4. 严格 1:1 正方形卡图凹槽暗底（若暂无卡图如神话牌占位，绘制华丽神徽底板）
         Rect2 matRect = _artRect.Grow(2.5f);
         DrawRect(matRect, new Color("070A12"), filled: true);
+        if (_artTex.Texture == null)
+        {
+            Color phTop = _card.Rarity == Rarity.Mythic ? new Color("4A1230") : new Color("1E293B");
+            Color phBot = _card.Rarity == Rarity.Mythic ? new Color("16091A") : new Color("0F172A");
+            DrawVerticalGradientRoundedBox(_artRect, 4f, phTop, phBot);
+            var ac = _artRect.GetCenter();
+            float ar = _artRect.Size.X * 0.28f;
+            DrawColoredPolygon(new Vector2[]
+            {
+                ac + new Vector2(0f, -ar), ac + new Vector2(ar * 0.72f, 0f),
+                ac + new Vector2(0f, +ar), ac + new Vector2(-ar * 0.72f, 0f),
+            }, rarityCol with { A = 0.36f });
+            DrawCenteredText(_card.Rarity == Rarity.Mythic ? "神话" : _card.Name, ac, _preset == Card2DPreset.LargeInspect ? 34 : 22, rarityCol.Lightened(0.42f));
+        }
 
         // 5. 卡图外稀有度宝石两侧渐隐金属细线
         float lineHalfSpan = _artRect.Size.X * 0.46f;
@@ -716,12 +737,22 @@ public sealed partial class StyledCard2D : Control
     {
         if (_gem3DRoot != null && IsVisibleInTree())
         {
-            _gemSpinTime += (float)delta;
-            // 轻微灵动摆角，令多面体水晶切面持续流转折射高光
-            _gem3DRoot.RotationDegrees = new Vector3(
-                Mathf.Sin(_gemSpinTime * 1.6f) * 8f,
-                Mathf.Sin(_gemSpinTime * 2.1f) * 20f,
-                0f);
+            // 保持宝石本身完全静止，仅令虚拟主光与轮廓光沿切面流转扫光，凸显立体水晶质感
+            _gemLightTime += (float)delta;
+            if (_gemKeyLight != null)
+            {
+                _gemKeyLight.RotationDegrees = new Vector3(
+                    -32f + Mathf.Sin(_gemLightTime * 1.15f) * 18f,
+                    Mathf.Sin(_gemLightTime * 1.45f) * 68f,
+                    0f);
+            }
+            if (_gemRimLight != null)
+            {
+                _gemRimLight.RotationDegrees = new Vector3(
+                    24f + Mathf.Cos(_gemLightTime * 1.05f) * 14f,
+                    -Mathf.Sin(_gemLightTime * 1.35f) * 72f + 22f,
+                    0f);
+            }
         }
     }
 

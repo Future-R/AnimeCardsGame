@@ -112,6 +112,7 @@ public static class AcrylicActors
                 Rarity.Rare => StudioMaterials.RarityRare,
                 Rarity.Epic => StudioMaterials.RarityEpic,
                 Rarity.Legendary => StudioMaterials.RarityLegendary,
+                Rarity.Mythic => StudioMaterials.RarityMythic,
                 _ => new Color("94A3B8"),
             };
 
@@ -130,7 +131,7 @@ public static class AcrylicActors
             MaterialOverride = StudioMaterials.CreateMatteResin(new Color("090D16"), 0.30f),
         });
 
-        var tex = LoadCardArt(card.Art);
+        var tex = LoadCardArt(card.Art) ?? (card.Rarity == Rarity.Mythic ? StudioMaterials.GetMythicPlaceholderTexture() : null);
         root.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(artSize, artSize) },
@@ -544,7 +545,7 @@ public static class AcrylicActors
 
         // 英雄形象改为平铺镶嵌于底座正上方（-90° 平放亚克力砖），彻底消除对上方英雄技能按钮的遮挡
         const float sq = 1.40f, slabT = 0.082f;
-        string artPath = ResourceLoader.Exists(hero.Art) ? hero.Art : (fallbackArtPath ?? hero.Art);
+        string artPath = LoadCardArt(hero.Art) != null ? hero.Art : (fallbackArtPath ?? hero.Art);
         var flatPortrait = CreateSquareAcrylicBlock(artPath, Rarity.Legendary, sq, slabT, enableRefraction);
         flatPortrait.Position = new Vector3(0f, baseH + slabT * 0.5f + 0.010f, 0f);
         flatPortrait.RotationDegrees = new Vector3(-90f, 0f, 0f);
@@ -692,16 +693,16 @@ public static class AcrylicActors
         return root;
     }
 
-    /// <summary>英雄武器/随从装备的小型亚克力立牌（攻击=亮黄，耐久=电光青）。</summary>
+    /// <summary>后援区放置的装备牌亚克力立牌（攻击=亮黄，耐久=电光青，右上「装」标）。</summary>
     public static Node3D CreateEquipmentToken(CardDef card, Color teamColor, int attack, int durability, int entityId = 0, bool isHighlightedTarget = false)
     {
         var root = new Node3D { Name = $"Equipment_{card.Id}_{entityId}" };
-        AddContactShadow(root, new Vector2(0.92f, 0.72f));
+        AddContactShadow(root, new Vector2(1.22f, 0.96f));
 
-        const float baseW = 0.78f, baseD = 0.54f, baseH = 0.075f;
+        const float baseW = 1.06f, baseD = 0.72f, baseH = 0.095f;
         var pedestal = new MeshInstance3D
         {
-            Mesh = AcrylicSlabMesh.Create(baseW, baseD, baseH, cornerRadius: 0.12f, bevel: 0.015f),
+            Mesh = AcrylicSlabMesh.Create(baseW, baseD, baseH, cornerRadius: 0.14f, bevel: 0.018f),
             RotationDegrees = new Vector3(-90f, 0f, 0f),
             Position = new Vector3(0f, baseH * 0.5f, 0f),
         };
@@ -709,21 +710,28 @@ public static class AcrylicActors
         pedestal.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(isHighlightedTarget ? StudioMaterials.PopYellow : teamColor));
         root.AddChild(pedestal);
 
-        const float sq = 0.72f, slabT = 0.052f;
+        const float sq = 0.96f, slabT = 0.068f;
         var standee = CreateSquareAcrylicBlock(card.Art, card.Rarity, sq, slabT, false);
-        standee.Position = new Vector3(0f, baseH + sq * 0.42f, -0.04f);
+        standee.Position = new Vector3(0f, baseH + sq * 0.44f, -0.05f);
         standee.RotationDegrees = new Vector3(-24f, 0f, 0f);
         root.AddChild(standee);
 
-        var atkRig = new Node3D { Position = new Vector3(-0.26f, 0.10f, 0.14f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
+        // 右上角醒目「装」徽标，与陷阱「陷」/ 护符清晰区分
+        var tagRig = new Node3D { Position = new Vector3(+0.42f, baseH + sq * 0.78f, +0.08f), RotationDegrees = new Vector3(-24f, 0f, 0f) };
+        root.AddChild(tagRig);
+        AddPopDiscBadge(tagRig, "装", Vector3.Zero, radius: 0.16f,
+            fillColor: new Color("F59E0B"), textColor: StudioMaterials.InkBlack,
+            outlineColor: StudioMaterials.InkBlack, outlineSize: 0);
+
+        var atkRig = new Node3D { Position = new Vector3(-0.34f, 0.14f, 0.22f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
         root.AddChild(atkRig);
-        AddPopDiscBadge(atkRig, attack.ToString(), Vector3.Zero, radius: 0.13f,
+        AddPopDiscBadge(atkRig, attack.ToString(), Vector3.Zero, radius: 0.17f,
             fillColor: StudioMaterials.PopYellow, textColor: StudioMaterials.InkBlack,
             outlineColor: StudioMaterials.InkBlack, outlineSize: 5);
 
-        var durRig = new Node3D { Position = new Vector3(+0.26f, 0.10f, 0.14f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
+        var durRig = new Node3D { Position = new Vector3(+0.34f, 0.14f, 0.22f), RotationDegrees = new Vector3(-48f, 0f, 0f) };
         root.AddChild(durRig);
-        AddPopDiscBadge(durRig, durability.ToString(), Vector3.Zero, radius: 0.13f,
+        AddPopDiscBadge(durRig, durability.ToString(), Vector3.Zero, radius: 0.17f,
             fillColor: StudioMaterials.IceCyan, textColor: StudioMaterials.InkBlack,
             outlineColor: StudioMaterials.InkBlack, outlineSize: 5);
 
@@ -733,7 +741,7 @@ public static class AcrylicActors
             Rarity = card.Rarity, Cost = card.Cost, Attack = card.Attack, Durability = card.Durability,
             Text = card.Text, Art = card.Art,
         };
-        AttachPickArea(root, pseudo, new Vector3(0.86f, 0.52f, 0.72f), new Vector3(0f, 0.18f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        AttachPickArea(root, pseudo, new Vector3(1.18f, 0.85f, 1.05f), new Vector3(0f, 0.32f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
         return root;
     }
 
@@ -1008,7 +1016,7 @@ public static class AcrylicActors
     private static Node3D CreateSquareAcrylicBlock(string artPath, Rarity rarity, float squareSize, float thickness, bool enableRefraction, bool isStealth = false)
     {
         var root = new Node3D();
-        var tex = LoadCardArt(artPath);
+        var tex = LoadCardArt(artPath) ?? (rarity == Rarity.Mythic ? StudioMaterials.GetMythicPlaceholderTexture() : null);
         float innerBorder = squareSize - 0.09f;
         float artSize = squareSize - 0.15f;
 
@@ -1017,6 +1025,7 @@ public static class AcrylicActors
             Rarity.Rare => StudioMaterials.RarityRare,
             Rarity.Epic => StudioMaterials.RarityEpic,
             Rarity.Legendary => StudioMaterials.RarityLegendary,
+            Rarity.Mythic => StudioMaterials.RarityMythic,
             _ => new Color("CBD5E1"),
         };
         float framePad = rarity == Rarity.Common ? 0.030f : 0.058f;
@@ -1080,7 +1089,7 @@ public static class AcrylicActors
     private static Node3D CreateShieldAcrylicBlock(string artPath, Rarity rarity, float width, float height, float thickness, bool enableRefraction, bool isStealth = false)
     {
         var root = new Node3D();
-        var tex = LoadCardArt(artPath);
+        var tex = LoadCardArt(artPath) ?? (rarity == Rarity.Mythic ? StudioMaterials.GetMythicPlaceholderTexture() : null);
         float backW = width - 0.08f, backH = height - 0.08f;
         float framePad = rarity == Rarity.Common ? 0.055f : 0.085f;
         float artW = width - 0.22f, artH = height - 0.22f;
@@ -1090,6 +1099,7 @@ public static class AcrylicActors
             Rarity.Rare => StudioMaterials.RarityRare,
             Rarity.Epic => StudioMaterials.RarityEpic,
             Rarity.Legendary => StudioMaterials.RarityLegendary,
+            Rarity.Mythic => StudioMaterials.RarityMythic,
             _ => new Color("CBD5E1"),
         };
 

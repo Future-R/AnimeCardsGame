@@ -5,7 +5,7 @@ namespace CardGame.Core.Data;
 
 public enum CardType { Minion, Spell, Hero }
 public enum SpellKind { Normal, Trap, Amulet, Equipment }
-public enum Rarity { Common, Rare, Epic, Legendary }
+public enum Rarity { Common, Rare, Epic, Legendary, Mythic }
 
 /// <summary>引擎内建的静态关键词（不走 DSL）。</summary>
 public enum Keyword { Taunt, DivineShield, Rush, Charge, Windfury, Tradeable, Echo, Immune, Stealth, Deathtouch, Lifesteal, Spellproof, Synergy }
@@ -80,7 +80,8 @@ public sealed class CardDef
         return string.Join(" + ", parts);
     }
     public string Text { get; init; } = "";
-    public string Art { get; init; } = "";
+    /// <summary>卡图路径；允许运行时按卡 ID 兜底补全（旧数据/编辑器漏字段时不至于丢图）。</summary>
+    public string Art { get; set; } = "";
     public string ArtSource { get; init; } = "";
     public bool Collectible { get; init; } = true;
     public List<EffectDef> Effects { get; init; } = new();

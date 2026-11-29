@@ -28,7 +28,7 @@ public class Set2CardDataTests
         var s1 = Db.Value.All.Where(c => c.Set == "S1").ToList();
         var s2 = Db.Value.All.Where(c => c.Set == "S2").ToList();
         Assert.NotEmpty(s1);
-        Assert.Equal(36, s2.Count);
+        Assert.Equal(40, s2.Count);
         Assert.All(s1, c => Assert.StartsWith("S1-", c.Id));
         Assert.All(s2, c => Assert.StartsWith("S2-", c.Id));
         Assert.True(File.Exists(Path.Combine(RepoRoot(), "godot", "data", "cards", "set2.json")));
@@ -40,7 +40,7 @@ public class Set2CardDataTests
     [InlineData("蓝宝石龙", "Minion", 4, 5, 5, "Dragon", "17847")]
     [InlineData("深渊士兵", "Minion", 4, 1, 3, "Aquatic", "17848")]
     [InlineData("雷电娘娘", "Minion", 4, 5, 5, "Elemental", "17689")]
-    [InlineData("双管手枪龙", "Minion", 3, 2, 4, "", "17924")]
+    [InlineData("双管手枪龙", "Minion", 3, 2, 4, "Mech", "17924")]
     [InlineData("激流葬", "Spell", 3, -1, -1, "", "17928")]
     [InlineData("杀手熊猫", "Minion", 2, 4, 1, "Beast", "17559")]
     [InlineData("外星人士兵", "Minion", 5, 6, 5, "Reptile", "17560")]
@@ -123,7 +123,7 @@ public class Set2CardDataTests
     public void S2Cards_HaveArtAndCoreData()
     {
         var s2 = Db.Value.All.Where(c => c.Set == "S2").OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
-        Assert.Equal(36, s2.Count);
+        Assert.Equal(40, s2.Count);
         Assert.All(s2, c =>
         {
             Assert.StartsWith("S2-", c.Id);
@@ -164,6 +164,59 @@ public class Set2CardDataTests
         Assert.Equal(new[] { "鹰身女郎", "鹰身女郎", "鹰身女郎" }, Db.Value.FindByName("鹰身女郎三姐妹")!.FusionMaterials);
         Assert.Equal(new[] { "暗黑界的战士 暗黑之剑", "漆黑的斗龙" }, Db.Value.FindByName("暗黑界的龙骑士 暗黑之剑")!.FusionMaterials);
         Assert.Equal(new[] { "X-首领加农", "Y-龙头", "Z-金属履带" }, Db.Value.FindByName("XYZ-神龙炮")!.FusionMaterials);
+    }
+
+    [Fact]
+    public void MythicCards_HaveArtPaths()
+    {
+        var mythics = Db.Value.All.Where(c => c.Set == "MYTHIC").ToList();
+        Assert.NotEmpty(mythics);
+        Assert.All(mythics, c =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(c.Art), $"{c.Name} 缺少 art 字段");
+            string file = Path.Combine(RepoRoot(), "godot", "assets", "cards", Path.GetFileName(c.Art));
+            Assert.True(File.Exists(file), $"{c.Name} 的卡图不存在：{c.Art}");
+        });
+    }
+
+    [Fact]
+    public void S2GravekeeperAndSaintElf_AreImported()
+    {
+        var elf = Db.Value.FindByName("圣精灵")!;
+        Assert.Equal(CardType.Minion, elf.Type);
+        Assert.Equal(Rarity.Rare, elf.Rarity);
+        Assert.Equal(1, elf.Cost);
+        Assert.Equal(1, elf.Attack);
+        Assert.Equal(3, elf.Health);
+        Assert.Empty(elf.Tribes);
+        Assert.Contains(Trigger.OnAnyMinionHealed, elf.Effects[0].Trigger);
+
+        var apostle = Db.Value.FindByName("守墓的使徒")!;
+        Assert.Equal(2, apostle.Cost);
+        Assert.Equal(1, apostle.Attack);
+        Assert.Equal(1, apostle.Health);
+        Assert.Equal(new[] { "Spellcaster" }, apostle.Tribes);
+        Assert.Contains(Trigger.Deathrattle, apostle.Effects[0].Trigger);
+
+        var medium = Db.Value.FindByName("守墓的灵术师")!;
+        Assert.Equal(3, medium.Cost);
+        Assert.Equal(2, medium.Attack);
+        Assert.Equal(4, medium.Health);
+        Assert.Equal(new[] { "Spellcaster" }, medium.Tribes);
+        Assert.Contains(Trigger.OnFusionSummon, medium.Effects[0].Trigger);
+
+        var maiden = Db.Value.FindByName("守墓的巫女")!;
+        Assert.Equal(4, maiden.Cost);
+        Assert.Equal(1, maiden.Attack);
+        Assert.Equal(5, maiden.Health);
+        Assert.Equal(new[] { "Spellcaster" }, maiden.Tribes);
+        Assert.Contains(Trigger.Aura, maiden.Effects[0].Trigger);
+        var auraBuff = maiden.Effects[0].Actions[0];
+        Assert.Equal(ActionOp.Buff, auraBuff.Op);
+        Assert.Equal(1, auraBuff.Atk);
+        Assert.Equal(2, auraBuff.Hp);
+        Assert.Equal(Scope.Friendly, auraBuff.Scope);
+        Assert.True(auraBuff.Filter!.ExcludeSelf);
     }
 
     [Fact]

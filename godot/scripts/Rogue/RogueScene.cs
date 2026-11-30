@@ -471,20 +471,22 @@ public partial class RogueScene : Control
             Size = new Vector2I(1280, 620),
             TransparentBg = true,
             OwnWorld3D = true,
-            Msaa3D = Viewport.Msaa.Msaa4X,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
         };
+        GameApp.ApplyRenderSettingsToViewport(svp);
         _packViewportWrap.AddChild(svp);
 
-        // 摄影棚环境与三点高光照明，让 3D 铝箔补充包的鼓胀曲面与金属锯齿封边熠熠生辉
+        // 摄影棚环境与三点高光照明：二次元保色模式下使用 Linear 色调映射，保留补充包浓郁发色与金属铝箔高光
         var env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
             BackgroundColor = new Color(0.05f, 0.08f, 0.14f, 0f),
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
             AmbientLightColor = new Color("DCE8FF"),
-            AmbientLightEnergy = 0.65f,
-            TonemapMode = Godot.Environment.ToneMapper.Filmic,
+            AmbientLightEnergy = StudioMaterials.UseAnimeShader ? 0.50f : 0.65f,
+            TonemapMode = StudioMaterials.UseAnimeShader
+                ? Godot.Environment.ToneMapper.Linear
+                : Godot.Environment.ToneMapper.Filmic,
         };
         svp.AddChild(new WorldEnvironment { Environment = env });
 
@@ -495,23 +497,24 @@ public partial class RogueScene : Control
             Position = new Vector3(0f, 0.05f, 6.1f),
             Current = true,
         });
+        bool animePack = StudioMaterials.UseAnimeShader;
         svp.AddChild(new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-26f, -34f, 0f),
-            LightEnergy = 1.65f,
+            LightEnergy = animePack ? 0.92f : 1.65f,
             LightColor = new Color("FFFDF6"),
         });
         svp.AddChild(new DirectionalLight3D
         {
             RotationDegrees = new Vector3(18f, 48f, 0f),
-            LightEnergy = 0.90f,
+            LightEnergy = animePack ? 0.34f : 0.90f,
             LightColor = accent.Lightened(0.35f),
         });
         svp.AddChild(new OmniLight3D
         {
-            Position = new Vector3(0f, -1.6f, 2.8f),
-            LightColor = StudioMaterials.PopYellow,
-            LightEnergy = 0.75f,
+            Position = animePack ? new Vector3(1.6f, 1.8f, 2.6f) : new Vector3(0f, -1.6f, 2.8f),
+            LightColor = animePack ? new Color("FFF5D6") : StudioMaterials.PopYellow,
+            LightEnergy = animePack ? 0.26f : 0.75f,
             OmniRange = 9f,
         });
 

@@ -28,6 +28,16 @@ public static class StudioMaterials
     public static readonly Color RarityLegendary = new("FFB800");
     public static readonly Color RarityMythic = new("FF3377");
 
+    /// <summary>全局二次元保色光感方案开关（默认开启；可在系统设置实时切回原版 PBR 对比）。</summary>
+    public static bool UseAnimeShader { get; set; } = true;
+    /// <summary>全局各向异性过滤开关（默认开启 16x；关闭时退回普通 Trilinear Mipmap 便于设置内肉眼对比）。</summary>
+    public static bool AnisotropyEnabled { get; set; } = true;
+
+    public static BaseMaterial3D.TextureFilterEnum CurrentTextureFilter =>
+        AnisotropyEnabled
+            ? BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
+            : BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
+
     public static Color GetRarityColor(Rarity rarity) => rarity switch
     {
         Rarity.Rare => RarityRare,
@@ -53,6 +63,14 @@ public static class StudioMaterials
     private static StandardMaterial3D? _crystalBezelMat;
     private static StandardMaterial3D? _clearFaceNoRefract;
     private static StandardMaterial3D? _clearFaceRefract;
+    private static ShaderMaterial? _animeClearFaceMat;
+    private static Shader? _animePrintShaderAniso;
+    private static Shader? _animePrintShaderLinear;
+    private static Shader? _animePrintAlphaShaderAniso;
+    private static Shader? _animePrintAlphaShaderLinear;
+    private static Shader? _foilPackShaderAniso;
+    private static Shader? _foilPackShaderLinear;
+    private static Shader? _acrylicGlazeShader;
     private static StandardMaterial3D? _echoBlueFaceNoRefract;
     private static StandardMaterial3D? _echoBlueFaceRefract;
     private static StandardMaterial3D? _echoBlueEdge;
@@ -114,15 +132,50 @@ public static class StudioMaterials
         return _mythicPlaceholderTex;
     }
 
-    public static StandardMaterial3D CreateClearAcrylicFace(bool enableRefraction, int renderPriority = 1)
+    /// <summary>切换卡牌光影材质方案或各向异性过滤时清理材质缓存，确保实时生效。</summary>
+    public static void InvalidateRenderModeCaches()
     {
+        _clearFaceNoRefract = null;
+        _clearFaceRefract = null;
+        _animeClearFaceMat = null;
+        _playmatMaterial = null;
+        CardBackCache.Clear();
+    }
+
+    public static Material CreateClearAcrylicFace(bool enableRefraction, int renderPriority = 1)
+    {
+        if (UseAnimeShader)
+        {
+            if (renderPriority == 1 && _animeClearFaceMat != null)
+                return _animeClearFaceMat;
+
+            // 二次元保色透明亚克力壳：正视中心完全透明（绝不在暗部罩灰白反光膜），仅在极斜视角边缘呈现通透晶莹折光
+            _acrylicGlazeShader ??= new Shader
+            {
+                Code = @"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_back, unshaded;
+
+void fragment() {
+    float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+    float fresnel = pow(1.0 - ndv, 4.6);
+    ALBEDO = vec3(0.94, 0.98, 1.0);
+    ALPHA = fresnel * 0.12;
+}
+",
+            };
+            var sm = new ShaderMaterial { Shader = _acrylicGlazeShader, RenderPriority = renderPriority };
+            if (renderPriority == 1) _animeClearFaceMat = sm;
+            return sm;
+        }
+
         if (renderPriority == 1)
         {
             if (enableRefraction && _clearFaceRefract != null) return _clearFaceRefract;
             if (!enableRefraction && _clearFaceNoRefract != null) return _clearFaceNoRefract;
         }
 
-        // 柔和亚克力高光：显著降低反光刺眼感与对比度过冲，还原插画自然层次
+        // 原版 PBR 亚克力表层（保留供系统设置实时对比）
         var mat = new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
@@ -421,41 +474,179 @@ public static class StudioMaterials
         return (_frostOverlayMat, _iceCrystalMat);
     }
 
-    public static StandardMaterial3D CreateSquareArtMaterial(
+    private static Shader GetAnimePrintShader(bool translucent, bool aniso)
+    {
+        string filterHint = aniso ? "filter_linear_mipmap_anisotropic" : "filter_linear_mipmap";
+        string depthMode = translucent ? "depth_draw_never" : "depth_draw_opaque";
+        string code = $@"
+shader_type spatial;
+render_mode blend_mix, {depthMode}, cull_back, ambient_light_disabled;
+
+uniform sampler2D art_tex : source_color, {filterHint}, repeat_disable;
+uniform vec4 tint_color : source_color = vec4(1.0);
+uniform vec2 uv_scale = vec2(1.0, 1.0);
+uniform vec2 uv_offset = vec2(0.0, 0.0);
+uniform float alpha_val = 1.0;
+
+void fragment() {{
+    vec2 uv = UV * uv_scale + uv_offset;
+    vec4 tex = texture(art_tex, uv);
+    // 二次元保色：纯黑暗部绝不发灰，微幅饱和度保持让线稿与二次元色彩在 3D 场景里通透明艳
+    vec3 col = tex.rgb * tint_color.rgb;
+    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    col = clamp(mix(vec3(luma), col, 1.08), vec3(0.0), vec3(1.0));
+    float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+    float edge_sheen = pow(1.0 - ndv, 5.0) * 0.04;
+    ALBEDO = col;
+    EMISSION = col * 0.78 + vec3(edge_sheen) * (0.20 + 0.80 * max(max(col.r, col.g), col.b));
+    ALPHA = tex.a * alpha_val;
+}}
+
+void light() {{
+    // 柔顺定向 3D 受光（乘算 ALBEDO 锁定纯黑永不泛灰，总量控在 ~1.0 绝不过曝）+ 克制亚克力镜面丝光
+    float ndl = dot(NORMAL, LIGHT);
+    float wrap = smoothstep(-0.30, 0.90, ndl);
+    DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * (0.28 * wrap * ATTENUATION);
+
+    vec3 H = normalize(LIGHT + VIEW);
+    float ndh = max(dot(NORMAL, H), 0.0);
+    float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+    float spec_mask = 0.28 + 0.72 * pow(1.0 - ndv, 2.0);
+    float spec = pow(ndh, 128.0) * 0.11 * spec_mask * ATTENUATION;
+    vec3 spec_tint = mix(vec3(0.45), ALBEDO * 0.75 + vec3(0.35), 0.70);
+    SPECULAR_LIGHT += LIGHT_COLOR * spec_tint * spec;
+}}
+";
+        if (translucent)
+            return aniso
+                ? (_animePrintAlphaShaderAniso ??= new Shader { Code = code })
+                : (_animePrintAlphaShaderLinear ??= new Shader { Code = code });
+        return aniso
+            ? (_animePrintShaderAniso ??= new Shader { Code = code })
+            : (_animePrintShaderLinear ??= new Shader { Code = code });
+    }
+
+    private static Shader GetFoilPackShader(bool aniso)
+    {
+        string filterHint = aniso ? "filter_linear_mipmap_anisotropic" : "filter_linear_mipmap";
+        string code = $@"
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, ambient_light_disabled;
+
+uniform sampler2D cover_tex : source_color, {filterHint}, repeat_disable;
+uniform vec4 accent_color : source_color = vec4(0.0, 0.85, 1.0, 1.0);
+
+void fragment() {{
+    vec4 tex = texture(cover_tex, UV);
+    vec3 col = tex.rgb;
+    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    col = clamp(mix(vec3(luma), col, 1.08), vec3(0.0), vec3(1.0));
+    // 保持二次元补充包封面浓郁发色与深邃黑线，同时在鼓胀边缘引入细腻的金属铝箔边光
+    float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+    float rim = pow(1.0 - ndv, 3.6);
+    ALBEDO = col;
+    EMISSION = col * 0.62 + accent_color.rgb * rim * 0.13;
+}}
+
+void light() {{
+    // 鼓胀铝箔袋 3D 立体曲面受光梯度 + 纤细精致的铝箔光泽扫光带（不发灰、不过曝）
+    float ndl = dot(NORMAL, LIGHT);
+    float wrap = smoothstep(-0.30, 0.88, ndl);
+    DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * (0.34 * wrap * ATTENUATION);
+
+    vec3 H = normalize(LIGHT + VIEW);
+    float ndh = max(dot(NORMAL, H), 0.0);
+    float broad_foil = pow(ndh, 36.0) * 0.13 * ATTENUATION;
+    float sharp_glint = pow(ndh, 112.0) * 0.22 * ATTENUATION;
+    vec3 foil_col = mix(vec3(0.92), ALBEDO * 0.65 + accent_color.rgb * 0.45, 0.48);
+    SPECULAR_LIGHT += LIGHT_COLOR * (foil_col * broad_foil + vec3(0.95) * sharp_glint);
+}}
+";
+        return aniso
+            ? (_foilPackShaderAniso ??= new Shader { Code = code })
+            : (_foilPackShaderLinear ??= new Shader { Code = code });
+    }
+
+    /// <summary>3D 补充包封面材质（默认使用二次元保色金属铝箔着色器，可在设置中切回原版 PBR 对比）。</summary>
+    public static Material CreateBoosterPackFrontMaterial(Texture2D? coverTex, Color accentColor)
+    {
+        if (UseAnimeShader && coverTex != null)
+        {
+            var sm = new ShaderMaterial { Shader = GetFoilPackShader(AnisotropyEnabled) };
+            sm.SetShaderParameter("cover_tex", coverTex);
+            sm.SetShaderParameter("accent_color", accentColor);
+            return sm;
+        }
+
+        return new StandardMaterial3D
+        {
+            AlbedoTexture = coverTex,
+            AlbedoColor = coverTex != null ? Colors.White : accentColor.Darkened(0.2f),
+            TextureFilter = CurrentTextureFilter,
+            Metallic = 0.24f,
+            MetallicSpecular = 0.85f,
+            Roughness = 0.16f,
+            ClearcoatEnabled = true,
+            Clearcoat = 0.92f,
+            ClearcoatRoughness = 0.08f,
+        };
+    }
+
+    public static Material CreateSquareArtMaterial(
         Texture2D? art,
         Color fallbackColor,
         Color? tint = null,
         float alpha = 1.0f,
         int renderPriority = 0)
     {
-        Color baseTint = art != null ? (tint ?? new Color(0.95f, 0.95f, 0.96f)) : fallbackColor;
-        var mat = new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            AlbedoColor = new Color(baseTint.R, baseTint.G, baseTint.B, alpha),
-            AlbedoTexture = art,
-            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-            CullMode = BaseMaterial3D.CullModeEnum.Back,
-            RenderPriority = renderPriority,
-        };
-        if (alpha < 0.999f)
-            mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+        Vector2 uvScale = Vector2.One;
+        Vector2 uvOffset = Vector2.Zero;
         if (art != null && art.GetHeight() > 0 && art.GetWidth() != art.GetHeight())
         {
             float texAspect = (float)art.GetWidth() / art.GetHeight();
             if (texAspect > 1f)
             {
                 float sx = 1f / texAspect;
-                mat.Uv1Scale = new Vector3(sx, 1f, 1f);
-                mat.Uv1Offset = new Vector3((1f - sx) * 0.5f, 0f, 0f);
+                uvScale = new Vector2(sx, 1f);
+                uvOffset = new Vector2((1f - sx) * 0.5f, 0f);
             }
             else
             {
                 float sy = texAspect;
-                mat.Uv1Scale = new Vector3(1f, sy, 1f);
-                mat.Uv1Offset = new Vector3(0f, (1f - sy) * 0.5f, 0f);
+                uvScale = new Vector2(1f, sy);
+                uvOffset = new Vector2(0f, (1f - sy) * 0.5f);
             }
         }
+
+        if (UseAnimeShader && art != null)
+        {
+            var sm = new ShaderMaterial
+            {
+                Shader = GetAnimePrintShader(translucent: alpha < 0.999f, aniso: AnisotropyEnabled),
+                RenderPriority = renderPriority,
+            };
+            sm.SetShaderParameter("art_tex", art);
+            sm.SetShaderParameter("tint_color", tint ?? Colors.White);
+            sm.SetShaderParameter("uv_scale", uvScale);
+            sm.SetShaderParameter("uv_offset", uvOffset);
+            sm.SetShaderParameter("alpha_val", alpha);
+            return sm;
+        }
+
+        Color baseTint = art != null ? (tint ?? new Color(0.95f, 0.95f, 0.96f)) : fallbackColor;
+        var mat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            AlbedoColor = new Color(baseTint.R, baseTint.G, baseTint.B, alpha),
+            AlbedoTexture = art,
+            TextureFilter = CurrentTextureFilter,
+            CullMode = BaseMaterial3D.CullModeEnum.Back,
+            RenderPriority = renderPriority,
+        };
+        if (alpha < 0.999f)
+            mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+        mat.Uv1Scale = new Vector3(uvScale.X, uvScale.Y, 1f);
+        mat.Uv1Offset = new Vector3(uvOffset.X, uvOffset.Y, 0f);
         return mat;
     }
 
@@ -512,7 +703,7 @@ public static class StudioMaterials
         var mat = new StandardMaterial3D
         {
             AlbedoTexture = backTex,
-            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+            TextureFilter = CurrentTextureFilter,
             Metallic = 0.18f,
             Roughness = 0.30f,
             EmissionEnabled = true,
@@ -608,7 +799,7 @@ public static class StudioMaterials
         _playmatMaterial = new StandardMaterial3D
         {
             AlbedoTexture = ImageTexture.CreateFromImage(img),
-            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+            TextureFilter = CurrentTextureFilter,
             Roughness = 0.50f,
             MetallicSpecular = 0.20f,
             ClearcoatEnabled = false,
@@ -694,6 +885,30 @@ public static class StudioMaterials
             };
         }
 
+        if (UseAnimeShader)
+        {
+            // 二次元保色模式：Linear 色调映射 + 关闭拉灰暗部的 Contrast 压制，让卡图纯黑深邃、二次元发色鲜活，
+            // 同时保持柔和摄影棚环境光与真实 3D 金属/亚克力质感。
+            return new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.Color,
+                BackgroundColor = StudioBackdrop,
+                Sky = _cachedStudioSky,
+                AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+                AmbientLightSkyContribution = 0.74f,
+                AmbientLightEnergy = 0.62f,
+                ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
+                TonemapMode = Godot.Environment.ToneMapper.Linear,
+                TonemapExposure = 1.00f,
+                AdjustmentEnabled = false,
+                SsaoEnabled = tier == QualityTier.High && !OS.HasFeature("mobile"),
+                SsaoRadius = 0.32f,
+                SsaoIntensity = 0.85f,
+                SsrEnabled = false,
+                GlowEnabled = false,
+            };
+        }
+
         return new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
@@ -703,7 +918,7 @@ public static class StudioMaterials
             AmbientLightSkyContribution = 0.78f,
             AmbientLightEnergy = 0.68f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-            // 改用柔和 Filmic 曲线并适当回落对比度，在保持明亮清爽摄影棚桌面的同时避免卡图对比度过冲
+            // 原版 Filmic + 低对比度方案（供系统设置实时对比）
             TonemapMode = Godot.Environment.ToneMapper.Filmic,
             TonemapExposure = 1.08f,
             TonemapWhite = 2.2f,

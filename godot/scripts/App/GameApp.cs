@@ -12,9 +12,16 @@ using Godot;
 
 namespace AnimeCardsGame.App;
 
+public enum MsaaLevel { Off, Msaa2x, Msaa4x }
+public enum AnisotropyLevel { Off, X4, X8, X16 }
+public enum CardVisualMode { AnimeStudio, LegacyPbr }
+
 public sealed class UserSaveData
 {
     public QualityTier Quality { get; set; } = OS.HasFeature("mobile") ? QualityTier.Medium : QualityTier.High;
+    public MsaaLevel Msaa { get; set; } = MsaaLevel.Msaa4x;
+    public AnisotropyLevel Anisotropy { get; set; } = AnisotropyLevel.X16;
+    public CardVisualMode VisualMode { get; set; } = CardVisualMode.AnimeStudio;
     public float AnimSpeed { get; set; } = 1.0f;
     public bool SfxMuted { get; set; } = false;
     public int SelectedDeckIndex { get; set; } = 0;
@@ -159,10 +166,70 @@ public static class GameApp
     public static void PersistSave()
     {
         if (_save == null) return;
+        SyncRenderGlobals();
         using var file = FileAccess.Open(SavePath, FileAccess.ModeFlags.Write);
         if (file != null)
             file.StoreString(JsonSerializer.Serialize(_save, SaveJsonOpts));
     }
+
+    /// <summary>同步全局材质风格/各向异性过滤状态，并将 MSAA 与过滤级别实时应用到指定视口。</summary>
+    public static void SyncRenderGlobals()
+    {
+        var s = Save;
+        string? envMode = System.Environment.GetEnvironmentVariable("CAPTURE_VISUAL_MODE");
+        CardVisualMode effectiveMode = !string.IsNullOrEmpty(envMode) && Enum.TryParse<CardVisualMode>(envMode, true, out var parsed)
+            ? parsed
+            : s.VisualMode;
+        StudioMaterials.UseAnimeShader = effectiveMode == CardVisualMode.AnimeStudio;
+        StudioMaterials.AnisotropyEnabled = s.Anisotropy != AnisotropyLevel.Off;
+    }
+
+    public static void ApplyRenderSettingsToViewport(Viewport? vp)
+    {
+        SyncRenderGlobals();
+        if (vp == null) return;
+        var s = Save;
+        vp.Msaa3D = s.Msaa switch
+        {
+            MsaaLevel.Msaa4x => Viewport.Msaa.Msaa4X,
+            MsaaLevel.Msaa2x => Viewport.Msaa.Msaa2X,
+            _ => Viewport.Msaa.Disabled,
+        };
+        // 纯 3D SubViewport（如卡包开包视口）不开启 2D MSAA，消除引擎性能警告
+        vp.Msaa2D = vp is SubViewport ? Viewport.Msaa.Disabled : vp.Msaa3D;
+        // 开启 MSAA 时关闭会糊化二次元线条的 FXAA，仅在关闭 MSAA 且非低画质时才退回 FXAA
+        vp.ScreenSpaceAA = s.Msaa == MsaaLevel.Off && s.Quality != QualityTier.Low
+            ? Viewport.ScreenSpaceAAEnum.Fxaa
+            : Viewport.ScreenSpaceAAEnum.Disabled;
+        vp.AnisotropicFilteringLevel = s.Anisotropy switch
+        {
+            AnisotropyLevel.X16 => Viewport.AnisotropicFiltering.Anisotropy16X,
+            AnisotropyLevel.X8 => Viewport.AnisotropicFiltering.Anisotropy8X,
+            AnisotropyLevel.X4 => Viewport.AnisotropicFiltering.Anisotropy4X,
+            _ => Viewport.AnisotropicFiltering.Disabled,
+        };
+    }
+
+    public static string FormatMsaaLabel(MsaaLevel m) => m switch
+    {
+        MsaaLevel.Msaa4x => "MSAA 4x",
+        MsaaLevel.Msaa2x => "MSAA 2x",
+        _ => "关闭",
+    };
+
+    public static string FormatAnisotropyLabel(AnisotropyLevel a) => a switch
+    {
+        AnisotropyLevel.X16 => "16x",
+        AnisotropyLevel.X8 => "8x",
+        AnisotropyLevel.X4 => "4x",
+        _ => "关闭",
+    };
+
+    public static string FormatVisualModeLabel(CardVisualMode v) => v switch
+    {
+        CardVisualMode.AnimeStudio => "二次元保色",
+        _ => "原版 PBR",
+    };
 
     public static CardDatabase LoadDatabase()
     {

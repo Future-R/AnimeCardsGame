@@ -310,7 +310,7 @@ public class RogueModeTests
         eng2.Apply(st2, new PlayCardCmd(0, reborn.Id));
         Assert.Equal(2, st2.Players[0].MinionSlots.Count(id => id != 0));
         foreach (int mid in st2.Players[0].MinionSlots.Where(id => id != 0))
-            Assert.True(eng2.HasKeyword(st2, st2.GetEntity(mid), KeywordFlags.Rush));
+            Assert.True(eng2.HasKeyword(st2, st2.GetEntity(mid), KeywordFlags.Charge));
 
         var charity = GiveHand(eng2, st2, 0, "神·天使的施舍");
         eng2.Apply(st2, new PlayCardCmd(0, charity.Id));

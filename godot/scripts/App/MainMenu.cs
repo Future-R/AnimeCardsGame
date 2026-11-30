@@ -10,7 +10,11 @@ namespace AnimeCardsGame.App;
 public partial class MainMenu : Control
 {
     private Button _deckSelectBtn = null!;
+    private Control _settingsOverlay = null!;
     private Button _qualityBtn = null!;
+    private Button _msaaBtn = null!;
+    private Button _anisoBtn = null!;
+    private Button _visualModeBtn = null!;
     private Button _speedBtn = null!;
     private Button _sfxBtn = null!;
     private string? _capturePath;
@@ -22,8 +26,13 @@ public partial class MainMenu : Control
     {
         // 清理旧占位 Label，采用程序化波普展柜主视觉
         if (HasNode("Title")) GetNode("Title").QueueFree();
+        GameApp.ApplyRenderSettingsToViewport(GetViewport());
 
         BuildMenuUi();
+        BuildSettingsOverlay();
+
+        string? capMode = System.Environment.GetEnvironmentVariable("MENU_CAPTURE_MODE");
+        if (capMode == "settings") _settingsOverlay.Visible = true;
 
         string? envCap = System.Environment.GetEnvironmentVariable("MENU_CAPTURE");
         if (!string.IsNullOrEmpty(envCap))
@@ -36,7 +45,10 @@ public partial class MainMenu : Control
     public override void _Notification(int what)
     {
         if (what == NotificationWMGoBackRequest)
+        {
+            if (_settingsOverlay.Visible) { _settingsOverlay.Visible = false; return; }
             GetTree().Quit();
+        }
     }
 
     public override void _Process(double delta)
@@ -147,26 +159,126 @@ public partial class MainMenu : Control
         lookDevBtn.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/lookdev/LookDev.tscn");
         vbox.AddChild(lookDevBtn);
 
-        // 底部设置行：画质 & 动画速度
-        var settingsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        settingsRow.AddThemeConstantOverride("separation", 16);
-        vbox.AddChild(settingsRow);
+        // 底部系统设置入口（展开抗锯齿 MSAA、各向异性过滤、卡牌光影材质、画质、倍速与音效）
+        var settingsBtn = MakePopActionBtn("⚙ 系统设置（抗锯齿 / 各向异性 / 材质对比）", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 54f, fontSize: 21);
+        settingsBtn.Pressed += () =>
+        {
+            SoundManager.Play(this, SfxId.UiClick);
+            RefreshLabels();
+            _settingsOverlay.Visible = true;
+        };
+        vbox.AddChild(settingsBtn);
+    }
 
-        _qualityBtn = MakePopActionBtn("", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 22);
+    private void BuildSettingsOverlay()
+    {
+        _settingsOverlay = new ColorRect
+        {
+            Color = new Color(0.05f, 0.07f, 0.12f, 0.78f),
+            AnchorRight = 1f,
+            AnchorBottom = 1f,
+            Visible = false,
+        };
+        AddChild(_settingsOverlay);
+
+        var panel = new PanelContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
+            OffsetLeft = -380f, OffsetRight = 380f, OffsetTop = -195f, OffsetBottom = 195f,
+        };
+        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = Colors.White,
+            BorderColor = StudioMaterials.InkBlack,
+            BorderWidthLeft = 5, BorderWidthRight = 5, BorderWidthTop = 5, BorderWidthBottom = 5,
+            CornerRadiusTopLeft = 22, CornerRadiusTopRight = 22,
+            CornerRadiusBottomLeft = 22, CornerRadiusBottomRight = 22,
+            ContentMarginLeft = 34, ContentMarginRight = 34, ContentMarginTop = 28, ContentMarginBottom = 28,
+        });
+        _settingsOverlay.AddChild(panel);
+
+        var vbox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        vbox.AddThemeConstantOverride("separation", 14);
+        panel.AddChild(vbox);
+
+        var head = new Label { Text = "系统设置", HorizontalAlignment = HorizontalAlignment.Center };
+        head.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+        head.AddThemeFontSizeOverride("font_size", 32);
+        head.AddThemeColorOverride("font_color", StudioMaterials.InkBlack);
+        vbox.AddChild(head);
+
+        var row1 = new HBoxContainer();
+        row1.AddThemeConstantOverride("separation", 12);
+        vbox.AddChild(row1);
+
+        _msaaBtn = MakePopActionBtn("", new Color("EFF6FF"), StudioMaterials.InkBlack, StudioMaterials.TeamACyan, height: 54f, fontSize: 21);
+        _msaaBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _msaaBtn.Pressed += CycleMsaa;
+        row1.AddChild(_msaaBtn);
+
+        _anisoBtn = MakePopActionBtn("", new Color("EFF6FF"), StudioMaterials.InkBlack, StudioMaterials.TeamACyan, height: 54f, fontSize: 21);
+        _anisoBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _anisoBtn.Pressed += CycleAnisotropy;
+        row1.AddChild(_anisoBtn);
+
+        _visualModeBtn = MakePopActionBtn("", new Color("FDF2F8"), StudioMaterials.InkBlack, StudioMaterials.TeamBMagenta, height: 56f, fontSize: 22);
+        _visualModeBtn.Pressed += ToggleVisualMode;
+        vbox.AddChild(_visualModeBtn);
+
+        var row2 = new HBoxContainer();
+        row2.AddThemeConstantOverride("separation", 12);
+        vbox.AddChild(row2);
+
+        _qualityBtn = MakePopActionBtn("", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 20);
         _qualityBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _qualityBtn.Pressed += CycleQuality;
-        settingsRow.AddChild(_qualityBtn);
+        row2.AddChild(_qualityBtn);
 
-        _speedBtn = MakePopActionBtn("", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 21);
+        _speedBtn = MakePopActionBtn("", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 20);
         _speedBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _speedBtn.Pressed += CycleSpeed;
-        settingsRow.AddChild(_speedBtn);
+        row2.AddChild(_speedBtn);
 
-        _sfxBtn = MakePopActionBtn("", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 21);
+        _sfxBtn = MakePopActionBtn("", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 20);
         _sfxBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _sfxBtn.Pressed += ToggleSfx;
-        settingsRow.AddChild(_sfxBtn);
+        row2.AddChild(_sfxBtn);
 
+        var closeBtn = MakePopActionBtn("完成并返回", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 54f, fontSize: 23);
+        closeBtn.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); _settingsOverlay.Visible = false; };
+        vbox.AddChild(closeBtn);
+
+        RefreshLabels();
+    }
+
+    private void CycleMsaa()
+    {
+        var save = GameApp.Save;
+        save.Msaa = (MsaaLevel)(((int)save.Msaa + 1) % 3);
+        GameApp.PersistSave();
+        GameApp.ApplyRenderSettingsToViewport(GetViewport());
+        SoundManager.Play(this, SfxId.UiClick);
+        RefreshLabels();
+    }
+
+    private void CycleAnisotropy()
+    {
+        var save = GameApp.Save;
+        save.Anisotropy = (AnisotropyLevel)(((int)save.Anisotropy + 1) % 4);
+        GameApp.PersistSave();
+        GameApp.ApplyRenderSettingsToViewport(GetViewport());
+        StudioMaterials.InvalidateRenderModeCaches();
+        SoundManager.Play(this, SfxId.UiClick);
+        RefreshLabels();
+    }
+
+    private void ToggleVisualMode()
+    {
+        var save = GameApp.Save;
+        save.VisualMode = save.VisualMode == CardVisualMode.AnimeStudio ? CardVisualMode.LegacyPbr : CardVisualMode.AnimeStudio;
+        GameApp.PersistSave();
+        StudioMaterials.InvalidateRenderModeCaches();
+        SoundManager.Play(this, SfxId.UiClick);
         RefreshLabels();
     }
 
@@ -223,6 +335,9 @@ public partial class MainMenu : Control
             _ => "低",
         };
         _qualityBtn.Text = $"画质：{qName}";
+        _msaaBtn.Text = $"抗锯齿：{GameApp.FormatMsaaLabel(GameApp.Save.Msaa)}";
+        _anisoBtn.Text = $"各向异性：{GameApp.FormatAnisotropyLabel(GameApp.Save.Anisotropy)}";
+        _visualModeBtn.Text = $"卡牌光影材质：{GameApp.FormatVisualModeLabel(GameApp.Save.VisualMode)}";
         _speedBtn.Text = $"动效：{GameApp.Save.AnimSpeed:0.#}x";
         _sfxBtn.Text = GameApp.Save.SfxMuted ? "音效：关" : "音效：开";
     }

@@ -287,14 +287,7 @@ public partial class LookDevScene : Node3D
         }
 
         _keyLight.ShadowEnabled = tier != QualityTier.Low;
-        var vp = GetViewport();
-        vp.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa;
-        vp.Msaa3D = tier switch
-        {
-            QualityTier.High => Viewport.Msaa.Msaa2X,
-            QualityTier.Medium => Viewport.Msaa.Msaa2X,
-            _ => Viewport.Msaa.Disabled,
-        };
+        GameApp.ApplyRenderSettingsToViewport(GetViewport());
 
         RebuildActors(enableRefraction: tier == QualityTier.High);
         _probe.UpdateMode = ReflectionProbe.UpdateModeEnum.Once;

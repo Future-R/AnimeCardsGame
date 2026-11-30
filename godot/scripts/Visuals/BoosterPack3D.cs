@@ -128,18 +128,8 @@ public sealed partial class BoosterPack3D : Node3D
         float tearY = PackHeight * TearLineRatio;
         float halfH = PackHeight * 0.5f;
 
-        // 1. 鼓胀袋身正面（映射 0..0.93 封面区域）
-        var frontMat = new StandardMaterial3D
-        {
-            AlbedoTexture = coverTex,
-            AlbedoColor = coverTex != null ? Colors.White : accentColor.Darkened(0.2f),
-            Metallic = 0.24f,
-            MetallicSpecular = 0.85f,
-            Roughness = 0.16f,
-            ClearcoatEnabled = true,
-            Clearcoat = 0.92f,
-            ClearcoatRoughness = 0.08f,
-        };
+        // 1. 鼓胀袋身正面（映射 0..0.93 封面区域，默认使用二次元保色金属铝箔着色器）
+        var frontMat = StudioMaterials.CreateBoosterPackFrontMaterial(coverTex, accentColor);
         _bodyNode.AddChild(new MeshInstance3D
         {
             Mesh = BuildPouchFaceMesh(PackWidth, -halfH, tearY, +1f, vBottom: 1.0f, vTop: 0.08f),

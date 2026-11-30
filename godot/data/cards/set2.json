@@ -1910,6 +1910,7 @@
   {
     "id": "S2-053",
     "name": "龙战士",
+    "trapProof": true,
     "set": "S2",
     "type": "Minion",
     "rarity": "Rare",
@@ -2137,6 +2138,7 @@
   {
     "id": "S2-059",
     "name": "魔导电子巨人",
+    "costPerEnemyMinion": 1,
     "set": "S2",
     "type": "Minion",
     "rarity": "Common",

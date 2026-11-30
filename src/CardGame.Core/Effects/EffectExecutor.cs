@@ -2226,7 +2226,7 @@ public sealed class EffectExecutor
 
             case "MythicMonsterReborn":
             {
-                // 神·死者苏生：从墓地将随从尽可能召唤，并使其获得突袭。
+                // 神·死者苏生：从墓地将随从尽可能召唤，并使其获得冲锋。
                 var deadMinions = new List<Entity>();
                 for (int s = 0; s < state.Players.Length; s++)
                 {
@@ -2248,7 +2248,7 @@ public sealed class EffectExecutor
                     var minion = deadMinions[i];
                     state.Players[minion.OwnerSeat].Graveyard.Remove(minion.Id);
                     _engine.ApplyZoneTransitionRule(state, minion, Zone.Graveyard, Zone.Board, keepEnchantments: false);
-                    GrantExtraKeywordsEnchantment(state, minion, KeywordFlags.Rush, qa.SourceCardId);
+                    GrantExtraKeywordsEnchantment(state, minion, KeywordFlags.Charge, qa.SourceCardId);
                     PlaceMinionIntoSlot(state, owner, minion, slot, events);
                     OnMinionSummoned(state, minion, events);
                 }

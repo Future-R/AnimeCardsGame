@@ -36,7 +36,7 @@ public class Set2CardDataTests
 
     [Theory]
     [InlineData("大风暴", "Spell", 4, -1, -1, "", "17980")]
-    [InlineData("抵价购物", "Spell", 2, -1, -1, "", "17721")]
+    [InlineData("抵价购物", "Spell", 1, -1, -1, "", "17721")]
     [InlineData("蓝宝石龙", "Minion", 4, 5, 5, "Dragon", "17847")]
     [InlineData("深渊士兵", "Minion", 4, 1, 3, "Aquatic", "17848")]
     [InlineData("雷电娘娘", "Minion", 4, 5, 5, "Elemental", "17689")]

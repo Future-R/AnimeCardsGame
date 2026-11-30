@@ -639,6 +639,252 @@ public static class AcrylicActors
         return root;
     }
 
+    /// <summary>
+    /// 棋盘右侧 3D 立体「结束回合」实体按钮（仿炉石物理按键手感）：
+    /// - 敌方回合：暗灰压下态；
+    /// - 我方回合仍有可执行操作：亮金浮起态；
+    /// - 我方回合无任何可执行操作（无牌可出/技能不可用/无未攻击随从）：按键变为墨绿色并环绕一圈发光呼吸绿环！
+    /// </summary>
+    public static Node3D CreateEndTurnButton3D(EndTurnVisualState state)
+    {
+        var root = new Node3D { Name = "EndTurnButton3D" };
+        AddContactShadow(root, new Vector2(2.65f, 1.22f));
+
+        bool isNoActions = state == EndTurnVisualState.PlayerNoActions;
+        bool isEnemy = state == EndTurnVisualState.EnemyTurn;
+
+        // 1. 底部深墨黑拉丝金属底座槽
+        var housing = new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(2.38f, 1.04f, 0.11f, cornerRadius: 0.46f, bevel: 0.022f, cornerSegments: 8),
+            RotationDegrees = new Vector3(-90f, 0f, 0f),
+            Position = new Vector3(0f, 0.055f, 0f),
+        };
+        housing.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateMatteResin(StudioMaterials.InkBlack, 0.42f));
+        housing.SetSurfaceOverrideMaterial(1, StudioMaterials.CreateAnodizedMetal(
+            isNoActions ? new Color("22C55E") : isEnemy ? new Color("475569") : StudioMaterials.PopYellow,
+            isNoActions ? 0.45f : isEnemy ? 0.03f : 0.22f));
+        root.AddChild(housing);
+
+        // 2. 无可执行操作时：外围亮起一圈清晰醒目的霓虹绿光环（含外层柔光扩散圈，_Process 呼吸脉动）
+        if (isNoActions)
+        {
+            var glowGroup = new Node3D { Name = "EndTurnGreenGlow" };
+            root.AddChild(glowGroup);
+
+            var innerGlowRim = new MeshInstance3D
+            {
+                Mesh = AcrylicSlabMesh.CreateSlotTray(2.60f, 1.24f, rimWidth: 0.14f, height: 0.072f, cornerRadius: 0.55f),
+                Position = new Vector3(0f, 0.075f, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    AlbedoColor = new Color("39FF7A"),
+                },
+            };
+            glowGroup.AddChild(innerGlowRim);
+
+            var outerHalo = new MeshInstance3D
+            {
+                Mesh = AcrylicSlabMesh.CreateSlotTray(2.90f, 1.54f, rimWidth: 0.19f, height: 0.032f, cornerRadius: 0.66f),
+                Position = new Vector3(0f, 0.038f, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    AlbedoColor = new Color(0.14f, 0.96f, 0.44f, 0.58f),
+                },
+            };
+            glowGroup.AddChild(outerHalo);
+        }
+
+        // 3. 立体圆角按钮键帽（敌方回合略微下陷，我方回合弹起；无操作时呈沉稳墨绿色）
+        float capY = isEnemy ? 0.115f : 0.165f;
+        Color capFill = state switch
+        {
+            EndTurnVisualState.PlayerNoActions => new Color("0F5132"), // 浓郁墨绿色
+            EndTurnVisualState.PlayerHasActions => new Color("F5B800"), // 饱满暖金黄
+            _ => new Color("334155"),
+        };
+        Color capEmit = state switch
+        {
+            EndTurnVisualState.PlayerNoActions => new Color("15803D"),
+            EndTurnVisualState.PlayerHasActions => new Color("FFD600"),
+            _ => new Color("1E293B"),
+        };
+        Color capRim = state switch
+        {
+            EndTurnVisualState.PlayerNoActions => new Color("4ADE80"),
+            EndTurnVisualState.PlayerHasActions => new Color("FEF08A"),
+            _ => new Color("64748B"),
+        };
+
+        var capMat = new StandardMaterial3D
+        {
+            AlbedoColor = capFill,
+            Metallic = isEnemy ? 0.18f : 0.16f,
+            Roughness = isEnemy ? 0.46f : 0.24f,
+            ClearcoatEnabled = !isEnemy,
+            Clearcoat = 0.55f,
+            ClearcoatRoughness = 0.18f,
+            EmissionEnabled = !isEnemy,
+            Emission = capEmit,
+            EmissionEnergyMultiplier = isNoActions ? 0.30f : 0.36f,
+        };
+
+        var cap = new MeshInstance3D
+        {
+            Name = "ButtonCap",
+            Mesh = AcrylicSlabMesh.Create(2.08f, 0.78f, 0.12f, cornerRadius: 0.35f, bevel: 0.025f, cornerSegments: 8),
+            RotationDegrees = new Vector3(-90f, 0f, 0f),
+            Position = new Vector3(0f, capY, 0f),
+        };
+        cap.SetSurfaceOverrideMaterial(0, capMat);
+        cap.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(capRim));
+        root.AddChild(cap);
+
+        // 4. 键帽正面高清晰立体中文铭文
+        string labelText = isEnemy ? "敌方回合" : "结束回合";
+        Color textCol = state switch
+        {
+            EndTurnVisualState.PlayerNoActions => new Color("ECFDF5"),
+            EndTurnVisualState.PlayerHasActions => StudioMaterials.InkBlack,
+            _ => new Color("94A3B8"),
+        };
+        var lbl = new Label3D
+        {
+            Text = labelText,
+            Font = HeavyFont,
+            FontSize = 68,
+            PixelSize = 0.0050f,
+            Modulate = textCol,
+            OutlineModulate = StudioMaterials.InkBlack,
+            OutlineSize = state == EndTurnVisualState.PlayerHasActions ? 0 : 12,
+            Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+            NoDepthTest = false,
+            Shaded = false,
+            Position = new Vector3(0f, capY + 0.085f, 0.01f),
+            RotationDegrees = new Vector3(-84f, 0f, 0f),
+            RenderPriority = 12,
+        };
+        root.AddChild(lbl);
+
+        var pseudo = new CardDef
+        {
+            Id = "END_TURN_3D",
+            Name = labelText,
+            Type = CardType.Spell,
+            Text = isEnemy
+                ? "当前为对手回合，请等待对手结束行动。"
+                : isNoActions
+                    ? "当前已无任何可执行操作，点击结束回合。"
+                    : "点击结束你的当前回合（仍存在可执行的出牌、技能或攻击操作）。",
+        };
+        AttachPickArea(root, pseudo, new Vector3(2.60f, 0.65f, 1.30f), new Vector3(0f, 0.18f, 0f), entityId: 0, pickKind: PickTargetKind.EndTurnButton);
+        return root;
+    }
+
+    /// <summary>
+    /// 棋盘 3D 法力水晶托盘（左侧立体切割蓝宝石法力水晶 + 右侧高对比数字牌 + 底部 10 颗实体小水晶槽位）。
+    /// </summary>
+    public static Node3D CreateManaCrystalActor3D(int currentMana, int maxMana, int lockedMana, bool isEnemy)
+    {
+        var root = new Node3D { Name = isEnemy ? "EnemyManaCrystal3D" : "PlayerManaCrystal3D" };
+        float trayW = isEnemy ? 1.88f : 2.38f;
+        float trayD = isEnemy ? 0.82f : 0.96f;
+        AddContactShadow(root, new Vector2(trayW + 0.25f, trayD + 0.25f));
+
+        // 1. 深邃蓝黑斜角亚克力托盘
+        var baseTray = new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(trayW, trayD, 0.10f, cornerRadius: 0.28f, bevel: 0.020f, cornerSegments: 6),
+            RotationDegrees = new Vector3(-90f, 0f, 0f),
+            Position = new Vector3(0f, 0.050f, 0f),
+        };
+        baseTray.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateMatteResin(new Color("0D1628"), 0.36f));
+        baseTray.SetSurfaceOverrideMaterial(1, StudioMaterials.CreateAnodizedMetal(
+            currentMana > 0 ? StudioMaterials.TeamACyan : new Color("475569"),
+            currentMana > 0 ? 0.32f : 0.04f));
+        root.AddChild(baseTray);
+
+        // 2. 左侧立体多面体切割蓝宝石主法力水晶
+        float crystalX = -trayW * 0.30f;
+        float crystalZ = isEnemy ? 0f : -0.08f;
+        var gemNode = CreateRarityCrystalNode3D(currentMana > 0 ? Rarity.Rare : Rarity.Common, scale: isEnemy ? 1.85f : 2.15f);
+        gemNode.Position = new Vector3(crystalX, 0.16f, crystalZ);
+        gemNode.RotationDegrees = new Vector3(-55f, 0f, 0f);
+        root.AddChild(gemNode);
+
+        // 3. 右侧法力数字（如 6 / 10）
+        string txt = $"{currentMana}/{maxMana}";
+        var numLbl = new Label3D
+        {
+            Text = txt,
+            Font = HeavyFont,
+            FontSize = isEnemy ? 66 : 74,
+            PixelSize = 0.0052f,
+            Modulate = currentMana > 0 ? Colors.White : new Color("94A3B8"),
+            OutlineModulate = StudioMaterials.InkBlack,
+            OutlineSize = 14,
+            Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+            Shaded = false,
+            Position = new Vector3(+trayW * 0.16f, 0.145f, crystalZ + 0.02f),
+            RotationDegrees = new Vector3(-78f, 0f, 0f),
+            RenderPriority = 12,
+        };
+        root.AddChild(numLbl);
+
+        // 4. 我方托盘前缘 10 颗微缩 3D 水晶粒（直观展示可用/已消耗/过载锁定槽位）
+        if (!isEnemy)
+        {
+            var pipMesh = new BoxMesh { Size = new Vector3(0.14f, 0.055f, 0.14f) };
+            var activeMat = StudioMaterials.CreateAnodizedMetal(StudioMaterials.TeamACyan, 0.45f);
+            var spentMat = StudioMaterials.CreateMatteResin(new Color("1E293B"), 0.50f);
+            var lockMat = StudioMaterials.CreateAnodizedMetal(new Color("F59E0B"), 0.35f);
+            var emptyMat = StudioMaterials.CreateMatteResin(new Color("0F172A"), 0.65f);
+
+            const float spanX = 1.96f;
+            int unlockedMax = Math.Max(0, maxMana - lockedMana);
+            for (int i = 0; i < 10; i++)
+            {
+                float px = -spanX * 0.5f + spanX * i / 9f;
+                Material pm = i < currentMana ? activeMat
+                    : i < unlockedMax ? spentMat
+                    : i < maxMana ? lockMat
+                    : emptyMat;
+                root.AddChild(new MeshInstance3D
+                {
+                    Mesh = pipMesh,
+                    Position = new Vector3(px, 0.115f, +0.29f),
+                    RotationDegrees = new Vector3(0f, 45f, 0f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    MaterialOverride = pm,
+                });
+            }
+        }
+
+        if (lockedMana > 0)
+        {
+            var lockRig = new Node3D { Position = new Vector3(+trayW * 0.44f, 0.18f, -trayD * 0.36f), RotationDegrees = new Vector3(-52f, 0f, 0f) };
+            root.AddChild(lockRig);
+            AddPopDiscBadge(lockRig, $"锁{lockedMana}", Vector3.Zero, radius: 0.21f,
+                fillColor: new Color("F59E0B"), textColor: StudioMaterials.InkBlack, outlineColor: StudioMaterials.InkBlack, outlineSize: 0);
+        }
+
+        string lockDesc = lockedMana > 0 ? $"（含过载锁定 {lockedMana} 点）" : "";
+        var pseudo = new CardDef
+        {
+            Id = isEnemy ? "MANA_1" : "MANA_0",
+            Name = isEnemy ? $"敌方法力水晶（{currentMana}/{maxMana}）" : $"我方法力水晶（{currentMana}/{maxMana}）",
+            Type = CardType.Spell,
+            Text = $"当前可用 {currentMana} 点法力，上限 {maxMana} 点{lockDesc}。每回合上限 +1（最高 10 点）并自动回满。",
+        };
+        AttachPickArea(root, pseudo, new Vector3(trayW + 0.15f, 0.45f, trayD + 0.15f), new Vector3(0f, 0.14f, 0f), entityId: isEnemy ? 1 : 0, pickKind: PickTargetKind.DeckInfo);
+        return root;
+    }
+
     public static Node3D CreateTrapTile(CardDef trapCard, Color teamColor, bool showOwnerArt = false, int entityId = 0, bool isHighlightedTarget = false)
     {
         var root = new Node3D { Name = $"Trap_{trapCard.Id}_{entityId}" };
@@ -1387,11 +1633,19 @@ public static class AcrylicActors
     }
 }
 
+public enum EndTurnVisualState
+{
+    EnemyTurn,
+    PlayerHasActions,
+    PlayerNoActions,
+}
+
 public enum PickTargetKind
 {
     BoardEntity,
     HandCard,
     HeroPower,
+    EndTurnButton,
     FriendlyMinionSlot,
     FriendlySpellSlot,
     FriendlyDeckTrade,

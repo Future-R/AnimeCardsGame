@@ -327,6 +327,7 @@ public sealed class GameEngine
         if (HasKeyword(state, e, KeywordFlags.Windfury)) max = Math.Max(max, 2);
         for (int i = 0; i < e.Enchantments.Count; i++)
             if (e.Enchantments[i].MultiStrike > max) max = e.Enchantments[i].MultiStrike;
+        if (GetArtoriaEquipmentCardId(state, e) == "MY-010") max = Math.Max(max, 2); // 彩蛋：湖中剑赋予 2 连击
         if (e.Zone == Zone.Board)
         {
             for (int i = 0; i < e.SupportIds.Count; i++)
@@ -342,6 +343,17 @@ public sealed class GameEngine
 
     public Entity? GetEquipment(GameState state, Entity host) =>
         host.EquipmentId > 0 ? state.TryGetEntity(host.EquipmentId) : null;
+
+    /// <summary>
+    /// 隐藏联动（彩蛋，不写入卡面与提示）：圣骑士 阿尔托莉雅装备石中剑（MY-005）获得守护，
+    /// 装备湖中剑（MY-010）获得 2 连击。返回其装备卡 ID，未满足宿主条件时为 null。
+    /// </summary>
+    private string? GetArtoriaEquipmentCardId(GameState state, Entity e)
+    {
+        if (e.Zone != Zone.Board || e.CardId != "MY-008") return null;
+        var equipment = GetEquipment(state, e);
+        return equipment != null && equipment.Zone == Zone.Attached ? equipment.CardId : null;
+    }
 
     public List<Entity> GetSupports(GameState state, Entity host)
     {
@@ -536,6 +548,9 @@ public sealed class GameEngine
             if (equipment != null && equipment.Zone == Zone.Attached
                 && (equipment.Keywords & flag) != 0) return true;
         }
+
+        // 彩蛋：阿尔托莉雅装备石中剑时获得守护
+        if (flag == KeywordFlags.Taunt && GetArtoriaEquipmentCardId(state, e) == "MY-005") return true;
 
         if (e.Zone == Zone.Board && flag != KeywordFlags.Synergy)
         {

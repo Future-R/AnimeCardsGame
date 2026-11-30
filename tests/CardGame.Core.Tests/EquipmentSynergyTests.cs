@@ -147,6 +147,9 @@ public class EquipmentSynergyTests
         var (engine, state) = Board();
         var support = Put(engine, state, 0, "骑龙", Zone.Board, 0);
         var host = Put(engine, state, 0, "巨斧袭击者", Zone.Board, 1);
+        support.Damage = 2;
+        support.Enchantments.Add(new Enchantment { Id = state.NextEnchantmentId++, AtkDelta = 2, HpDelta = 3, GrantedKeywords = KeywordFlags.DivineShield });
+        support.InheritedCardIds.Add(Db.Value.FindByName("鹰身先知")!.Id);
 
         engine.Apply(state, new AttachSupportCmd(0, support.Id, host.Id));
         Assert.Equal(Zone.Attached, support.Zone);
@@ -155,9 +158,15 @@ public class EquipmentSynergyTests
         Assert.True(engine.HasKeyword(state, host, KeywordFlags.Charge));
         Assert.True(engine.HasIgnoreTaunt(state, host));
 
-        engine.Apply(state, new DetachSupportCmd(0, support.Id));
+        Assert.NotNull(engine.Validate(state, new DetachSupportCmd(0, support.Id, SlotIndex: 1)));
+        var events = engine.Apply(state, new DetachSupportCmd(0, support.Id, SlotIndex: 4));
         Assert.Equal(Zone.Board, support.Zone);
-        Assert.Contains(support.Id, state.Players[0].MinionSlots);
+        Assert.Equal(support.Id, state.Players[0].MinionSlots[4]);
+        Assert.Equal(5, engine.GetAttack(state, support));
+        Assert.Equal(4, engine.GetHealth(state, support));
+        Assert.True(engine.HasKeyword(state, support, KeywordFlags.DivineShield));
+        Assert.Null(state.PendingChoice);
+        Assert.DoesNotContain(events, gameEvent => gameEvent is MinionSummonedEvt);
         Assert.False(engine.HasKeyword(state, host, KeywordFlags.Charge));
     }
 

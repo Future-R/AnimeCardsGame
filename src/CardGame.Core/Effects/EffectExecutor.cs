@@ -2644,15 +2644,14 @@ public sealed class EffectExecutor
         {
             var friendly = ResolveEntities(state, new SelectorDef { Side = Side.Friendly, Zone = ZoneFilter.Deck, Kind = TargetKind.Card }, owner.Seat);
             var enemy = ResolveEntities(state, new SelectorDef { Side = Side.Enemy, Zone = ZoneFilter.Deck, Kind = TargetKind.Card }, owner.Seat);
-            // 时间魔术师允许任一方牌库为空（空方记 0 费）；其它拼点脚本要求双方都有牌
-            if (scriptName != "TimeMagician" && (friendly.Count == 0 || enemy.Count == 0)) return false;
-            var myCard = friendly.Count > 0 ? friendly[state.Rng.NextInt(friendly.Count)] : null;
-            var enemyCard = enemy.Count > 0 ? enemy[state.Rng.NextInt(enemy.Count)] : null;
-            myCost = myCard != null ? _engine.GetCost(state, myCard) : 0;
-            oppCost = enemyCard != null ? _engine.GetCost(state, enemyCard) : 0;
-            won = myCard != null && (enemyCard == null || myCost > oppCost);
-            myCardId = myCard?.CardId;
-            oppCardId = enemyCard?.CardId;
+            if (friendly.Count == 0 || enemy.Count == 0) return false;
+            var myCard = friendly[state.Rng.NextInt(friendly.Count)];
+            var enemyCard = enemy[state.Rng.NextInt(enemy.Count)];
+            myCost = _engine.GetCost(state, myCard);
+            oppCost = _engine.GetCost(state, enemyCard);
+            won = myCost > oppCost;
+            myCardId = myCard.CardId;
+            oppCardId = enemyCard.CardId;
             events.Add(new JoustRevealedEvt(owner.Seat, myCardId, oppCardId, won));
             return true;
         }

@@ -24,11 +24,11 @@ public class Set2NewBatchTests
             .Select(File.ReadAllText), File.ReadAllText(Path.Combine(data, "heroes.json")));
     });
 
-    private static (GameEngine Engine, GameState State) Board(ulong seed = 2024)
+    private static (GameEngine Engine, GameState State) Board(ulong seed = 2024, string hero0 = "H-KAIBA")
     {
         var engine = new GameEngine(Db.Value);
         var filler = Enumerable.Repeat(Db.Value.FindByName("巨斧袭击者")!.Id, 20).ToArray();
-        var state = GameEngine.Create1v1(Db.Value, seed, "H-KAIBA", filler, "H-YUGI", filler);
+        var state = GameEngine.Create1v1(Db.Value, seed, hero0, filler, "H-YUGI", filler);
         engine.Apply(state, new MulliganCmd(0));
         engine.Apply(state, new MulliganCmd(1));
         foreach (var player in state.Players)
@@ -137,6 +137,25 @@ public class Set2NewBatchTests
 
         Assert.Equal(Zone.Graveyard, myMinion.Zone);
         Assert.Equal(Zone.Board, enemyMinion.Zone);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void TimeMagician_WithAnEmptyDeck_DoesNotPauseForStrongLuck(int nonEmptySeat)
+    {
+        var (engine, state) = Board(hero0: "H-JOEY");
+        var enemy = Put(engine, state, 1, "巨斧袭击者", Zone.Board, 0);
+        if (nonEmptySeat >= 0) Put(engine, state, nonEmptySeat, "青眼白龙", Zone.Deck);
+        var magician = Put(engine, state, 0, "时间魔术师");
+        var events = engine.Apply(state, new PlayCardCmd(0, magician.Id, SlotIndex: 0));
+
+        Assert.Equal(Zone.Board, magician.Zone);
+        Assert.Equal(Zone.Board, enemy.Zone);
+        Assert.Null(state.PendingChoice);
+        Assert.DoesNotContain(events, gameEvent => gameEvent is JoustRevealedEvt);
+        Assert.Null(engine.Validate(state, new EndTurnCmd(0)));
     }
 
     [Fact]

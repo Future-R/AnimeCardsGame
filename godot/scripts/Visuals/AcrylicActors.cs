@@ -774,12 +774,7 @@ public static class AcrylicActors
             fillColor: new Color("34D399"), textColor: StudioMaterials.InkBlack,
             outlineColor: StudioMaterials.InkBlack, outlineSize: 5);
 
-        var pseudo = new CardDef
-        {
-            Id = card.Id, Name = card.Name, Type = CardType.Minion, Rarity = card.Rarity,
-            Cost = card.Cost, Attack = card.Attack, Health = card.Health, Text = card.Text, Art = card.Art,
-        };
-        AttachPickArea(root, pseudo, new Vector3(0.78f, 0.48f, 0.66f), new Vector3(0f, 0.16f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        AttachPickArea(root, card, new Vector3(0.78f, 0.57f, 0.66f), new Vector3(0f, 0.24f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
         return root;
     }
 

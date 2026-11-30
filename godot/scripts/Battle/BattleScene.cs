@@ -32,6 +32,8 @@ public partial class BattleScene : Node3D
     private const float EnemyMinionZ = -1.10f;
     private const float PlayerMinionZ = +1.10f;
     private const float PlayerSpellZ = +3.15f;
+    private const float PlayerSupportZ = +2.08f;
+    private const float EnemySupportZ = -0.32f;
 
     private static readonly Vector3 EnemyHeroPos = new(-6.60f, 0.025f, -2.55f);
     private static readonly Vector3 EnemyHeroPowerPos = new(-6.60f, 0.025f, -0.78f);
@@ -148,7 +150,7 @@ public partial class BattleScene : Node3D
     private EvolveWheelControl _evolveWheel = null!;
     private Button _evolvePrimaryBtn = null!;
     private Button _evolveRerollBtn = null!;
-    private string _activeEvolveKey = "";
+    private PendingChoice? _activeEvolveChoice;
     private float _evolveAutoConfirmTimer = -1f;
     private readonly List<Node3D> _windSwirlNodes = new();
 
@@ -195,6 +197,7 @@ public partial class BattleScene : Node3D
     private int _pendingMinionSlot = -1;
     private int _pendingChooseIndex;
     private int _selectedAttackerId;
+    private int _selectedSupportId;
     private bool _selectedHeroPower;
     private bool _useBurstToggle = true;
 
@@ -245,7 +248,7 @@ public partial class BattleScene : Node3D
         _graveyardOverlay.Visible = false;
         _fusionOverlay.Visible = false;
         _evolveOverlay.Visible = false;
-        _activeEvolveKey = "";
+        _activeEvolveChoice = null;
         _evolveAutoConfirmTimer = -1f;
 
         GameEngine engine;
@@ -766,7 +769,8 @@ public partial class BattleScene : Node3D
         if (_fusionOverlay.Visible) { _fusionOverlay.Visible = false; return; }
         if (_graveyardOverlay.Visible) { _graveyardOverlay.Visible = false; return; }
         if (_menuOverlay.Visible) { _menuOverlay.Visible = false; return; }
-        if (_selectedHandCardId > 0 || _selectedAttackerId > 0 || _selectedHeroPower)
+        if (_choiceOverlay.Visible || _evolveOverlay.Visible) return;
+        if (_selectedHandCardId > 0 || _selectedAttackerId > 0 || _selectedSupportId > 0 || _selectedHeroPower)
         {
             ClearSelection();
             RebuildAllVisuals();
@@ -842,6 +846,10 @@ public partial class BattleScene : Node3D
             _animBusyTimer = Math.Max(0f, _animBusyTimer - dt);
             return;
         }
+
+        if (_session.State is { Phase: GamePhase.Main, PendingChoice.Seat: 0 }
+            && !_choiceOverlay.Visible && !_evolveOverlay.Visible)
+            SyncPopupsWithState();
 
         UpdateTurnTimer(dt);
         DriveAiIfNeeded(dt);
@@ -2055,15 +2063,11 @@ public partial class BattleScene : Node3D
 
     private void ConfirmCurrentEvolveChoice(int optionIndex)
     {
-        _evolveAutoConfirmTimer = -1f;
-        if (_session.State.PendingChoice is not { Seat: 0, Kind: ChoiceKind.EvolveWheel }) return;
+        if (_activeEvolveChoice is not { } choice || !TrySubmitPendingChoice(choice, optionIndex)) return;
         SoundManager.Play(this, SfxId.UiClick);
-        if (optionIndex == 0)
-        {
-            _evolveOverlay.Visible = false;
-            _activeEvolveKey = "";
-        }
-        _session.Submit(new ChooseCmd(0, optionIndex));
+        _evolveAutoConfirmTimer = -1f;
+        _evolveOverlay.Visible = false;
+        _activeEvolveChoice = null;
     }
 
     private void BuildMenuOverlay(CanvasLayer hud)
@@ -2265,7 +2269,6 @@ public partial class BattleScene : Node3D
             canAct: heroCanAtk);
         hero0Node.Position = PlayerHeroPos;
         RegisterEntityNode(h0Ent.Id, hero0Node);
-        SpawnAttachmentTokens(st, eng, h0Ent, PlayerHeroPos, StudioMaterials.TeamACyan, refract, isEnemy: false);
 
         bool hp0Usable = !h0Def.HeroPower.Passive && isMyActiveMain && !p0.HeroPowerUsedThisTurn && p0.Mana >= h0Def.HeroPower.Cost
             && eng.GetLegalCommands(st, 0).Any(c => c is HeroPowerCmd);
@@ -2291,7 +2294,6 @@ public partial class BattleScene : Node3D
             currentHp: eng.GetHealth(st, h1Ent), isHighlightedTarget: highlightedTargets.Contains(h1Ent.Id));
         hero1Node.Position = EnemyHeroPos;
         RegisterEntityNode(h1Ent.Id, hero1Node);
-        SpawnAttachmentTokens(st, eng, h1Ent, EnemyHeroPos, StudioMaterials.TeamBMagenta, refract, isEnemy: true);
 
         bool hp1Used = h1Power.Passive ? p1.PassiveUsedThisTurn : p1.HeroPowerUsedThisTurn;
         var hp1Node = AcrylicActors.CreateHeroPowerToken(h1Def, 1, false, hp1Used);
@@ -2319,7 +2321,6 @@ public partial class BattleScene : Node3D
                     multiStrike: eng.GetMaxAttacks(st, mEnt));
                 node.Position = new Vector3(SlotX(slot), 0.025f, EnemyMinionZ);
                 RegisterEntityNode(mEnt.Id, node);
-                SpawnAttachmentTokens(st, eng, mEnt, node.Position, StudioMaterials.TeamBMagenta, refract, isEnemy: true);
             }
 
             int m0Id = p0.MinionSlots[slot];
@@ -2343,7 +2344,6 @@ public partial class BattleScene : Node3D
                     multiStrike: eng.GetMaxAttacks(st, mEnt));
                 node.Position = new Vector3(SlotX(slot), 0.025f, PlayerMinionZ);
                 RegisterEntityNode(mEnt.Id, node);
-                SpawnAttachmentTokens(st, eng, mEnt, node.Position, StudioMaterials.TeamACyan, refract, isEnemy: false);
             }
         }
 
@@ -2394,6 +2394,8 @@ public partial class BattleScene : Node3D
         // 所有装备牌（无论装备给英雄还是随从）统一陈列在对应阵营的后援区槽位，悬停时亮起目标连线
         SpawnBackrowEquipmentTokens(st, eng, seat: 1, StudioMaterials.TeamBMagenta, highlightedTargets);
         SpawnBackrowEquipmentTokens(st, eng, seat: 0, StudioMaterials.TeamACyan, highlightedTargets);
+        SpawnSupportRow(st, eng, seat: 1, StudioMaterials.TeamBMagenta, highlightedTargets);
+        SpawnSupportRow(st, eng, seat: 0, StudioMaterials.TeamACyan, highlightedTargets);
 
         // 右侧双牌库（常驻显示直观余牌数徽章）+ 双可点击墓地托盘（外部不显示文字角标）
         var d1 = AcrylicActors.CreateCardStack(p1.Deck.Count, seat: 1, attachPickArea: true);
@@ -2552,23 +2554,30 @@ public partial class BattleScene : Node3D
             _windSwirlNodes.Add(windGroup);
     }
 
-    /// <summary>在宿主旁生成协同后援小立牌（装备牌已改为统一陈列在后援区）。</summary>
-    private void SpawnAttachmentTokens(GameState st, GameEngine eng, Entity host, Vector3 hostPos, Color teamColor, bool refract, bool isEnemy)
+    /// <summary>协同后援在各阵营随从排的镜头一侧独立展示，避免被随从遮挡。</summary>
+    private void SpawnSupportRow(GameState st, GameEngine eng, int seat, Color teamColor, HashSet<int> highlighted)
     {
-        var highlighted = ComputeHighlightedTargetIds();
-        float scale = host.Zone == Zone.HeroZone ? 0.96f : 0.80f;
-
-        for (int i = 0; i < host.SupportIds.Count; i++)
+        var supports = new List<Entity>();
+        foreach (int hostId in st.Players[seat].MinionSlots)
         {
-            var support = st.TryGetEntity(host.SupportIds[i]);
-            if (support is not { Zone: Zone.Attached, AttachmentKind: AttachmentKind.Support }) continue;
+            if (hostId == 0) continue;
+            supports.AddRange(eng.GetSupports(st, st.GetEntity(hostId)));
+        }
+
+        bool useEnemyGaps = seat == 1 && supports.Count <= 4;
+        float step = useEnemyGaps ? SlotSpacingX : Math.Min(1.35f, 8.8f / Math.Max(1, supports.Count));
+        float scale = Math.Min(1.20f, step / 0.86f);
+        float z = seat == 0 ? PlayerSupportZ : EnemySupportZ;
+        // 敌方后援与两边随从排错列，避免被我方前景随从挡住。
+        float offsetX = useEnemyGaps && supports.Count % 2 != 0 ? SlotSpacingX * 0.5f : 0f;
+        for (int i = 0; i < supports.Count; i++)
+        {
+            var support = supports[i];
             var def = eng.GetCardDef(support.CardId);
             var node = AcrylicActors.CreateSupportToken(def, teamColor, entityId: support.Id,
-                isHighlightedTarget: highlighted.Contains(support.Id));
-            node.Scale = Vector3.One * (scale * 0.92f);
-            node.Position = hostPos + (host.Zone == Zone.HeroZone
-                ? new Vector3(+1.95f + i * 0.16f, 0.02f, -0.62f)
-                : new Vector3(+0.52f + i * 0.17f, 0.02f, -0.34f));
+                isHighlightedTarget: support.Id == _selectedSupportId || highlighted.Contains(support.Id));
+            node.Scale = Vector3.One * scale;
+            node.Position = new Vector3(offsetX + (i - (supports.Count - 1) * 0.5f) * step, 0.025f, z);
             RegisterEntityNode(support.Id, node);
         }
     }
@@ -2700,6 +2709,12 @@ public partial class BattleScene : Node3D
 
         if (_session == null) return;
         var st = _session.State;
+        if (_selectedSupportId > 0)
+        {
+            for (int i = 0; i < _minionSlotActive.Length; i++)
+                _minionSlotActive[i] = _session.Engine.Validate(st, new DetachSupportCmd(0, _selectedSupportId, i)) == null;
+            return;
+        }
         if (_selectedHandCardId <= 0 || _pendingMinionSlot >= 0 || st.Phase != GamePhase.Main)
             return;
 
@@ -2856,6 +2871,11 @@ public partial class BattleScene : Node3D
     {
         var st = _session.State;
         if (st.Phase != GamePhase.Main || st.PendingChoice != null) _fusionOverlay.Visible = false;
+        if (st.PendingChoice is { Seat: 0 })
+        {
+            _menuOverlay.Visible = false;
+            _graveyardOverlay.Visible = false;
+        }
         if (_chooseOneOpen && (st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != 0
             || st.Players[0].TurnEnded || !st.Players[0].Hand.Contains(_selectedHandCardId)))
         {
@@ -2893,10 +2913,9 @@ public partial class BattleScene : Node3D
         {
             _choiceOverlay.Visible = false;
             int targetId = evoPc.TargetEntityId != 0 ? evoPc.TargetEntityId : evoPc.SourceEntityId;
-            string evoKey = $"{targetId}:{evoPc.RolledOptionIndex}:{evoPc.IsRerolled}:{st.ActionQueue.Count}:{st.NextEnchantmentId}";
-            if (!_evolveOverlay.Visible || _activeEvolveKey != evoKey)
+            if (!_evolveOverlay.Visible || !ReferenceEquals(_activeEvolveChoice, evoPc))
             {
-                _activeEvolveKey = evoKey;
+                _activeEvolveChoice = evoPc;
                 _evolveAutoConfirmTimer = -1f;
                 var targetEnt = st.TryGetEntity(targetId);
                 string mName = targetEnt != null ? _session.Engine.GetCardDef(targetEnt.CardId).Name : "随从";
@@ -2912,7 +2931,7 @@ public partial class BattleScene : Node3D
         else
         {
             _evolveOverlay.Visible = false;
-            _activeEvolveKey = "";
+            _activeEvolveChoice = null;
             _evolveAutoConfirmTimer = -1f;
 
             if (st.PendingChoice is { Seat: 0, Kind: ChoiceKind.JoustReroll } jpc)
@@ -3075,13 +3094,18 @@ public partial class BattleScene : Node3D
 
     private void SubmitPendingChoice(PendingChoice choice, int optionIndex)
     {
-        if (!ReferenceEquals(_session.State.PendingChoice, choice)) return;
+        if (TrySubmitPendingChoice(choice, optionIndex)) _choiceOverlay.Visible = false;
+    }
+
+    private bool TrySubmitPendingChoice(PendingChoice choice, int optionIndex)
+    {
+        if (!ReferenceEquals(_session.State.PendingChoice, choice)) return false;
         if (_session.Submit(new ChooseCmd(0, optionIndex)) is { } error)
         {
             AppendLog(error);
-            return;
+            return false;
         }
-        _choiceOverlay.Visible = false;
+        return true;
     }
 
     private Button CreatePopupCardButton(CardDef card, string? badgeOverlayText, int? overrideCost = null, int? overrideAtk = null, int? overrideHp = null)
@@ -3109,6 +3133,22 @@ public partial class BattleScene : Node3D
     }
 
     // ======================== 拖拽 + 点选双模输入（敌方回合仍允许随时点击墓地查看！） ========================
+
+    public override void _Input(InputEvent @event)
+    {
+        // 拖拽开始后即使在 HUD 上松手，也要结束手势并撤销拖影。
+        if (_selectedSupportId <= 0 || !_pointerDown || !_isDragging
+            || @event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } release)
+            return;
+
+        ResetPointerGesture();
+        if (!HandlePointerReleaseOrClickTarget(release.Position, fromDrag: true))
+        {
+            ClearSelection();
+            RebuildAllVisuals();
+        }
+        GetViewport().SetInputAsHandled();
+    }
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -3184,7 +3224,7 @@ public partial class BattleScene : Node3D
 
         // 任何时刻（包括敌方思考间隙）点击墓地托盘均可打开墓地查看器
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } graveCheckMb
-            && _selectedHandCardId == 0 && _selectedAttackerId == 0 && !_selectedHeroPower)
+            && _selectedHandCardId == 0 && _selectedAttackerId == 0 && _selectedSupportId == 0 && !_selectedHeroPower)
         {
             var hit = PickAtScreen(graveCheckMb.Position);
             if (hit is { Kind: PickTargetKind.GraveyardZone })
@@ -3236,10 +3276,12 @@ public partial class BattleScene : Node3D
         }
         else if (@event is InputEventMouseMotion mm && _pointerDown && !_isDragging)
         {
-            if (mm.Position.DistanceTo(_pointerPressPos) > 14f && (_selectedHandCardId > 0 || _selectedAttackerId > 0 || _selectedHeroPower))
+            if (mm.Position.DistanceTo(_pointerPressPos) > 14f && (_selectedHandCardId > 0 || _selectedAttackerId > 0 || _selectedSupportId > 0 || _selectedHeroPower))
             {
                 _isDragging = true;
-                if (_selectedHandCardId > 0 && _pendingMinionSlot < 0)
+                if (_selectedSupportId > 0)
+                    SpawnDragGhost(_selectedSupportId);
+                else if (_selectedHandCardId > 0 && _pendingMinionSlot < 0)
                     SpawnDragGhost(_selectedHandCardId);
             }
         }
@@ -3248,6 +3290,13 @@ public partial class BattleScene : Node3D
     private void HandlePointerDown(Vector2 screenPos)
     {
         var picked = PickAtScreen(screenPos);
+
+        if (_selectedSupportId > 0)
+        {
+            if (HandlePointerReleaseOrClickTarget(screenPos, fromDrag: false)) return;
+            ClearSelection();
+            RebuildAllVisuals();
+        }
 
         if (_selectedHandCardId > 0 || _selectedAttackerId > 0 || _selectedHeroPower)
         {
@@ -3327,16 +3376,12 @@ public partial class BattleScene : Node3D
                 }
                 else if (ent != null && ent.OwnerSeat == 0 && ent.Zone == Zone.Attached && ent.AttachmentKind == AttachmentKind.Support)
                 {
-                    var detach = new DetachSupportCmd(0, ent.Id);
-                    string? detachErr = _session.Engine.Validate(_session.State, detach);
-                    if (detachErr == null)
+                    if (_session.Engine.Validate(_session.State, new DetachSupportCmd(0, ent.Id)) == null)
                     {
+                        ClearSelection();
                         SoundManager.Play(this, SfxId.CardSelect);
-                        _session.Submit(detach);
-                    }
-                    else if (detachErr.Contains("已满", StringComparison.Ordinal))
-                    {
-                        AppendLog("随从区已满，无法取消协同。");
+                        _selectedSupportId = ent.Id;
+                        RebuildAllVisuals();
                     }
                 }
                 break;
@@ -3378,6 +3423,22 @@ public partial class BattleScene : Node3D
         var eng = _session.Engine;
         var picked = PickAtScreen(screenPos);
         var worldOnTable = ProjectToTablePlane(screenPos, 0.2f);
+
+        if (_selectedSupportId > 0)
+        {
+            int slot = picked is { Kind: PickTargetKind.FriendlyMinionSlot } tray ? tray.SlotIndex
+                : picked == null ? NearestEmptyMinionSlot(worldOnTable, fromDrag) : -1;
+            if (slot < 0) return false;
+            var cmd = new DetachSupportCmd(0, _selectedSupportId, slot);
+            if (eng.Validate(st, cmd) != null) return false;
+            ClearSelection();
+            if (_session.Submit(cmd) is { } error)
+            {
+                AppendLog(error);
+                RebuildAllVisuals();
+            }
+            return true;
+        }
 
         if (_selectedAttackerId > 0)
         {
@@ -3679,6 +3740,7 @@ public partial class BattleScene : Node3D
         _pendingMinionSlot = -1;
         _pendingChooseIndex = 0;
         _selectedAttackerId = 0;
+        _selectedSupportId = 0;
         _selectedHeroPower = false;
         _arrowRoot.Visible = false;
         DestroyDragGhost();

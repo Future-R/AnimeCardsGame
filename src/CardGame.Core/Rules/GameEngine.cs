@@ -431,7 +431,7 @@ public sealed class GameEngine
         var def = GetCardDef(ent.CardId);
         if (def.IsEquipment) return true;
         if (def.Type == CardType.Minion)
-            return GetChosenTargetSelector(GetEffects(state, ent), Trigger.Battlecry) != null;
+            return GetPlayTargetSelector(GetEffects(state, ent)) != null;
         if (def.Type == CardType.Spell && def.SpellKind is not (SpellKind.Trap or SpellKind.Amulet))
             return GetChosenTargetSelector(def.Effects, Trigger.OnPlaySpell) != null;
         return false;
@@ -578,6 +578,13 @@ public sealed class GameEngine
             int enemyMinions = CountAliveEnemyMinions(state, state.Players[cardEntity.OwnerSeat].Team);
             cost -= perEnemyLead * Math.Max(0, enemyMinions - myMinions);
         }
+
+        // 对手场上每有一个随从就减费（魔导电子巨人）
+        int perEnemy = def.CostPerEnemyMinion;
+        foreach (var cardId in cardEntity.InheritedCardIds)
+            perEnemy += GetCardDef(cardId).CostPerEnemyMinion;
+        if (perEnemy > 0)
+            cost -= perEnemy * CountAliveEnemyMinions(state, state.Players[cardEntity.OwnerSeat].Team);
 
         for (int i = 0; i < cardEntity.Enchantments.Count; i++)
             cost += cardEntity.Enchantments[i].CostDelta;
@@ -811,7 +818,7 @@ public sealed class GameEngine
             if (p.MinionSlots[cmd.SlotIndex] != 0) return "该随从槽位已被占用";
 
             // 战吼指向目标检查：有「超载」神器时免选目标，自动对全体合法目标生效
-            var bcTarget = GetChosenTargetSelector(cardEffects, Trigger.Battlecry);
+            var bcTarget = GetPlayTargetSelector(cardEffects);
             if (bcTarget != null && !overloadAll)
             {
                 var valid = Effects.ResolveEntities(state, bcTarget, p.Seat, sourceEntityId: ent.Id, forPlayerTargeting: true);
@@ -1020,7 +1027,7 @@ public sealed class GameEngine
         var effects = GetFusionEffects(state, fusion, cmd.MaterialIds);
         var choice = FindEffectWithTrigger(effects, Trigger.ChooseOne);
         if (cmd.ChooseIndex < 0 || cmd.ChooseIndex >= (choice?.Options?.Count ?? 1)) return "无效抉择选项";
-        var selector = GetChosenTargetSelector(effects, Trigger.Battlecry);
+        var selector = GetPlayTargetSelector(effects);
         bool overloadAll = HasRelic(state, p.Seat, RelicEffectKind.OverloadAllTargets);
         if (selector != null && !overloadAll)
         {
@@ -1142,6 +1149,10 @@ public sealed class GameEngine
         return null;
     }
 
+    /// <summary>登场需要玩家选目标的选择器：战吼优先，其次「抉择」选项里用到的目标。</summary>
+    private static SelectorDef? GetPlayTargetSelector(IReadOnlyList<EffectDef> effects) =>
+        GetChosenTargetSelector(effects, Trigger.Battlecry) ?? GetChosenTargetSelector(effects, Trigger.ChooseOne);
+
     private static bool HasActionOp(IReadOnlyList<EffectDef> effects, Trigger t, ActionOp op)
     {
         for (int i = 0; i < effects.Count; i++)
@@ -1229,7 +1240,7 @@ public sealed class GameEngine
                 {
                     if (def.Type == CardType.Minion)
                     {
-                        var bcTarget = overloadAll ? null : GetChosenTargetSelector(cardEffects, Trigger.Battlecry);
+                        var bcTarget = overloadAll ? null : GetPlayTargetSelector(cardEffects);
                         var targetIds = GetCandidateTargetIds(state, bcTarget, p.Seat, ent.Id, allowZeroWhenEmpty: true);
                         for (int slot = 0; slot < p.MinionSlots.Length; slot++)
                         {
@@ -1853,6 +1864,8 @@ public sealed class GameEngine
             material.SlotIndex = -1;
             player.Graveyard.Add(material.Id);
             events.Add(new FusionMaterialUsedEvt(player.Seat, material.Id, slot));
+            // 融合素材也算「离开战场」：鹰身离场类陷阱照常触发
+            Effects.TriggerHarpieLeftBoardTraps(state, material, events);
         }
         fusion.BaseAtk = attack;
         fusion.BaseHp = health;
@@ -2100,6 +2113,13 @@ public sealed class GameEngine
         if (HasKeyword(state, target, KeywordFlags.Immune)) return;
         if (target.IsAttacking && HasImmuneWhileAttacking(state, target)) return;
 
+        // 英雄受到伤害前：魔术师防护等减伤/免疫陷阱
+        if (target.Zone == Zone.HeroZone)
+        {
+            amount = Effects.ApplyHeroDamageTraps(state, target, amount, events);
+            if (amount <= 0) return;
+        }
+
         if (HasKeyword(state, target, KeywordFlags.DivineShield))
         {
             RemoveKeywordFlag(target, KeywordFlags.DivineShield);
@@ -2148,6 +2168,10 @@ public sealed class GameEngine
                 events.Add(new HealedEvt(hero.Id, healed));
             }
         }
+
+        // 受伤后触发（如棉花糖：受到伤害后获得屏障）
+        if (target.Zone == Zone.Board && !target.IsDestroyed && GetHealth(state, target) > 0)
+            Effects.NotifyDamagedSelf(state, target, events);
     }
 
     public void SyncSharedTeamHeroPool(GameState state, Entity heroEntity)
@@ -2362,6 +2386,9 @@ public sealed class GameEngine
                 owner.Graveyard.Add(m.Id);
                 state.DeadMinionCardIds.Add(m.CardId);
                 events.Add(new EntityDiedEvt(m.Id, m.CardId, m.OwnerSeat, oldSlot));
+
+                // 离场触发：鹰身女妖的羽翼休息类陷阱 + 友方随从进入墓地触发（复仇的潜行剑士）
+                Effects.NotifyFriendlyMinionDied(state, m, events);
 
                 // 亡语按上场顺序依次入队，优先使用死亡随从原本的槽位（如青眼的少女亡语拉龙）
                 if (owner.IsAlive)

@@ -28,7 +28,7 @@ public class Set2CardDataTests
         var s1 = Db.Value.All.Where(c => c.Set == "S1").ToList();
         var s2 = Db.Value.All.Where(c => c.Set == "S2").ToList();
         Assert.NotEmpty(s1);
-        Assert.Equal(40, s2.Count);
+        Assert.Equal(75, s2.Count);
         Assert.All(s1, c => Assert.StartsWith("S1-", c.Id));
         Assert.All(s2, c => Assert.StartsWith("S2-", c.Id));
         Assert.True(File.Exists(Path.Combine(RepoRoot(), "godot", "data", "cards", "set2.json")));
@@ -123,7 +123,7 @@ public class Set2CardDataTests
     public void S2Cards_HaveArtAndCoreData()
     {
         var s2 = Db.Value.All.Where(c => c.Set == "S2").OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
-        Assert.Equal(40, s2.Count);
+        Assert.Equal(75, s2.Count);
         Assert.All(s2, c =>
         {
             Assert.StartsWith("S2-", c.Id);

@@ -34,6 +34,10 @@ public sealed class CardDef
     public int CostPerHandCard { get; init; }
     /// <summary>对手每比我方多 1 个随从，法力消耗减少该值（如狂野迅猛龙）。</summary>
     public int CostPerEnemyMinionLead { get; init; }
+    /// <summary>对手场上每有 1 个随从，法力消耗减少该值（如魔导电子巨人）。</summary>
+    public int CostPerEnemyMinion { get; init; }
+    /// <summary>该随从召唤与攻击时不会触发陷阱（如龙战士）。</summary>
+    public bool TrapProof { get; init; }
     /// <summary>是否冻结任何受到该随从伤害的角色（如多莉雅德）。</summary>
     public bool FreezeOnDamage { get; init; }
     public List<string> FusionMaterials { get; init; } = new();

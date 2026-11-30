@@ -273,6 +273,7 @@ public sealed class EffectExecutor
         int amount = val.Var switch
         {
             "AttackerAttack" => ctx.AttackerAttackVar,
+            "SelfAttack" => state.TryGetEntity(ctx.SourceEntityId) is { } self ? _engine.GetAttack(state, self) : 0,
             _ => val.Base,
         };
         if (val.BonusIf != null && EvaluateCondition(state, val.BonusIf, ctx))
@@ -1607,6 +1608,7 @@ public sealed class EffectExecutor
         owner.Hand.Add(ent.Id);
         events.Add(new ReturnedToHandEvt(owner.Seat, ent.Id, ent.CardId));
         OnCardAddedToHand(state, owner.Seat, ent.Id, events);
+        if (prevZone == Zone.Board) TriggerHarpieLeftBoardTraps(state, ent, events);
     }
 
     // ======================== 4 张复杂机制命名脚本 ========================
@@ -1690,6 +1692,7 @@ public sealed class EffectExecutor
         var owner = state.Players[qa.OwnerSeat];
         switch (scriptName)
         {
+            case "TimeMagician":
             case "SkullKnight":
             case "DoubleBarrelDragon":
             case "BarrelDragon":
@@ -2281,6 +2284,199 @@ public sealed class EffectExecutor
                 break;
             }
 
+            case "HarpieHarpist":
+            {
+                // 鹰身竖琴师：将一个友方随从返回手牌；若该随从是「鹰身」，再返回本随从所在列对面的牌。
+                var target = state.TryGetEntity(qa.ChosenTargetId);
+                var self = state.TryGetEntity(qa.SourceEntityId);
+                if (target == null || target.Zone != Zone.Board || target.OwnerSeat != owner.Seat || target.Id == qa.SourceEntityId) break;
+                bool isHarpie = _engine.GetCardDef(target.CardId).Name.Contains("鹰身", StringComparison.Ordinal);
+                int column = self?.SlotIndex ?? -1;
+                var opposite = new List<int>();
+                if (isHarpie && column >= 0)
+                {
+                    for (int s = 0; s < state.Players.Length; s++)
+                    {
+                        var p = state.Players[s];
+                        if (!p.IsAlive || p.Team == owner.Team) continue;
+                        if (column < p.MinionSlots.Length && p.MinionSlots[column] != 0)
+                            opposite.Add(p.MinionSlots[column]);
+                    }
+                }
+                ReturnEntityToHand(state, target, events);
+                for (int i = 0; i < opposite.Count; i++)
+                {
+                    var other = state.TryGetEntity(opposite[i]);
+                    if (other != null && other.Zone == Zone.Board) ReturnEntityToHand(state, other, events);
+                }
+                break;
+            }
+
+            case "HarpieWingRest":
+            {
+                // 鹰身女妖的羽翼休息：所有友方「鹰身」随从保留强化返回手牌，然后那些牌 +2/+2。
+                var harpies = ResolveEntities(state,
+                    new SelectorDef { Side = Side.Friendly, Zone = ZoneFilter.Board, Kind = TargetKind.Minion, NameContains = "鹰身" },
+                    owner.Seat);
+                var returned = new List<int>();
+                for (int i = 0; i < harpies.Count; i++)
+                {
+                    int id = harpies[i].Id;
+                    ReturnEntityToHand(state, harpies[i], events, keepEnchantments: true);
+                    returned.Add(id);
+                }
+                for (int i = 0; i < returned.Count; i++)
+                {
+                    var ent = state.TryGetEntity(returned[i]);
+                    if (ent == null || ent.Zone != Zone.Hand) continue;
+                    ent.Enchantments.Add(new Enchantment
+                    {
+                        Id = state.NextEnchantmentId++,
+                        SourceCardId = qa.SourceCardId,
+                        AtkDelta = 2,
+                        HpDelta = 2,
+                    });
+                    events.Add(new BuffedEvt(ent.Id, 2, 2));
+                }
+                break;
+            }
+
+            case "MightyPterosaur":
+            {
+                // 强袭翼龙：攻击并消灭一个随从后，恢复自身所有生命。
+                var self = state.TryGetEntity(qa.SourceEntityId);
+                var victim = state.TryGetEntity(qa.ChosenTargetId);
+                if (self == null || self.Zone != Zone.Board || self.IsDestroyed) break;
+                if (victim == null || victim.Zone == Zone.HeroZone) break;
+                bool killed = victim.Zone == Zone.Graveyard || victim.IsDestroyed || _engine.GetHealth(state, victim) <= 0;
+                if (!killed) break;
+                EnqueueScriptActions(state, qa, new ActionDef
+                {
+                    Op = ActionOp.Heal,
+                    Amount = _engine.GetMaxHealth(state, self),
+                    Target = new SelectorDef { Who = Who.Self },
+                });
+                break;
+            }
+
+            case "PantherWarrior":
+            {
+                // 漆黑的豹战士：回合结束时随机攻击一个友方随从。
+                var self = state.TryGetEntity(qa.SourceEntityId);
+                if (self == null || self.Zone != Zone.Board || self.IsDestroyed || _engine.GetHealth(state, self) <= 0) break;
+                var allies = ResolveEntities(state,
+                    new SelectorDef { Side = Side.Friendly, Zone = ZoneFilter.Board, Kind = TargetKind.Minion },
+                    owner.Seat);
+                allies.RemoveAll(e => e.Id == self.Id || e.IsDestroyed || _engine.GetHealth(state, e) <= 0);
+                if (allies.Count == 0) break;
+                var prey = allies[state.Rng.NextInt(allies.Count)];
+                _engine.ResolveAttack(state, self, prey.Id, events, consumeAttack: false);
+                break;
+            }
+
+            case "CopyCat":
+            {
+                // 模仿幻想师：攻击与生命变为对手随机随从的数值。
+                var self = state.TryGetEntity(qa.SourceEntityId);
+                if (self == null || self.Zone != Zone.Board) break;
+                var enemies = ResolveEntities(state,
+                    new SelectorDef { Side = Side.Enemy, Zone = ZoneFilter.Board, Kind = TargetKind.Minion },
+                    owner.Seat);
+                enemies.RemoveAll(e => e.IsDestroyed || _engine.GetHealth(state, e) <= 0);
+                if (enemies.Count == 0) break;
+                var src = enemies[state.Rng.NextInt(enemies.Count)];
+                int atk = _engine.GetAttack(state, src);
+                int hp = _engine.GetHealth(state, src);
+                SetCurrentStats(state, self, atk, hp, qa.SourceCardId);
+                events.Add(new StatsSwappedEvt(self.Id, atk, hp));
+                break;
+            }
+
+            case "FortressTrap":
+            {
+                // 机动要塞铁堡垒（陷阱）：消灭己方全部机械，召唤一个合计攻防的铁堡垒衍生物。
+                var mechs = ResolveEntities(state,
+                    new SelectorDef { Side = Side.Friendly, Zone = ZoneFilter.Board, Kind = TargetKind.Minion, Tribe = "Mech" },
+                    owner.Seat);
+                if (mechs.Count == 0) break;
+                int totalAtk = 0, totalHp = 0;
+                for (int i = 0; i < mechs.Count; i++)
+                {
+                    totalAtk += _engine.GetAttack(state, mechs[i]);
+                    totalHp += _engine.GetHealth(state, mechs[i]);
+                }
+                for (int i = 0; i < mechs.Count; i++)
+                {
+                    var m = mechs[i];
+                    if (m.IsDestroyed) continue;
+                    m.IsDestroyed = true;
+                    m.LastDestroyedBySeat = owner.Seat;
+                    events.Add(new DestroyedEvt(m.Id));
+                }
+                // 立即结算死亡腾出槽位（亡语仍会入队稍后结算）
+                _engine.ProcessDeathsAndWin(state, events);
+
+                CardDef? tokenDef = null;
+                for (int i = 0; i < _engine.Db.All.Count; i++)
+                {
+                    var d = _engine.Db.All[i];
+                    if (d.Name == "机动要塞铁堡垒" && d.Type == CardType.Minion) { tokenDef = d; break; }
+                }
+                if (tokenDef == null) break;
+                int slot = FindSummonSlot(owner, qa.PreferredSlot);
+                if (slot < 0) break;
+                var token = _engine.CreateCardEntity(state, tokenDef, owner.Seat, Zone.Board);
+                token.BaseAtk = totalAtk;
+                token.BaseHp = totalHp;
+                token.Damage = 0;
+                token.Keywords |= KeywordFlags.Rush | KeywordFlags.Taunt;
+                PlaceMinionIntoSlot(state, owner, token, slot, events);
+                OnMinionSummoned(state, token, events);
+                break;
+            }
+
+            case "Paracide":
+            {
+                // 寄生虫帕拉赛德：亡语，将三张同名卡洗入对手牌库。
+                var def = _engine.GetCardDef(qa.SourceCardId);
+                for (int s = 0; s < state.Players.Length; s++)
+                {
+                    var p = state.Players[s];
+                    if (!p.IsAlive || p.Team == owner.Team) continue;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var copy = _engine.CreateCardEntity(state, def, p.Seat, Zone.Deck);
+                        p.Deck.Add(copy.Id);
+                    }
+                    state.Rng.Shuffle(p.Deck);
+                    events.Add(new CardAddedToCollectionEvt(p.Seat, def.Id));
+                }
+                break;
+            }
+
+            case "ReduceHandCost":
+            {
+                // 代价降低 / 银色小工具：手牌中的随从（或机械）法力消耗降低。
+                int reduce = qa.Action.Amount != null ? EvaluateValue(state, qa.Action.Amount, qa, false) : 2;
+                bool mechOnly = qa.Action.Filter?.Tribe == "Mech";
+                var handIds = new List<int>(owner.Hand);
+                for (int i = 0; i < handIds.Count; i++)
+                {
+                    var ent = state.TryGetEntity(handIds[i]);
+                    if (ent == null || ent.Zone != Zone.Hand) continue;
+                    var def = _engine.GetCardDef(ent.CardId);
+                    if (def.Type != CardType.Minion) continue;
+                    if (mechOnly && !def.HasTribe("Mech")) continue;
+                    ent.Enchantments.Add(new Enchantment
+                    {
+                        Id = state.NextEnchantmentId++,
+                        SourceCardId = qa.SourceCardId,
+                        CostDelta = -reduce,
+                    });
+                }
+                break;
+            }
+
             default:
                 throw new InvalidOperationException($"未注册的卡牌脚本：{scriptName}");
         }
@@ -2325,14 +2521,15 @@ public sealed class EffectExecutor
         {
             var friendly = ResolveEntities(state, new SelectorDef { Side = Side.Friendly, Zone = ZoneFilter.Deck, Kind = TargetKind.Card }, owner.Seat);
             var enemy = ResolveEntities(state, new SelectorDef { Side = Side.Enemy, Zone = ZoneFilter.Deck, Kind = TargetKind.Card }, owner.Seat);
-            if (friendly.Count == 0 || enemy.Count == 0) return false;
-            var myCard = friendly[state.Rng.NextInt(friendly.Count)];
-            var enemyCard = enemy[state.Rng.NextInt(enemy.Count)];
-            myCost = _engine.GetCost(state, myCard);
-            oppCost = _engine.GetCost(state, enemyCard);
-            won = myCost > oppCost;
-            myCardId = myCard.CardId;
-            oppCardId = enemyCard.CardId;
+            // 时间魔术师允许任一方牌库为空（空方记 0 费）；其它拼点脚本要求双方都有牌
+            if (scriptName != "TimeMagician" && (friendly.Count == 0 || enemy.Count == 0)) return false;
+            var myCard = friendly.Count > 0 ? friendly[state.Rng.NextInt(friendly.Count)] : null;
+            var enemyCard = enemy.Count > 0 ? enemy[state.Rng.NextInt(enemy.Count)] : null;
+            myCost = myCard != null ? _engine.GetCost(state, myCard) : 0;
+            oppCost = enemyCard != null ? _engine.GetCost(state, enemyCard) : 0;
+            won = myCard != null && (enemyCard == null || myCost > oppCost);
+            myCardId = myCard?.CardId;
+            oppCardId = enemyCard?.CardId;
             events.Add(new JoustRevealedEvt(owner.Seat, myCardId, oppCardId, won));
             return true;
         }
@@ -2386,6 +2583,30 @@ public sealed class EffectExecutor
                 if (self is { Zone: Zone.Graveyard })
                     ReturnEntityToHand(state, self, events);
             }
+            return;
+        }
+
+        if (scriptName == "TimeMagician")
+        {
+            var ctx = new QueuedAction
+            {
+                Action = new ActionDef { Op = ActionOp.Prevent },
+                OwnerSeat = owner.Seat,
+                SourceEntityId = sourceEntityId,
+                SourceCardId = sourceCardId,
+                PreferredSlot = preferredSlot,
+            };
+            EnqueueScriptActions(state, ctx, new ActionDef
+            {
+                Op = ActionOp.Destroy,
+                Target = new SelectorDef
+                {
+                    Who = Who.All,
+                    Side = won ? Side.Enemy : Side.Friendly,
+                    Kind = TargetKind.Minion,
+                    Zone = ZoneFilter.Board,
+                },
+            });
             return;
         }
 
@@ -2505,8 +2726,143 @@ public sealed class EffectExecutor
     }
 
     /// <summary>所有召唤渠道共用；陷阱按入场顺序揭示，动作排在已有的登场效果之前。</summary>
+    // ======================== 离场 / 受伤 / 英雄减伤 触发 ========================
+
+    /// <summary>对指定座位触发某种陷阱：按上场顺序检查，条件通过才消耗并结算。</summary>
+    private bool TriggerTrapForEvent(GameState state, int ownerSeat, Trigger trigger, int eventEntityId, List<GameEvent> events)
+    {
+        var owner = state.Players[ownerSeat];
+        if (!owner.IsAlive) return false;
+
+        var traps = new List<Entity>();
+        for (int slot = 0; slot < owner.SpellSlots.Length; slot++)
+        {
+            int sid = owner.SpellSlots[slot];
+            if (sid == 0) continue;
+            var trap = state.GetEntity(sid);
+            if (_engine.CanTrapTrigger(state, trap)) traps.Add(trap);
+        }
+        if (traps.Count == 0) return false;
+        traps.Sort((a, b) => a.PlayOrder.CompareTo(b.PlayOrder));
+
+        int oldQueueCount = state.ActionQueue.Count;
+        bool any = false;
+        for (int i = 0; i < traps.Count; i++)
+        {
+            var trap = traps[i];
+            if (trap.Zone != Zone.SpellZone || !_engine.CanTrapTrigger(state, trap)) continue;
+            var effects = _engine.GetEffects(state, trap);
+            bool matches = false;
+            for (int ei = 0; ei < effects.Count; ei++)
+            {
+                var eff = effects[ei];
+                if (!eff.Trigger.Contains(trigger)) continue;
+                var context = new QueuedAction
+                {
+                    Action = new ActionDef { Op = ActionOp.Prevent },
+                    OwnerSeat = trap.OwnerSeat,
+                    SourceEntityId = trap.Id,
+                    SourceCardId = trap.CardId,
+                    ChosenTargetId = eventEntityId,
+                };
+                if (EvaluateCondition(state, eff.Condition, context)) { matches = true; break; }
+            }
+            if (!matches) continue;
+            ConsumeTrap(state, owner, trap, events);
+            EnqueueEffectsForTrigger(state, effects, trigger, trap.OwnerSeat, trap.Id, trap.CardId, chosenTargetId: eventEntityId);
+            any = true;
+        }
+        if (state.ActionQueue.Count > oldQueueCount && oldQueueCount > 0)
+        {
+            var triggered = state.ActionQueue.GetRange(oldQueueCount, state.ActionQueue.Count - oldQueueCount);
+            state.ActionQueue.RemoveRange(oldQueueCount, triggered.Count);
+            state.ActionQueue.InsertRange(0, triggered);
+        }
+        return any;
+    }
+
+    /// <summary>「鹰身」随从离开战场（死亡 / 回手 / 回牌库 / 融合）时触发对应陷阱。</summary>
+    public void TriggerHarpieLeftBoardTraps(GameState state, Entity left, List<GameEvent> events)
+    {
+        if (!_engine.GetCardDef(left.CardId).Name.Contains("鹰身", StringComparison.Ordinal)) return;
+        TriggerTrapForEvent(state, left.OwnerSeat, Trigger.TrapFriendlyHarpieLeftBoard, left.Id, events);
+    }
+
+    /// <summary>友方随从进入墓地：鹰身离场陷阱 + 「你的随从进入墓地时」类触发。</summary>
+    public void NotifyFriendlyMinionDied(GameState state, Entity dead, List<GameEvent> events)
+    {
+        TriggerHarpieLeftBoardTraps(state, dead, events);
+        var owner = state.Players[dead.OwnerSeat];
+        if (!owner.IsAlive) return;
+        for (int slot = 0; slot < owner.MinionSlots.Length; slot++)
+        {
+            int mid = owner.MinionSlots[slot];
+            if (mid == 0 || mid == dead.Id) continue;
+            var m = state.GetEntity(mid);
+            if (m.IsDestroyed || _engine.GetHealth(state, m) <= 0) continue;
+            EnqueueEffectsForTrigger(state, _engine.GetEffects(state, m), Trigger.OnFriendlyMinionDied, owner.Seat, m.Id, m.CardId);
+        }
+    }
+
+    /// <summary>该随从受到伤害后触发自身效果（棉花糖）。</summary>
+    public void NotifyDamagedSelf(GameState state, Entity target, List<GameEvent> events)
+    {
+        EnqueueEffectsForTrigger(state, _engine.GetEffects(state, target), Trigger.OnDamagedSelf, target.OwnerSeat, target.Id, target.CardId);
+    }
+
+    /// <summary>英雄受到伤害前结算减伤陷阱（魔术师防护），返回修正后的伤害值。</summary>
+    public int ApplyHeroDamageTraps(GameState state, Entity hero, int amount, List<GameEvent> events)
+    {
+        var owner = state.Players[hero.OwnerSeat];
+        if (!owner.IsAlive || amount <= 0) return amount;
+
+        var traps = new List<Entity>();
+        for (int slot = 0; slot < owner.SpellSlots.Length; slot++)
+        {
+            int sid = owner.SpellSlots[slot];
+            if (sid == 0) continue;
+            var trap = state.GetEntity(sid);
+            if (_engine.CanTrapTrigger(state, trap)) traps.Add(trap);
+        }
+        traps.Sort((a, b) => a.PlayOrder.CompareTo(b.PlayOrder));
+
+        for (int i = 0; i < traps.Count && amount > 0; i++)
+        {
+            var trap = traps[i];
+            if (trap.Zone != Zone.SpellZone || !_engine.CanTrapTrigger(state, trap)) continue;
+            var effects = _engine.GetEffects(state, trap);
+            bool matches = false;
+            int reduction = 4;
+            for (int ei = 0; ei < effects.Count; ei++)
+            {
+                var eff = effects[ei];
+                if (!eff.Trigger.Contains(Trigger.TrapHeroDamaged)) continue;
+                for (int ai = 0; ai < eff.Actions.Count; ai++)
+                {
+                    var act = eff.Actions[ai];
+                    if (act.Op == ActionOp.Script && act.Name == "MagicianProtection")
+                    {
+                        matches = true;
+                        reduction = act.Amount?.Base ?? 4;
+                    }
+                }
+            }
+            if (!matches) continue;
+
+            ConsumeTrap(state, owner, trap, events);
+            bool hasSpellcaster = ResolveEntities(state,
+                new SelectorDef { Side = Side.Friendly, Zone = ZoneFilter.Board, Tribe = "Spellcaster" },
+                owner.Seat).Count > 0;
+            amount = hasSpellcaster ? 0 : Math.Max(0, amount - reduction);
+        }
+        return amount;
+    }
+
     public void OnMinionSummoned(GameState state, Entity summoned, List<GameEvent> events)
     {
+        // 龙战士：本随从召唤时不会触发陷阱
+        if (_engine.GetCardDef(summoned.CardId).TrapProof) return;
+
         var traps = new List<Entity>();
         for (int s = 0; s < state.Players.Length; s++)
         {
@@ -2549,6 +2905,10 @@ public sealed class EffectExecutor
             state.ActionQueue.RemoveRange(oldQueueCount, triggered.Count);
             state.ActionQueue.InsertRange(0, triggered);
         }
+
+        // 己方召唤机械随从：机动要塞铁堡垒
+        if (_engine.GetCardDef(summoned.CardId).HasTribe("Mech"))
+            TriggerTrapForEvent(state, summoned.OwnerSeat, Trigger.TrapFriendlyMechSummoned, summoned.Id, events);
     }
 
     // ======================== 攻击前陷阱拦截（魔法筒 / 反射镜力） ========================
@@ -2556,6 +2916,8 @@ public sealed class EffectExecutor
     public void ResolvePreAttackTraps(GameState state, Entity attacker, ref int targetId, out bool damagePrevented, List<GameEvent> events)
     {
         damagePrevented = false;
+        // 龙战士：本随从攻击时不会触发陷阱（英雄攻击不受影响）
+        if (attacker.Zone == Zone.Board && _engine.GetCardDef(attacker.CardId).TrapProof) return;
         var attackerOwner = state.Players[attacker.OwnerSeat];
 
         // 收集敌方阵营所有陷阱，按上场顺序检查

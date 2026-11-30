@@ -17,6 +17,16 @@ public enum Trigger
     OnAnyMinionHealed,
     /// <summary>任意一方进行融合召唤时。</summary>
     OnFusionSummon,
+    /// <summary>该随从受到伤害后（伤害结算完成、未死亡时）。</summary>
+    OnDamagedSelf,
+    /// <summary>己方随从进入墓地时（不含自身死亡）。</summary>
+    OnFriendlyMinionDied,
+    /// <summary>敌方英雄受到伤害时（结算前，可用于减伤/免疫）。</summary>
+    TrapHeroDamaged,
+    /// <summary>己方「鹰身」随从离开战场时（死亡/回手/回牌库/融合）。</summary>
+    TrapFriendlyHarpieLeftBoard,
+    /// <summary>己方召唤机械随从时。</summary>
+    TrapFriendlyMechSummoned,
 }
 
 public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }

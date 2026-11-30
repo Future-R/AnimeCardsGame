@@ -103,7 +103,8 @@ public sealed class CardDatabase
                 if (!KnownTribes.Contains(t)) Err($"未知种族 {t}");
             foreach (var e in c.Effects) ValidateEffect(e, Err);
             if (c.Type == CardType.Spell && c.SpellKind == Data.SpellKind.Trap &&
-                !c.Effects.Any(e => e.Trigger.Any(t => t is Trigger.TrapEnemyMinionAttacks or Trigger.TrapHeroAttacked or Trigger.TrapMinionSummoned or Trigger.TrapEnemyMinionPlayed or Trigger.TrapFriendlyMinionDestroyedByEnemy)))
+                !c.Effects.Any(e => e.Trigger.Any(t => t is Trigger.TrapEnemyMinionAttacks or Trigger.TrapHeroAttacked or Trigger.TrapMinionSummoned or Trigger.TrapEnemyMinionPlayed or Trigger.TrapFriendlyMinionDestroyedByEnemy
+                    or Trigger.TrapHeroDamaged or Trigger.TrapFriendlyHarpieLeftBoard or Trigger.TrapFriendlyMechSummoned)))
                 Err("陷阱缺少陷阱触发器");
             if (c.Burst is not null && !c.Effects.Any(e => e.Trigger.Contains(Trigger.Burst)))
                 Err("有爆裂值但没有 Burst 效果");

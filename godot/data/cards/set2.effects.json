@@ -712,5 +712,545 @@
         ]
       }
     ]
-  }
+  },
+  "时间魔术师": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "TimeMagician"
+          }
+        ]
+      }
+    ]
+  },
+  "黑衣大贤者": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "pool": "AllCards",
+              "type": "Spell"
+            },
+            "then": "AddToHand",
+            "count": 1
+          },
+          {
+            "op": "Discover",
+            "from": {
+              "pool": "AllCards",
+              "type": "Spell"
+            },
+            "then": "AddToHand",
+            "count": 1
+          }
+        ]
+      }
+    ]
+  },
+  "棉花糖": {
+    "effects": [
+      {
+        "trigger": "OnDamagedSelf",
+        "actions": [
+          {
+            "op": "GiveKeyword",
+            "keyword": "DivineShield",
+            "target": {
+              "who": "Self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "鹰身女妖的羽翼休息": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "HarpieWingRest"
+          }
+        ]
+      }
+    ]
+  },
+  "鹰身调香师": {
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Character"
+        },
+        "options": [
+          {
+            "text": "抽一张野兽",
+            "actions": [
+              {
+                "op": "Draw",
+                "count": 1,
+                "filter": {
+                  "tribe": "Beast"
+                }
+              }
+            ]
+          },
+          {
+            "text": "恢复3点生命",
+            "actions": [
+              {
+                "op": "Heal",
+                "amount": 3,
+                "target": {
+                  "who": "Chosen",
+                  "kind": "Character",
+                  "side": "Any"
+                }
+              }
+            ]
+          }
+        ],
+        "actions": []
+      }
+    ]
+  },
+  "鹰身竖琴师": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Friendly",
+          "kind": "Minion",
+          "zone": "Board",
+          "excludeSelf": true
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "name": "HarpieHarpist"
+          }
+        ]
+      }
+    ]
+  },
+  "华丽的鹰身女妖": {
+    "effects": [
+      {
+        "trigger": "TrapFriendlyHarpieLeftBoard",
+        "actions": [
+          {
+            "op": "Summon",
+            "from": {
+              "side": "Friendly",
+              "zone": "Deck",
+              "kind": "Minion",
+              "nameContains": "鹰身"
+            },
+            "count": 1,
+            "pick": "Random"
+          },
+          {
+            "op": "Summon",
+            "from": {
+              "side": "Friendly",
+              "zone": "Hand",
+              "kind": "Minion",
+              "nameContains": "鹰身"
+            },
+            "count": 1,
+            "pick": "Random"
+          },
+          {
+            "op": "Summon",
+            "from": {
+              "side": "Friendly",
+              "zone": "Graveyard",
+              "kind": "Minion",
+              "nameContains": "鹰身"
+            },
+            "count": 1,
+            "pick": "Random"
+          }
+        ]
+      }
+    ]
+  },
+  "钻石龙": {
+    "fusionRules": [
+      {
+        "tribe": "Rock"
+      },
+      {
+        "tribe": "Dragon"
+      }
+    ],
+    "effects": []
+  },
+  "灵魂龙": {
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Discard",
+            "count": 1,
+            "pick": "Random"
+          },
+          {
+            "op": "Buff",
+            "atk": 1,
+            "hp": 1,
+            "target": {
+              "who": "Self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "龙战士": {
+    "trapProof": true,
+    "effects": []
+  },
+  "强袭翼龙": {
+    "effects": [
+      {
+        "trigger": "AfterSelfAttack",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "MightyPterosaur"
+          }
+        ]
+      }
+    ]
+  },
+  "复仇的潜行剑士": {
+    "effects": [
+      {
+        "trigger": "OnFriendlyMinionDied",
+        "actions": [
+          {
+            "op": "Buff",
+            "atk": 1,
+            "hp": 1,
+            "target": {
+              "who": "Self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "唤龙笛": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Summon",
+            "from": {
+              "side": "Friendly",
+              "zone": "Hand",
+              "kind": "Minion",
+              "tribe": "Dragon",
+              "costLte": 7
+            },
+            "count": 2,
+            "pick": "Random"
+          }
+        ]
+      }
+    ]
+  },
+  "代价降低": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discard",
+            "count": 1,
+            "pick": "Random"
+          },
+          {
+            "op": "Script",
+            "name": "ReduceHandCost",
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  "水魔道士": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 1,
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Minion",
+              "zone": "Board"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "魔导电子巨人": {
+    "costPerEnemyMinion": 1,
+    "effects": []
+  },
+  "寄生虫帕拉赛德": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "Paracide"
+          }
+        ]
+      }
+    ]
+  },
+  "模仿幻想师": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "CopyCat"
+          }
+        ]
+      }
+    ]
+  },
+  "漆黑的豹战士": {
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "PantherWarrior"
+          }
+        ]
+      }
+    ]
+  },
+  "冲锋陷阵的队长": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Buff",
+            "atk": 1,
+            "hp": 1,
+            "target": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Hand"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "闪电战士吉尔福德": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": {
+              "var": "SelfAttack"
+            },
+            "target": {
+              "who": "All",
+              "side": "Any",
+              "kind": "Character"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "黑洞": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "All",
+              "side": "Any",
+              "kind": "Minion",
+              "zone": "Board"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "魔术师防护": {
+    "effects": [
+      {
+        "trigger": "TrapHeroDamaged",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "MagicianProtection",
+            "amount": 4
+          }
+        ]
+      }
+    ]
+  },
+  "红色小工具": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "filter": {
+              "cardName": "黄色小工具"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "黄色小工具": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "filter": {
+              "cardName": "绿色小工具"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "绿色小工具": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "filter": {
+              "cardName": "红色小工具"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "银色小工具": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "ReduceHandCost",
+            "amount": 2,
+            "filter": {
+              "tribe": "Mech"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "金色小工具": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Buff",
+            "atk": 2,
+            "hp": 2,
+            "target": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Hand",
+              "tribe": "Mech"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "机动要塞铁堡垒": {
+    "id": "S2-074",
+    "art": "res://assets/cards/S2-074.webp",
+    "effects": [
+      {
+        "trigger": "TrapFriendlyMechSummoned",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "FortressTrap"
+          }
+        ]
+      }
+    ]
+  },
+  "$tokens": [
+    {
+      "id": "S2-T01",
+      "name": "机动要塞铁堡垒",
+      "set": "S2",
+      "type": "Minion",
+      "rarity": "Common",
+      "cost": 1,
+      "attack": 0,
+      "health": 0,
+      "tribes": [
+        "Mech"
+      ],
+      "keywords": [
+        "Rush",
+        "Taunt"
+      ],
+      "fusionMaterials": [],
+      "fusionRules": [],
+      "text": "突袭，守护。",
+      "art": "res://assets/cards/S2-T01.webp",
+      "artSource": "http://www.ygotoken.com/images/webp/12513.webp",
+      "collectible": false,
+      "effects": []
+    }
+  ]
 }

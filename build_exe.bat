@@ -11,7 +11,18 @@ set "OUT_EXE=%OUT_DIR%\AnimeCardsGame.exe"
 set "NO_PAUSE=0"
 if /I "%~1"=="--nopause" set "NO_PAUSE=1"
 
+rem 系统 dotnet 可能只装了运行时（无 SDK），优先使用用户目录里带 SDK 的安装
+if exist "%USERPROFILE%\.dotnet\dotnet.exe" (
+    set "USER_DOTNET_OK="
+    for /d %%D in ("%USERPROFILE%\.dotnet\sdk\9.*" "%USERPROFILE%\.dotnet\sdk\10.*" "%USERPROFILE%\.dotnet\sdk\11.*") do if not defined USER_DOTNET_OK set "USER_DOTNET_OK=1"
+    if defined USER_DOTNET_OK set "PATH=%USERPROFILE%\.dotnet;%PATH%"
+)
+
 if defined GODOT_BIN if exist "%GODOT_BIN%" set "GODOT=%GODOT_BIN%"
+if not defined GODOT (
+    set "LOCAL_GODOT=%USERPROFILE%\Tools\Godot_v4.6.2-stable_mono_win64\Godot_v4.6.2-stable_mono_win64_console.exe"
+    if exist "!LOCAL_GODOT!" set "GODOT=!LOCAL_GODOT!"
+)
 if not defined GODOT (
     set "WINGET_GODOT=%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine.GodotEngine.Mono_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.6.2-stable_mono_win64\Godot_v4.6.2-stable_mono_win64_console.exe"
     if exist "!WINGET_GODOT!" set "GODOT=!WINGET_GODOT!"

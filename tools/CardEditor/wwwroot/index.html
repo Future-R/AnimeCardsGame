@@ -398,6 +398,16 @@
         <label>方式 3：选择本地图片 (PNG/JPG/WebP 自动居中方裁)</label>
         <input type="file" id="fileArtInput" accept="image/*" onchange="importLocalFile(event)" />
       </div>
+
+      <div class="section" style="padding:12px;">
+        <div class="section-title" style="margin-bottom:8px;">
+          <span>📦 补充包引用统计</span>
+          <button class="btn-ghost" style="padding:2px 8px;font-size:11px;" onclick="loadCardPackRefs()">刷新</button>
+        </div>
+        <div id="cardPackRefSummary" style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:8px;"></div>
+        <div id="cardPackRefCurrent" style="font-size:12px;font-weight:800;color:var(--yellow);margin-bottom:6px;"></div>
+        <div id="cardPackRefList" style="max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;font-size:12px;"></div>
+      </div>
     </div>
   </div>
 
@@ -408,6 +418,113 @@
     let selectedTribes = new Set();
     let selectedKeywords = new Set();
     let artCacheBust = Date.now();
+
+    // ===== 补充包引用统计 =====
+    let cardRefPacks = [];                 // 未打开肉鸽页时从 /api/rogue/all 拉取的兜底数据
+    let cardRefIndex = new Map();         // cardId -> [{ pack, count }]
+
+    function escHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    // 优先用肉鸽编辑器内存里的实时数据（含未保存的改动）
+    function getPackRefSource() {
+      return (typeof rgPacks !== 'undefined' && typeof rgLoaded !== 'undefined' && rgLoaded && rgPacks.length)
+        ? rgPacks : cardRefPacks;
+    }
+
+    function buildCardRefIndex() {
+      const idx = new Map();
+      for (const p of getPackRefSource()) {
+        const perPack = new Map();
+        for (const id of (p.cardIds || [])) perPack.set(id, (perPack.get(id) || 0) + 1);
+        for (const [id, count] of perPack) {
+          if (!idx.has(id)) idx.set(id, []);
+          idx.get(id).push({ pack: p, count });
+        }
+      }
+      cardRefIndex = idx;
+    }
+
+    async function loadCardPackRefs() {
+      if (!(typeof rgPacks !== 'undefined' && typeof rgLoaded !== 'undefined' && rgLoaded)) {
+        try {
+          const d = await (await fetch('/api/rogue/all')).json();
+          cardRefPacks = d.packs || [];
+        } catch (e) { /* 保留上次数据 */ }
+      }
+      buildCardRefIndex();
+      renderCardPackRefs();
+      renderList();
+    }
+
+    function renderCardPackRefs() {
+      const summary = document.getElementById('cardPackRefSummary');
+      const current = document.getElementById('cardPackRefCurrent');
+      const list = document.getElementById('cardPackRefList');
+      if (!summary || !current || !list) return;
+
+      const packs = getPackRefSource();
+      const cardIdSet = new Set(cards.map(c => c.id));
+      const allRefIds = new Set();
+      let totalOccurrences = 0;
+      for (const p of packs) {
+        for (const id of (p.cardIds || [])) { allRefIds.add(id); totalOccurrences++; }
+      }
+      const formalCount = cards.filter(c => c.collectible).length;
+      const formalUnref = cards.filter(c => c.collectible && !allRefIds.has(c.id)).length;
+      const dangling = [...allRefIds].filter(id => !cardIdSet.has(id));
+      summary.innerHTML =
+        `全库 <strong style="color:var(--text)">${packs.length}</strong> 个补充包 · 引用 ` +
+        `<strong style="color:var(--cyan)">${allRefIds.size}</strong> 张卡（共 ${totalOccurrences} 次）<br>` +
+        `正式卡 ${formalCount} 张，未被引用 ${formalUnref} 张` +
+        (dangling.length ? ` · <span style="color:var(--red)">⚠ ${dangling.length} 个引用指向不存在的卡</span>` : '');
+
+      const refs = cardRefIndex.get(currentId) || [];
+      const times = refs.reduce((s, r) => s + r.count, 0);
+      const cur = cards.find(c => c.id === currentId);
+      current.textContent = cur
+        ? `当前：${cur.name} (${cur.id}) · 被 ${refs.length} 个补充包引用${times > refs.length ? `（共 ${times} 次）` : ''}`
+        : '当前：未选中卡牌';
+
+      list.innerHTML = '';
+      if (refs.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'color:var(--muted);padding:6px 2px;';
+        empty.textContent = cur ? '这张卡未被任何补充包引用。' : '请选择一张卡牌。';
+        list.appendChild(empty);
+        return;
+      }
+      const kindZh = { Character: '角色包', Enemy: '敌人包', Shop: '牌店包' };
+      for (const r of refs) {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 8px;background:var(--panel2);border-radius:7px;cursor:pointer;';
+        row.title = '点击跳转到「肉鸽补充包」页并选中此包';
+        row.onclick = () => jumpToPack(r.pack.id);
+        row.innerHTML =
+          `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📦 <strong>${escHtml(r.pack.name)}</strong>` +
+          ` <span style="color:var(--muted)">${escHtml(kindZh[r.pack.kind] || r.pack.kind || '')}</span>` +
+          (r.count > 1 ? ` <span style="color:var(--yellow)">×${r.count}</span>` : '') + `</span>` +
+          `<span style="color:var(--muted);font-size:11px;flex-shrink:0;">${escHtml(r.pack.id)}</span>`;
+        list.appendChild(row);
+      }
+    }
+
+    async function jumpToPack(packId) {
+      try {
+        if (typeof rgLoadAll === 'function' && !rgLoaded) await rgLoadAll();
+      } catch (e) { return; }
+      if (typeof switchWorkbenchTab === 'function') switchWorkbenchTab('packs');
+      const idx = rgPacks.findIndex(p => p.id === packId);
+      if (idx < 0) return;
+      rgActivePackIdx = idx;
+      const search = document.getElementById('rgPackSearch');
+      const kind = document.getElementById('rgPackKindFilter');
+      if (search) search.value = '';
+      if (kind) kind.value = '';
+      rgRenderPackList();
+      rgLoadPackForm();
+    }
 
     const TEMPLATES = {
       empty: [],
@@ -430,6 +547,7 @@
       });
       renderChips();
       await reloadCards();
+      await loadCardPackRefs();
       if (cards.length > 0) selectCard(cards[0].id);
     }
 
@@ -499,10 +617,11 @@
         const sub = c.type === 'Minion'
           ? (isFusion ? `融合 · ${fusionDesc}` : `随从 · ${c.attack}/${c.health}`)
           : (c.spellKind === 'Trap' ? '陷阱法术' : c.spellKind === 'Amulet' ? `护符${c.durability}` : '普通法术');
+        const refCnt = (cardRefIndex.get(c.id) || []).length;
         item.innerHTML = `
           <img class="card-thumb" src="/api/art/${encodeURIComponent(c.id)}?t=${artCacheBust}" onerror="this.style.opacity=0.2" />
           <div class="card-meta">
-            <div class="card-meta-top"><span class="cost-dot">${c.cost}</span> <span>${c.name}</span></div>
+            <div class="card-meta-top"><span class="cost-dot">${c.cost}</span> <span>${c.name}</span>${refCnt ? `<span style="margin-left:auto;font-size:11px;color:var(--cyan);white-space:nowrap;" title="被 ${refCnt} 个补充包引用">📦${refCnt}</span>` : ''}</div>
             <div class="card-meta-sub">${c.id} · ${sub}</div>
           </div>`;
         box.appendChild(item);
@@ -516,6 +635,7 @@
       hideMsg();
       populateForm(c);
       renderList();
+      renderCardPackRefs();
     }
 
     function populateForm(c) {
@@ -960,9 +1080,9 @@
         </div>
 
         <div class="section" style="flex:1;display:flex;flex-direction:column;min-height:360px;">
-          <div class="section-title">
+          <div class="section-title" style="flex-wrap:wrap;gap:8px;">
             <span>🃏 包内卡池选择（点击卡牌加入 / 移出该补充包）</span>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <input id="rgPackPoolSearch" style="width:180px;" placeholder="🔍 搜卡名 / 种族..." oninput="rgRenderPackCardPicker()" />
               <select id="rgPackPoolRarity" style="width:110px;" onchange="rgRenderPackCardPicker()">
                 <option value="">全稀有度</option>
@@ -970,6 +1090,13 @@
                 <option value="Rare">稀有</option>
                 <option value="Epic">史诗</option>
                 <option value="Legendary">传说</option>
+              </select>
+              <span style="font-size:12px;font-weight:900;color:var(--cyan);white-space:nowrap;">排序</span>
+              <select id="rgPackPoolSort" style="width:124px;border:1px solid var(--cyan);color:var(--cyan);font-weight:800;" title="卡池排序：按费用 / 按编号" onchange="rgRenderPackCardPicker();rgRenderPackIncludedList();">
+                <option value="cost">按费用 ↑</option>
+                <option value="costDesc">按费用 ↓</option>
+                <option value="id">按编号 ↑</option>
+                <option value="idDesc">按编号 ↓</option>
               </select>
             </div>
           </div>
@@ -1089,7 +1216,7 @@
     </div>
   </div>
 
-  <script src="/workbench.js"></script>
-  <script src="/rogue_editor.js"></script>
+  <script src="/workbench.js?v=20261130c"></script>
+  <script src="/rogue_editor.js?v=20261130c"></script>
 </body>
 </html>

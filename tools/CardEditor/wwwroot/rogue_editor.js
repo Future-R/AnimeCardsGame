@@ -238,6 +238,19 @@ function rgUpdatePackPreview() {
     `普通 ${counts.Common} · <span style="color:#38bdf8">稀有 ${counts.Rare}</span> · <span style="color:#c084fc">史诗 ${counts.Epic}</span> · <span style="color:#facc15">传说 ${counts.Legendary}</span>${warn}`;
 }
 
+// 卡池排序：默认按费用升序（同费用按编号），可切换按编号或降序；卡池网格与已收录列表共用。
+function rgSortPackCards(list) {
+  const sel = document.getElementById('rgPackPoolSort');
+  const mode = (sel && sel.value) || 'cost';
+  const byId = (a, b) => a.id.localeCompare(b.id);
+  const byCost = (a, b) => a.cost - b.cost || byId(a, b);
+  const cmp = mode === 'id' ? byId
+    : mode === 'idDesc' ? (a, b) => -byId(a, b)
+      : mode === 'costDesc' ? (a, b) => -byCost(a, b)
+        : byCost;
+  return list.slice().sort(cmp);
+}
+
 function rgRenderPackCardPicker() {
   const grid = document.getElementById('rgPackCardPicker');
   const p = rgPacks[rgActivePackIdx];
@@ -246,12 +259,12 @@ function rgRenderPackCardPicker() {
   const rf = document.getElementById('rgPackPoolRarity').value;
   const inSet = new Set(p.cardIds);
 
-  const pool = cards.filter(c => {
+  const pool = rgSortPackCards(cards.filter(c => {
     if (!c.collectible || c.rarity === 'Mythic') return false;
     if (rf && c.rarity !== rf) return false;
     if (q && !(c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || (c.tribes || []).join(',').toLowerCase().includes(q))) return false;
     return true;
-  }).sort((a, b) => a.cost - b.cost || a.id.localeCompare(b.id));
+  }));
 
   grid.innerHTML = '';
   for (const c of pool) {
@@ -284,8 +297,7 @@ function rgRenderPackIncludedList() {
   rgRefreshCardCoverOptions();
   document.getElementById('rgPackIncludedTitle').textContent = `已收录卡牌 (${p.cardIds.length})`;
   box.innerHTML = '';
-  const list = p.cardIds.map(id => cards.find(c => c.id === id)).filter(Boolean)
-    .sort((a, b) => a.cost - b.cost || a.id.localeCompare(b.id));
+  const list = rgSortPackCards(p.cardIds.map(id => cards.find(c => c.id === id)).filter(Boolean));
   for (const c of list) {
     const isCover = !!(c.art && p.coverArt === c.art);
     const row = document.createElement('div');
@@ -386,6 +398,7 @@ async function rgSavePacks() {
   if (res.ok) {
     rgShowMsg('rgPackMsgBox', `✅ 已保存全部 ${data.count} 个补充包至 godot/data/rogue/packs.json！`, true);
     rgRefreshEnemyDropdowns();
+    if (typeof loadCardPackRefs === 'function') loadCardPackRefs();
   } else {
     rgShowMsg('rgPackMsgBox', '❌ 保存失败：\n' + (data.errors || []).join('\n'), false);
   }

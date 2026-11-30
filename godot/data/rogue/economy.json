@@ -1,6 +1,6 @@
 {
   "startingDp": 120,
-  "initialHeroPacks": 4,
+  "initialHeroPacks": 5,
   "cardsPerPack": 5,
   "weightCommon": 65,
   "weightRare": 24,

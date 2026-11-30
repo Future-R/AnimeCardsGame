@@ -268,6 +268,14 @@ public sealed class EffectExecutor
         !def.IsFusion && def.Keywords.Count == 0 && def.Effects.Count == 0 && string.IsNullOrEmpty(def.Script)
         && (def.Overload ?? 0) == 0 && (def.SpellDamage ?? 0) == 0 && def.Burst == null;
 
+    /// <summary>卡面文字匹配：needle 可用 | 分隔多个词，任一命中即可。</summary>
+    private static bool TextMatches(string text, string needle)
+    {
+        foreach (var part in needle.Split('|'))
+            if (part.Length > 0 && text.Contains(part, StringComparison.Ordinal)) return true;
+        return false;
+    }
+
     public int EvaluateValue(GameState state, ValueDef val, QueuedAction ctx, bool isSpell)
     {
         int amount = val.Var switch
@@ -1041,6 +1049,7 @@ public sealed class EffectExecutor
                 if (act.From.CardName is { } cn && def.Name != cn) continue;
                 if (act.From.ExcludeCardName is { } ecn && def.Name == ecn) continue;
                 if (act.From.NameContains is { } sub && !def.Name.Contains(sub, StringComparison.Ordinal)) continue;
+                if (act.From.TextContains is { } needle && !TextMatches(def.Text, needle)) continue;
                 if (act.From.CostGte is { } gte && def.Cost < gte) continue;
                 if (act.From.CostLte is { } lte && def.Cost > lte) continue;
                 cardIds.Add(def.Id);
@@ -2477,6 +2486,101 @@ public sealed class EffectExecutor
                 break;
             }
 
+            case "TwinElf":
+            {
+                // 双生精灵：保留当前强化召唤一个失去亡语的复制，优先占用原槽位。
+                var src = state.TryGetEntity(qa.SourceEntityId);
+                if (src == null || src.Zone != Zone.Graveyard) break;
+                int slot = FindSummonSlot(state.Players[qa.OwnerSeat], qa.PreferredSlot);
+                if (slot < 0) break;
+                var copy = _engine.CloneCardEntityAsCopy(state, src, qa.OwnerSeat, Zone.Board);
+                copy.SuppressDeathrattle = true;
+                PlaceMinionIntoSlot(state, state.Players[qa.OwnerSeat], copy, slot, events);
+                OnMinionSummoned(state, copy, events);
+                break;
+            }
+
+            case "D2Shield":
+            {
+                // D2护盾：当前生命翻倍；若超过生命上限，则上限也提升到该值。
+                var t = state.TryGetEntity(qa.ChosenTargetId);
+                if (t == null || t.Zone != Zone.Board || t.IsDestroyed) break;
+                int maxHp = _engine.GetMaxHealth(state, t);
+                int cur = Math.Max(0, _engine.GetHealth(state, t));
+                int doubled = cur * 2;
+                if (doubled > maxHp)
+                {
+                    t.Enchantments.Add(new Enchantment
+                    {
+                        Id = state.NextEnchantmentId++,
+                        SourceCardId = qa.SourceCardId,
+                        HpDelta = doubled - maxHp,
+                    });
+                    t.Damage = 0;
+                }
+                else
+                {
+                    t.Damage = maxHp - doubled;
+                }
+                events.Add(new HealedEvt(t.Id, Math.Max(0, doubled - cur)));
+                break;
+            }
+
+            case "DangerMachine6":
+            {
+                // 危险机器6型：双方回合结束时在 6 个结果里随机转盘。
+                var amulet = state.TryGetEntity(qa.SourceEntityId);
+                if (amulet == null || amulet.Zone != Zone.SpellZone) break;
+                var amuletOwner = state.Players[qa.OwnerSeat];
+                int oppSeat = -1;
+                for (int s = 0; s < state.Players.Length; s++)
+                    if (state.Players[s].IsAlive && state.Players[s].Team != amuletOwner.Team) { oppSeat = s; break; }
+
+                void Queue(int seat, ActionDef a) => state.ActionQueue.Insert(0, new QueuedAction
+                {
+                    Action = a,
+                    OwnerSeat = seat,
+                    SourceEntityId = amulet.Id,
+                    SourceCardId = amulet.CardId,
+                });
+
+                int roll = state.Rng.NextInt(6);
+                switch (roll)
+                {
+                    case 0:
+                        Queue(amuletOwner.Seat, new ActionDef { Op = ActionOp.Discard, Count = 3, Pick = Pick.Random });
+                        break;
+                    case 1:
+                        if (oppSeat >= 0) Queue(oppSeat, new ActionDef { Op = ActionOp.Discard, Count = 3, Pick = Pick.Random });
+                        break;
+                    case 2:
+                        Queue(amuletOwner.Seat, new ActionDef { Op = ActionOp.Draw, Count = 3 });
+                        break;
+                    case 3:
+                        if (oppSeat >= 0) Queue(oppSeat, new ActionDef { Op = ActionOp.Draw, Count = 3 });
+                        break;
+                    case 4:
+                        Queue(amuletOwner.Seat, new ActionDef
+                        {
+                            Op = ActionOp.Destroy,
+                            Target = new SelectorDef { Who = Who.Random, Count = 1, Side = Side.Enemy, Kind = TargetKind.Minion },
+                        });
+                        break;
+                    case 5:
+                    {
+                        int slot = amulet.SlotIndex;
+                        if (slot >= 0 && slot < amuletOwner.SpellSlots.Length && amuletOwner.SpellSlots[slot] == amulet.Id)
+                            amuletOwner.SpellSlots[slot] = 0;
+                        _engine.ApplyZoneTransitionRule(state, amulet, Zone.SpellZone, Zone.Graveyard);
+                        amulet.SlotIndex = -1;
+                        amuletOwner.Graveyard.Add(amulet.Id);
+                        events.Add(new AmuletExpiredEvt(amuletOwner.Seat, amulet.Id, slot));
+                        break;
+                    }
+                }
+                break;
+            }
+
             default:
                 throw new InvalidOperationException($"未注册的卡牌脚本：{scriptName}");
         }
@@ -2713,6 +2817,24 @@ public sealed class EffectExecutor
     {
         var p = state.Players[seat];
         if (!p.IsAlive) return;
+
+        // 神器「千年锡杖」：法力消耗大于 5 的随从进入手牌时，费用变为 5（之后的光环/附魔仍可叠加）
+        if (_engine.HasRelic(state, seat, RelicEffectKind.MillenniumRod))
+        {
+            var added = state.TryGetEntity(addedEntityId);
+            if (added != null && added.Zone == Zone.Hand && _engine.GetCardDef(added.CardId).Type == CardType.Minion)
+            {
+                int before = _engine.GetCost(state, added);
+                if (before > 5)
+                    added.Enchantments.Add(new Enchantment
+                    {
+                        Id = state.NextEnchantmentId++,
+                        SourceCardId = added.CardId,
+                        CostDelta = 5 - before,
+                    });
+            }
+        }
+
         var boardMinions = new List<Entity>();
         for (int slot = 0; slot < p.MinionSlots.Length; slot++)
             if (p.MinionSlots[slot] != 0) boardMinions.Add(state.GetEntity(p.MinionSlots[slot]));
@@ -2973,6 +3095,41 @@ public sealed class EffectExecutor
                         break;
                     }
 
+                    // 轮盘蜘蛛：6 格等概率转盘，结果全部作用于发起攻击的敌方随从
+                    if (eff.Actions.Count == 1 && eff.Actions[0].Op == ActionOp.Script && eff.Actions[0].Name == "RouletteSpider")
+                    {
+                        ConsumeTrap(state, trapOwner, trap, events);
+                        int roll = state.Rng.NextInt(6);
+                        switch (roll)
+                        {
+                            case 0: AddRouletteBuff(state, attacker, trapDef.Id, 2, 0, events); break;
+                            case 1: AddRouletteBuff(state, attacker, trapDef.Id, 0, 2, events); break;
+                            case 2: AddRouletteBuff(state, attacker, trapDef.Id, -2, 0, events); break;
+                            case 3: AddRouletteBuff(state, attacker, trapDef.Id, 0, -2, events); break;
+                            case 4:
+                            {
+                                int rouletteCurTarget = targetId;
+                                var pool = ResolveEntities(state,
+                                    new SelectorDef { Side = Side.Any, Kind = TargetKind.Character },
+                                    trapOwner.Seat, sourceEntityId: attacker.Id);
+                                pool.RemoveAll(c => c.Id == attacker.Id || c.Id == rouletteCurTarget || c.IsDestroyed
+                                    || _engine.HasKeyword(state, c, KeywordFlags.Immune));
+                                if (pool.Count > 0)
+                                {
+                                    int old = targetId;
+                                    targetId = pool[state.Rng.NextInt(pool.Count)].Id;
+                                    events.Add(new AttackRedirectedEvt(attacker.Id, old, targetId));
+                                }
+                                break;
+                            }
+                            case 5:
+                                attacker.IsDestroyed = true;
+                                events.Add(new DestroyedEvt(attacker.Id));
+                                break;
+                        }
+                        break;
+                    }
+
                     ConsumeTrap(state, trapOwner, trap, events);
                     int atkVal = _engine.GetAttack(state, attacker);
                     for (int ai = 0; ai < eff.Actions.Count; ai++)
@@ -3089,6 +3246,19 @@ public sealed class EffectExecutor
             ConsumeTrap(state, deadOwner, trap, events);
             EnqueueEffectsForTrigger(state, effects, Trigger.TrapFriendlyMinionDestroyedByEnemy, deadOwnerSeat, trap.Id, trap.CardId);
         }
+    }
+
+    /// <summary>轮盘蜘蛛的数值结果：直接给攻击随从挂一条永久附魔。</summary>
+    private static void AddRouletteBuff(GameState state, Entity target, string sourceCardId, int atk, int hp, List<GameEvent> events)
+    {
+        target.Enchantments.Add(new Enchantment
+        {
+            Id = state.NextEnchantmentId++,
+            SourceCardId = sourceCardId,
+            AtkDelta = atk,
+            HpDelta = hp,
+        });
+        events.Add(new BuffedEvt(target.Id, atk, hp));
     }
 
     private void ConsumeTrap(GameState state, PlayerState trapOwner, Entity trap, List<GameEvent> events)

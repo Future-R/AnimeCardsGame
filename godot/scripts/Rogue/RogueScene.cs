@@ -1640,7 +1640,7 @@ public partial class RogueScene : Control
             return;
         }
 
-        // 先开完初始 4 包，准备第 2 关二选一地图 / 构筑 / 奖励 / 牌店
+        // 开完初始角色包（数量由 economy.json 的 initialHeroPacks 决定，当前为 5 包）
         while (demo.PendingPackIds.Count > 0)
         {
             Ctrl.OpenNextPendingPack(demo);

@@ -66,7 +66,7 @@ public sealed class RogueRunController
             });
         }
 
-        // 开局队列：4 包对应英雄的角色包
+        // 开局队列：5 包对应英雄的角色包
         for (int i = 0; i < Catalog.Economy.InitialHeroPacks; i++)
             run.PendingPackIds.Add(heroCfg.StarterPackId);
 

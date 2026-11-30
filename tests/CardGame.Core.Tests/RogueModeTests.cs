@@ -97,7 +97,7 @@ public class RogueModeTests
     {
         Assert.Empty(Db.Value.Validate());
         Assert.Empty(Catalog.Value.Validate(Db.Value));
-        Assert.Equal(12, Catalog.Value.Relics.Count);
+        Assert.Equal(13, Catalog.Value.Relics.Count);
         Assert.Equal(24, Catalog.Value.Enemies.Count);
         for (int f = 1; f <= 8; f++)
             Assert.Equal(3, Catalog.Value.GetEnemiesForFloor(f).Count);
@@ -350,8 +350,8 @@ public class RogueModeTests
         for (int f = 1; f <= 6; f++)
             Assert.Equal(2, kaibaRun.Floors[f].CandidateEnemyIds.Count);
 
-        // 开完开局 4 包角色包 → 自动填好第 1 关合法 10 张卡组并进入 ChooseEnemy
-        for (int i = 0; i < 4; i++)
+        // 开完开局角色包（由经济配置决定，当前为 5 包）→ 自动填好第 1 关合法 10 张卡组并进入 ChooseEnemy
+        for (int i = 0; i < Catalog.Value.Economy.InitialHeroPacks; i++)
         {
             var opened = ctrl.OpenNextPendingPack(joeyRun);
             Assert.Equal(5, opened.Pulls.Count);

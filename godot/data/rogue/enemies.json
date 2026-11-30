@@ -1211,7 +1211,7 @@
     "heroHealth": 40,
     "heroPower": {
       "name": "黑魔导爆裂",
-      "cost": 2,
+      "cost": 1,
       "passive": false,
       "text": "对一名敌方角色造成2点法术伤害。",
       "effects": [
@@ -1301,7 +1301,7 @@
     "heroHealth": 40,
     "heroPower": {
       "name": "深渊交易",
-      "cost": 2,
+      "cost": 1,
       "passive": false,
       "text": "抽1张牌。",
       "effects": [
@@ -1383,7 +1383,7 @@
     "heroHealth": 40,
     "heroPower": {
       "name": "圣光沐浴",
-      "cost": 2,
+      "cost": 1,
       "passive": false,
       "text": "为己方英雄恢复3点生命。",
       "effects": [
@@ -1468,9 +1468,9 @@
     "heroHealth": 60,
     "heroPower": {
       "name": "究极龙威",
-      "cost": 2,
+      "cost": 1,
       "passive": false,
-      "text": "直到回合结束，所有友方随从+2/+1。",
+      "text": "直到回合结束，所有友方随从+2/+2。",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -1484,7 +1484,7 @@
                 "excludeSelf": false
               },
               "atk": 2,
-              "hp": 1,
+              "hp": 2,
               "spell": false,
               "temporary": true,
               "keepEnchantments": false
@@ -1539,8 +1539,8 @@
     "specialRules": [
       {
         "kind": "StartMaxManaBonus",
-        "amount": 1,
-        "description": "初始法力上限 +1"
+        "amount": 2,
+        "description": "初始法力上限 +2"
       },
       {
         "kind": "StartWithMinion",
@@ -1564,14 +1564,14 @@
       "name": "神拳震荡",
       "cost": 2,
       "passive": false,
-      "text": "对一个随机敌方随从造成3点伤害。",
+      "text": "对一个随机敌方随从造成8点伤害。",
       "effects": [
         {
           "trigger": "HeroPower",
           "actions": [
             {
               "op": "Damage",
-              "amount": 3,
+              "amount": 8,
               "target": {
                 "who": "Random",
                 "count": 1,
@@ -1715,8 +1715,8 @@
     "specialRules": [
       {
         "kind": "StartArmor",
-        "amount": 8,
-        "description": "开局自带 8 点护甲"
+        "amount": 30,
+        "description": "开局自带 30 点护甲"
       },
       {
         "kind": "ExtraDrawPerTurn",

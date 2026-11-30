@@ -23,6 +23,7 @@ public enum RelicEffectKind
     MillenniumEye,         // 千年眼：对方的手牌和陷阱始终对你展示
     MillenniumScale,       // 千年天平：回合开始时，发现一张可作为你额外牌库中融合素材的随从，其法力消耗-1
     CallOfTheHaunted,      // 活死人的呼声：从手牌打出随从后，触发亡语
+    MillenniumRod,         // 千年锡杖：法力消耗大于5的随从进入手牌时，法力消耗变为5
 }
 
 public sealed class RelicDef
@@ -141,7 +142,7 @@ public sealed class EnemyDef
 public sealed class RogueEconomyConfig
 {
     public int StartingDp { get; init; } = 120;
-    public int InitialHeroPacks { get; init; } = 4;
+    public int InitialHeroPacks { get; init; } = 5;
     public int CardsPerPack { get; init; } = 5;
 
     // 开包单张稀有度权重（百分比整数，总和 100）
@@ -329,6 +330,7 @@ public sealed class RogueCatalog
             case "R-10": kind = RelicEffectKind.MillenniumEye; return true;
             case "R-11": kind = RelicEffectKind.MillenniumScale; return true;
             case "R-12": kind = RelicEffectKind.CallOfTheHaunted; return true;
+            case "R-13": kind = RelicEffectKind.MillenniumRod; return true;
             default: kind = default; return false;
         }
     }

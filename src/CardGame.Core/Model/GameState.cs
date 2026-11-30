@@ -104,6 +104,8 @@ public sealed class Entity
     public bool IsDestroyed { get; set; }
     /// <summary>最近一次对该随从造成有效伤害或消灭标记的来源座位（用于判定“被对手消灭”）。</summary>
     public int LastDestroyedBySeat { get; set; } = -1;
+    /// <summary>失去亡语的复制体（双生精灵）。</summary>
+    public bool SuppressDeathrattle { get; set; }
     public int PlayOrder { get; set; }
     /// <summary>陷阱盖伏入场时的全局回合号（规则：陷阱在设置的回合不能发动）。</summary>
     public int PlacedTurnNumber { get; set; } = -1;

@@ -94,5 +94,13 @@
     "icon": "",
     "effectKind": "CallOfTheHaunted",
     "shopPrice": 500
+  },
+  {
+    "id": "R-13",
+    "name": "千年锡杖",
+    "description": "法力消耗大于5的随从进入手牌时，法力消耗变为5。",
+    "icon": "",
+    "effectKind": "MillenniumRod",
+    "shopPrice": 500
   }
 ]

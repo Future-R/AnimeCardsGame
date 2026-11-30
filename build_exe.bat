@@ -7,9 +7,15 @@ if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 set "GODOT_PROJ=%ROOT%\godot"
 set "OUT_DIR=%ROOT%\build\windows"
 set "OUT_EXE=%OUT_DIR%\AnimeCardsGame.exe"
+set "SFX_OUT=%ROOT%\build\AnimeCardsGame-standalone.exe"
+set "SFX_CFG=%TEMP%\acg_sfx.cfg"
 
 set "NO_PAUSE=0"
-if /I "%~1"=="--nopause" set "NO_PAUSE=1"
+set "MAKE_SFX=0"
+for %%A in (%*) do (
+    if /I "%%A"=="--nopause" set "NO_PAUSE=1"
+    if /I "%%A"=="--sfx" set "MAKE_SFX=1"
+)
 
 rem 系统 dotnet 可能只装了运行时（无 SDK），优先使用用户目录里带 SDK 的安装
 if exist "%USERPROFILE%\.dotnet\dotnet.exe" (
@@ -63,10 +69,45 @@ if not exist "%OUT_EXE%" (
 )
 
 for %%F in ("%OUT_EXE%") do set "SIZE_BYTES=%%~zF"
+
+if "%MAKE_SFX%"=="1" (
+    echo.
+    echo [3/3] Packaging single-file SFX ^(WinRAR^)...
+    set "RAR=%WINRAR_RAR%"
+    if not defined RAR set "RAR=%ProgramFiles%\WinRAR\Rar.exe"
+    if not exist "!RAR!" (
+        echo [ERROR] Rar.exe not found. Set WINRAR_RAR to its full path.
+        goto :fail
+    )
+    (
+        echo Setup=AnimeCardsGame.exe
+        echo TempMode
+        echo Silent=2
+        echo Overwrite=1
+        echo Title=AnimeCardsGame
+    ) > "%SFX_CFG%"
+    pushd "%OUT_DIR%"
+    "!RAR!" a -sfxDefault64.SFX -r -m5 -md64m -z"%SFX_CFG%" "%SFX_OUT%" .
+    if errorlevel 1 (
+        popd
+        goto :fail
+    )
+    popd
+    del "%SFX_CFG%" >nul 2>&1
+    if not exist "%SFX_OUT%" (
+        echo [ERROR] SFX output missing: %SFX_OUT%
+        goto :fail
+    )
+)
+
 echo.
 echo [SUCCESS] Windows EXE built!
 echo           Dir : %OUT_DIR%
 echo           File: %OUT_EXE% (!SIZE_BYTES! bytes)
+if "%MAKE_SFX%"=="1" (
+    for %%F in ("%SFX_OUT%") do set "SFX_BYTES=%%~zF"
+    echo           Single-file SFX: %SFX_OUT% (!SFX_BYTES! bytes)
+)
 if "%NO_PAUSE%"=="0" pause
 exit /b 0
 

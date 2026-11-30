@@ -555,9 +555,11 @@ public sealed class GameEngine
     public IReadOnlyList<EffectDef> GetEffects(GameState state, Entity entity)
     {
         var definition = GetCardDef(entity.CardId);
-        if (entity.InheritedCardIds.Count == 0) return definition.Effects;
+        if (entity.InheritedCardIds.Count == 0 && !entity.SuppressDeathrattle) return definition.Effects;
         var effects = new List<EffectDef>(definition.Effects);
         foreach (var cardId in entity.InheritedCardIds) effects.AddRange(GetCardDef(cardId).Effects);
+        if (entity.SuppressDeathrattle)
+            effects.RemoveAll(e => e.Trigger.Contains(CardGame.Core.Effects.Trigger.Deathrattle));
         return effects;
     }
 
@@ -589,38 +591,53 @@ public sealed class GameEngine
         for (int i = 0; i < cardEntity.Enchantments.Count; i++)
             cost += cardEntity.Enchantments[i].CostDelta;
 
+        void ApplyCostAuras(GameState st, Entity source, PlayerState auraOwner)
+        {
+            var auraEffects = GetEffects(st, source);
+            for (int ei = 0; ei < auraEffects.Count; ei++)
+            {
+                var eff = auraEffects[ei];
+                if (!eff.Trigger.Contains(Trigger.Aura)) continue;
+                for (int ai = 0; ai < eff.Actions.Count; ai++)
+                {
+                    var act = eff.Actions[ai];
+                    if (act.Op != ActionOp.CostModifier || act.Amount == null) continue;
+                    bool scopeMatch = act.Scope switch
+                    {
+                        Scope.Friendly => auraOwner.Seat == cardEntity.OwnerSeat,
+                        Scope.Enemy => auraOwner.Team != st.Players[cardEntity.OwnerSeat].Team,
+                        Scope.Both => true,
+                        _ => false,
+                    };
+                    if (!scopeMatch) continue;
+                    if (act.Filter?.Type is { } reqType && def.Type != reqType) continue;
+                    if (act.Filter?.Tribe is { } reqTribe && !def.HasTribe(reqTribe)) continue;
+                    if (act.Filter?.Keyword is { } reqKw && !def.Keywords.Contains(reqKw)) continue;
+                    cost += act.Amount.Base;
+                }
+            }
+        }
+
+        // 费用光环可能来自场上随从，也可能来自法术区的护符（前线基地）
         for (int s = 0; s < state.Players.Length; s++)
         {
             var p = state.Players[s];
             if (!p.IsAlive) continue;
+
             for (int slot = 0; slot < p.MinionSlots.Length; slot++)
             {
                 int mid = p.MinionSlots[slot];
                 if (mid == 0) continue;
                 var mEnt = state.GetEntity(mid);
                 if (mEnt.IsDestroyed || GetHealth(state, mEnt) <= 0) continue;
-                var effects = GetEffects(state, mEnt);
-                for (int ei = 0; ei < effects.Count; ei++)
-                {
-                    var eff = effects[ei];
-                    if (!eff.Trigger.Contains(Trigger.Aura)) continue;
-                    for (int ai = 0; ai < eff.Actions.Count; ai++)
-                    {
-                        var act = eff.Actions[ai];
-                        if (act.Op != ActionOp.CostModifier || act.Amount == null) continue;
-                        bool scopeMatch = act.Scope switch
-                        {
-                            Scope.Friendly => p.Seat == cardEntity.OwnerSeat,
-                            Scope.Enemy => p.Team != state.Players[cardEntity.OwnerSeat].Team,
-                            Scope.Both => true,
-                            _ => false,
-                        };
-                        if (!scopeMatch) continue;
-                        if (act.Filter?.Type is { } reqType && def.Type != reqType) continue;
-                        if (act.Filter?.Tribe is { } reqTribe && !def.HasTribe(reqTribe)) continue;
-                        cost += act.Amount.Base;
-                    }
-                }
+                ApplyCostAuras(state, mEnt, p);
+            }
+            for (int slot = 0; slot < p.SpellSlots.Length; slot++)
+            {
+                int sid = p.SpellSlots[slot];
+                if (sid == 0) continue;
+                var sEnt = state.GetEntity(sid);
+                ApplyCostAuras(state, sEnt, p);
             }
         }
         // 神器「黑魔导」：法术法力消耗-1
@@ -2011,6 +2028,20 @@ public sealed class GameEngine
             if (id == 0) continue;
             var spell = state.GetEntity(id);
             Effects.EnqueueEffectsForTrigger(state, GetEffects(state, spell), Trigger.TurnEndSelf, p.Seat, id, spell.CardId);
+        }
+
+        // 任意一方回合结束触发（如危险机器6型：双方回合结束都转盘）
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var other = state.Players[s];
+            if (!other.IsAlive) continue;
+            for (int slot = 0; slot < other.SpellSlots.Length; slot++)
+            {
+                int id = other.SpellSlots[slot];
+                if (id == 0) continue;
+                var spell = state.GetEntity(id);
+                Effects.EnqueueEffectsForTrigger(state, GetEffects(state, spell), Trigger.TurnEndAny, other.Seat, id, spell.CardId);
+            }
         }
 
         // 回响临时牌消失

@@ -4,11 +4,13 @@
     "name": "鹰身女妖的羽毛扫",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Normal",
     "rarity": "Legendary",
     "cost": 3,
-    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "消灭对手场上的全部后援牌。",
     "art": "res://assets/cards/S2-001.webp",
     "artSource": "http://www.ygotoken.com/images/altered/webp/4678-2.webp",
@@ -50,6 +52,8 @@
       "Taunt",
       "DivineShield"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "屏障。守护。亡语：抽一张「鹰身」牌。",
     "art": "res://assets/cards/S2-002.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4392.webp",
@@ -87,6 +91,8 @@
       "Beast"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：将一个友方随从返回手牌，如果是「鹰身」随从，法力消耗-2。",
     "art": "res://assets/cards/S2-003.webp",
     "artSource": "http://www.ygotoken.com/images/webp/10563.webp",
@@ -126,6 +132,8 @@
       "Beast"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：将墓地三张「鹰身」牌洗入牌库，那些牌的法力消耗-3。抽一张牌。",
     "art": "res://assets/cards/S2-004.webp",
     "artSource": "http://www.ygotoken.com/images/webp/10516.webp",
@@ -152,15 +160,16 @@
     "type": "Minion",
     "rarity": "Rare",
     "cost": 6,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
     "fusionMaterials": [
       "鹰身女郎",
       "鹰身女郎",
       "鹰身女郎"
     ],
-    "tribes": [
-      "Beast"
-    ],
-    "keywords": [],
+    "fusionRules": [],
     "text": "亡语：将三张0费的[鹰身女郎]置入手牌。",
     "art": "res://assets/cards/S2-005.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4069.webp",
@@ -193,6 +202,8 @@
       "Beast"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "每当有「鹰身」牌进入手牌，对方战场随机一张牌返回手牌。",
     "art": "res://assets/cards/S2-006.webp",
     "artSource": "http://www.ygotoken.com/images/webp/14194.webp",
@@ -241,6 +252,8 @@
       "Beast"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：发现一张「鹰身」牌，那张牌法力消耗变为0。",
     "art": "res://assets/cards/S2-007.webp",
     "artSource": "http://www.ygotoken.com/images/webp/14166.webp",
@@ -283,11 +296,8 @@
     "keywords": [
       "Synergy"
     ],
-    "text": "协同：获得冲锋，并且无视守护。",
-    "art": "res://assets/cards/S2-008.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/5583.webp",
-    "collectible": true,
-    "effects": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "synergy": {
       "grantKeywords": [
         "Charge"
@@ -296,7 +306,12 @@
       "immuneWhileAttacking": false,
       "multiStrike": 0,
       "trample": false
-    }
+    },
+    "text": "协同：获得冲锋，并且无视守护。",
+    "art": "res://assets/cards/S2-008.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5583.webp",
+    "collectible": true,
+    "effects": []
   },
   {
     "id": "S2-009",
@@ -313,6 +328,16 @@
     "keywords": [
       "Synergy"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "synergy": {
+      "requireTribe": "Warrior",
+      "grantKeywords": [],
+      "ignoreTaunt": false,
+      "immuneWhileAttacking": false,
+      "multiStrike": 0,
+      "trample": true
+    },
     "text": "弃置：召唤到战场。协同：战士族才能装备，对随从造成伤害时，超出的伤害由敌方英雄承担。",
     "art": "res://assets/cards/S2-009.webp",
     "artSource": "http://www.ygotoken.com/images/webp/5582.webp",
@@ -330,15 +355,7 @@
           }
         ]
       }
-    ],
-    "synergy": {
-      "requireTribe": "Warrior",
-      "grantKeywords": [],
-      "ignoreTaunt": false,
-      "immuneWhileAttacking": false,
-      "multiStrike": 0,
-      "trample": true
-    }
+    ]
   },
   {
     "id": "S2-010",
@@ -353,6 +370,8 @@
       "Warrior"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "",
     "art": "res://assets/cards/S2-010.webp",
     "artSource": "http://www.ygotoken.com/images/webp/5581.webp",
@@ -366,14 +385,15 @@
     "type": "Minion",
     "rarity": "Epic",
     "cost": 6,
-    "fusionMaterials": [
-      "暗黑界的战士 暗黑之剑",
-      "漆黑的斗龙"
-    ],
     "tribes": [
       "Warrior"
     ],
     "keywords": [],
+    "fusionMaterials": [
+      "暗黑界的战士 暗黑之剑",
+      "漆黑的斗龙"
+    ],
+    "fusionRules": [],
     "text": "亡语：召唤「暗黑界的战士 暗黑之剑」。",
     "art": "res://assets/cards/S2-011.webp",
     "artSource": "http://www.ygotoken.com/images/webp/6204.webp",
@@ -406,6 +426,8 @@
       "Dragon"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "弃置：随机消灭对手战场上一张牌，然后随机从对手手牌召唤一个随从到自己战场。",
     "art": "res://assets/cards/S2-012.webp",
     "artSource": "http://www.ygotoken.com/images/webp/9712.webp",
@@ -430,11 +452,13 @@
     "name": "暗黑界之雷",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Normal",
     "rarity": "Epic",
     "cost": 6,
-    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "随机消灭两个敌方随从，每成功消灭一个弃一张牌。",
     "art": "res://assets/cards/S2-013.webp",
     "artSource": "http://www.ygotoken.com/images/webp/6512.webp",
@@ -467,6 +491,8 @@
       "Demon"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "弃置：抽一张牌。",
     "art": "res://assets/cards/S2-014.webp",
     "artSource": "http://www.ygotoken.com/images/webp/9713.webp",
@@ -491,11 +517,13 @@
     "name": "暗黑界的援军",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Normal",
     "rarity": "Common",
     "cost": 2,
-    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "弃一张牌，抽一张牌，召唤墓地中一个「暗黑界」随从。",
     "art": "res://assets/cards/S2-015.webp",
     "artSource": "http://www.ygotoken.com/images/webp/15542.webp",
@@ -544,11 +572,13 @@
     "name": "手牌抹杀",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Normal",
     "rarity": "Common",
     "cost": 1,
-    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "双方弃置所有手牌，抽相同数量的牌。",
     "art": "res://assets/cards/S2-016.webp",
     "artSource": "rush-duel/15942.png",
@@ -581,6 +611,8 @@
       "Spellcaster"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场或亡语：如果你手牌中有「被封印者的右臂」、「被封印者的左臂」、「被封印者的右足」、「被封印者的左足」各一张，你获得决斗胜利。",
     "art": "res://assets/cards/S2-017.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4027.webp",
@@ -616,6 +648,8 @@
       "Spellcaster"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "",
     "art": "res://assets/cards/S2-018.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4025.webp",
@@ -635,6 +669,8 @@
       "Spellcaster"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "",
     "art": "res://assets/cards/S2-019.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4023.webp",
@@ -654,6 +690,8 @@
       "Spellcaster"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "",
     "art": "res://assets/cards/S2-020.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4026.webp",
@@ -673,6 +711,8 @@
       "Spellcaster"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "",
     "art": "res://assets/cards/S2-021.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4024.webp",
@@ -684,11 +724,13 @@
     "name": "火球",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Normal",
     "rarity": "Common",
     "cost": 4,
-    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "造成6点伤害。",
     "art": "res://assets/cards/S2-022.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4350.webp",
@@ -723,11 +765,13 @@
     "name": "圣杯A",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Normal",
     "rarity": "Common",
     "cost": 1,
-    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "转盘：抽一张、抽两张、抽三张、对手抽一张、对手抽两张、对手抽三张。",
     "art": "res://assets/cards/S2-023.webp",
     "artSource": "http://www.ygotoken.com/images/webp/7623.webp",
@@ -760,6 +804,8 @@
       "Rock"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "亡语：双方弃所有牌，双方抽五张牌。",
     "art": "res://assets/cards/S2-024.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4597.webp",
@@ -784,11 +830,13 @@
     "name": "治疗之母",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Normal",
     "rarity": "Epic",
     "cost": 2,
-    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "为所有友方角色恢复7点生命。",
     "art": "res://assets/cards/S2-025.webp",
     "artSource": "rush-duel/16285.png",
@@ -819,13 +867,15 @@
     "name": "黑项链",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Equipment",
+    "durability": 5,
     "rarity": "Rare",
     "cost": 3,
-    "spellKind": "Equipment",
     "attack": 1,
-    "durability": 5,
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "亡语：对敌方英雄造成3点法术伤害。",
     "art": "res://assets/cards/S2-026.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4317.webp",
@@ -856,13 +906,17 @@
     "name": "神剑 不死鸟之剑",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Equipment",
+    "durability": 3,
     "rarity": "Rare",
     "cost": 2,
-    "spellKind": "Equipment",
     "attack": 3,
-    "durability": 3,
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "equipRequireTribe": "Warrior",
+    "canEquipHero": false,
     "text": "战士随从才能装备。亡语：将一张「神剑 不死鸟之剑」置入手牌。",
     "art": "res://assets/cards/S2-027.webp",
     "artSource": "http://www.ygotoken.com/images/webp/6458.webp",
@@ -881,9 +935,7 @@
           }
         ]
       }
-    ],
-    "equipRequireTribe": "Warrior",
-    "canEquipHero": false
+    ]
   },
   {
     "id": "S2-028",
@@ -900,6 +952,8 @@
     "keywords": [
       "Spellproof"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "魔免。回合结束时，消灭对手一张后援牌，从墓地召唤一个神随从。",
     "art": "res://assets/cards/S2-028.webp",
     "artSource": "http://www.ygotoken.com/images/webp/14903.webp",
@@ -957,6 +1011,8 @@
     "keywords": [
       "Spellproof"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "魔免。回合开始时，消灭对手所有随从。",
     "art": "res://assets/cards/S2-029.webp",
     "artSource": "http://www.ygotoken.com/images/altered/webp/4998-2.webp",
@@ -997,6 +1053,8 @@
     "keywords": [
       "DivineShield"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "屏障。登场：双方战场和墓地每有一个龙随从，本随从获得+1/+1。",
     "art": "res://assets/cards/S2-030.webp",
     "artSource": "rush-duel/16307.png",
@@ -1029,6 +1087,8 @@
     "keywords": [
       "Deathtouch"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "死触。本随从获得治疗时，随机攻击一次。",
     "art": "res://assets/cards/S2-031.webp",
     "artSource": "Gemini_Generated_Image_7m2elw7m2elw7m2e.png",
@@ -1061,6 +1121,8 @@
       "Mech"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "",
     "art": "res://assets/cards/S2-032.webp",
     "artSource": "http://www.ygotoken.com/images/webp/5504.webp",
@@ -1082,11 +1144,8 @@
     "keywords": [
       "Synergy"
     ],
-    "text": "协同：机械随从才能装备。装备者攻击时免疫伤害。",
-    "art": "res://assets/cards/S2-033.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/5552.webp",
-    "collectible": true,
-    "effects": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "synergy": {
       "requireTribe": "Mech",
       "grantKeywords": [],
@@ -1094,7 +1153,12 @@
       "immuneWhileAttacking": true,
       "multiStrike": 0,
       "trample": false
-    }
+    },
+    "text": "协同：机械随从才能装备。装备者攻击时免疫伤害。",
+    "art": "res://assets/cards/S2-033.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5552.webp",
+    "collectible": true,
+    "effects": []
   },
   {
     "id": "S2-034",
@@ -1111,11 +1175,8 @@
     "keywords": [
       "Synergy"
     ],
-    "text": "协同：机械随从才能装备。装备者获得2连击。",
-    "art": "res://assets/cards/S2-034.webp",
-    "artSource": "http://www.ygotoken.com/images/webp/5555.webp",
-    "collectible": true,
-    "effects": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "synergy": {
       "requireTribe": "Mech",
       "grantKeywords": [],
@@ -1123,7 +1184,12 @@
       "immuneWhileAttacking": false,
       "multiStrike": 2,
       "trample": false
-    }
+    },
+    "text": "协同：机械随从才能装备。装备者获得2连击。",
+    "art": "res://assets/cards/S2-034.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5555.webp",
+    "collectible": true,
+    "effects": []
   },
   {
     "id": "S2-035",
@@ -1132,15 +1198,16 @@
     "type": "Minion",
     "rarity": "Rare",
     "cost": 8,
+    "tribes": [
+      "Mech"
+    ],
+    "keywords": [],
     "fusionMaterials": [
       "X-首领加农",
       "Y-龙头",
       "Z-金属履带"
     ],
-    "tribes": [
-      "Mech"
-    ],
-    "keywords": [],
+    "fusionRules": [],
     "text": "登场：弃一张牌，消灭对手一个随从，消灭对手一张后援牌，弃置对手一张手牌。",
     "art": "res://assets/cards/S2-035.webp",
     "artSource": "http://www.ygotoken.com/images/webp/5556.webp",
@@ -1173,6 +1240,8 @@
       "Warrior"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：和一个随从交换攻击和生命。",
     "art": "res://assets/cards/S2-036.webp",
     "artSource": "rush-duel/16983.png",
@@ -1213,6 +1282,8 @@
     "health": 3,
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "双方随从获得治疗时，你抽一张牌。",
     "art": "res://assets/cards/S2-037.webp",
     "artSource": "rush-duel/16766.png",
@@ -1245,6 +1316,8 @@
       "Spellcaster"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "亡语：从牌库召唤一个「守墓的使徒」以外的「守墓」随从。",
     "art": "res://assets/cards/S2-038.webp",
     "artSource": "http://www.ygotoken.com/images/webp/10917.webp",
@@ -1286,6 +1359,8 @@
       "Spellcaster"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "双方融合召唤时，将素材的复制置入你的手牌。",
     "art": "res://assets/cards/S2-039.webp",
     "artSource": "http://www.ygotoken.com/images/webp/13900.webp",
@@ -1318,6 +1393,8 @@
       "Spellcaster"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "你的其它随从拥有+1/+2。",
     "art": "res://assets/cards/S2-040.webp",
     "artSource": "http://www.ygotoken.com/images/webp/8761.webp",
@@ -1355,7 +1432,9 @@
     "health": 1,
     "tribes": [],
     "keywords": [],
-    "text": "登场：拼点：如果你的牌法力消耗较高，消灭对方战场全部卡牌，否则消灭我方战场全部卡牌。",
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：拼点，如果你的牌法力消耗较高，消灭对方战场全部卡牌，否则消灭我方战场全部卡牌。",
     "art": "res://assets/cards/S2-041.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4022.webp",
     "collectible": true,
@@ -1365,6 +1444,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "TimeMagician"
           }
         ]
@@ -1378,16 +1460,17 @@
     "type": "Minion",
     "rarity": "Rare",
     "cost": 7,
-    "fusionMaterials": [
-      "时间魔术师",
-      "宝贝龙"
-    ],
     "attack": 6,
     "health": 8,
     "tribes": [
       "Dragon"
     ],
     "keywords": [],
+    "fusionMaterials": [
+      "时间魔术师",
+      "宝贝龙"
+    ],
+    "fusionRules": [],
     "text": "",
     "art": "res://assets/cards/S2-042.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4075.webp",
@@ -1401,16 +1484,17 @@
     "type": "Minion",
     "rarity": "Epic",
     "cost": 9,
-    "fusionMaterials": [
-      "时间魔术师",
-      "黑魔术师"
-    ],
     "attack": 4,
     "health": 9,
     "tribes": [
       "Spellcaster"
     ],
     "keywords": [],
+    "fusionMaterials": [
+      "时间魔术师",
+      "黑魔术师"
+    ],
+    "fusionRules": [],
     "text": "登场：发现一张法术牌，再发现一张法术牌。",
     "art": "res://assets/cards/S2-043.webp",
     "artSource": "http://www.ygotoken.com/images/webp/5230.webp",
@@ -1422,20 +1506,30 @@
           {
             "op": "Discover",
             "from": {
+              "who": "All",
               "pool": "AllCards",
-              "type": "Spell"
+              "type": "Spell",
+              "excludeSelf": false
             },
+            "count": 1,
             "then": "AddToHand",
-            "count": 1
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Discover",
             "from": {
+              "who": "All",
               "pool": "AllCards",
-              "type": "Spell"
+              "type": "Spell",
+              "excludeSelf": false
             },
+            "count": 1,
             "then": "AddToHand",
-            "count": 1
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1454,6 +1548,8 @@
     "keywords": [
       "DivineShield"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "屏障。受到伤害后获得屏障。",
     "art": "res://assets/cards/S2-044.webp",
     "artSource": "http://www.ygotoken.com/images/altered/webp/6000-1.webp",
@@ -1464,10 +1560,14 @@
         "actions": [
           {
             "op": "GiveKeyword",
-            "keyword": "DivineShield",
             "target": {
-              "who": "Self"
-            }
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "keyword": "DivineShield",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1478,11 +1578,13 @@
     "name": "鹰身女妖的羽翼休息",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Normal",
     "rarity": "Common",
     "cost": 2,
-    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "你战场上所有「鹰身」随从保留强化返回手牌，那些牌获得+2/+2。",
     "art": "res://assets/cards/S2-045.webp",
     "artSource": "http://www.ygotoken.com/images/webp/14168.webp",
@@ -1493,6 +1595,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "HarpieWingRest"
           }
         ]
@@ -1512,6 +1617,8 @@
       "Beast"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "抉择：抽一张野兽；或恢复3点生命。",
     "art": "res://assets/cards/S2-046.webp",
     "artSource": "http://www.ygotoken.com/images/webp/14165.webp",
@@ -1522,18 +1629,25 @@
         "target": {
           "who": "Chosen",
           "side": "Any",
-          "kind": "Character"
+          "kind": "Character",
+          "excludeSelf": false
         },
+        "actions": [],
         "options": [
           {
             "text": "抽一张野兽",
             "actions": [
               {
                 "op": "Draw",
-                "count": 1,
                 "filter": {
-                  "tribe": "Beast"
-                }
+                  "who": "All",
+                  "tribe": "Beast",
+                  "excludeSelf": false
+                },
+                "count": 1,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
               }
             ]
           },
@@ -1545,14 +1659,17 @@
                 "amount": 3,
                 "target": {
                   "who": "Chosen",
+                  "side": "Any",
                   "kind": "Character",
-                  "side": "Any"
-                }
+                  "excludeSelf": false
+                },
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
               }
             ]
           }
-        ],
-        "actions": []
+        ]
       }
     ]
   },
@@ -1569,6 +1686,8 @@
       "Beast"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：将一个友方随从返回手牌，如果是「鹰身」随从，将本随从所在列对面的牌全部返回手牌。",
     "art": "res://assets/cards/S2-047.webp",
     "artSource": "http://www.ygotoken.com/images/webp/11657.webp",
@@ -1586,6 +1705,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "HarpieHarpist"
           }
         ]
@@ -1597,11 +1719,13 @@
     "name": "华丽的鹰身女妖",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Trap",
     "rarity": "Rare",
     "cost": 4,
-    "spellKind": "Trap",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "陷阱：「鹰身」随从离开战场时触发，从牌库、手牌、墓地分别召唤一个「鹰身」随从。",
     "art": "res://assets/cards/S2-048.webp",
     "artSource": "http://www.ygotoken.com/images/webp/14169.webp",
@@ -1613,35 +1737,50 @@
           {
             "op": "Summon",
             "from": {
+              "who": "All",
               "side": "Friendly",
+              "kind": "Minion",
               "zone": "Deck",
-              "kind": "Minion",
-              "nameContains": "鹰身"
+              "nameContains": "鹰身",
+              "excludeSelf": false
             },
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Summon",
             "from": {
+              "who": "All",
               "side": "Friendly",
+              "kind": "Minion",
               "zone": "Hand",
-              "kind": "Minion",
-              "nameContains": "鹰身"
+              "nameContains": "鹰身",
+              "excludeSelf": false
             },
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Summon",
             "from": {
+              "who": "All",
               "side": "Friendly",
-              "zone": "Graveyard",
               "kind": "Minion",
-              "nameContains": "鹰身"
+              "zone": "Graveyard",
+              "nameContains": "鹰身",
+              "excludeSelf": false
             },
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1660,19 +1799,22 @@
       "Dragon"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [
+      {
+        "count": 1,
+        "tribe": "Rock"
+      },
+      {
+        "count": 1,
+        "tribe": "Dragon"
+      }
+    ],
     "text": "",
     "art": "res://assets/cards/S2-049.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4743.webp",
     "collectible": true,
-    "effects": [],
-    "fusionRules": [
-      {
-        "tribe": "Rock"
-      },
-      {
-        "tribe": "Dragon"
-      }
-    ]
+    "effects": []
   },
   {
     "id": "S2-050",
@@ -1689,6 +1831,8 @@
     "keywords": [
       "Rush"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "突袭。",
     "art": "res://assets/cards/S2-050.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4925.webp",
@@ -1708,6 +1852,8 @@
       "Dragon"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "回合结束时，弃一张牌，获得+1/+1。",
     "art": "res://assets/cards/S2-051.webp",
     "artSource": "http://www.ygotoken.com/images/webp/5335.webp",
@@ -1719,15 +1865,22 @@
           {
             "op": "Discard",
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
             "atk": 1,
             "hp": 1,
-            "target": {
-              "who": "Self"
-            }
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1746,6 +1899,8 @@
       "Warrior"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "",
     "art": "res://assets/cards/S2-052.webp",
     "artSource": "http://www.ygotoken.com/images/webp/5320.webp",
@@ -1759,10 +1914,6 @@
     "type": "Minion",
     "rarity": "Rare",
     "cost": 6,
-    "fusionMaterials": [
-      "战士 戴·格雷法",
-      "灵魂龙"
-    ],
     "attack": 0,
     "health": 0,
     "tribes": [
@@ -1771,12 +1922,16 @@
     "keywords": [
       "Spellproof"
     ],
+    "fusionMaterials": [
+      "战士 戴·格雷法",
+      "灵魂龙"
+    ],
+    "fusionRules": [],
     "text": "魔免。本随从召唤和攻击时不会触发陷阱。",
     "art": "res://assets/cards/S2-053.webp",
     "artSource": "http://www.ygotoken.com/images/webp/5319.webp",
     "collectible": true,
-    "effects": [],
-    "trapProof": true
+    "effects": []
   },
   {
     "id": "S2-054",
@@ -1793,6 +1948,8 @@
     "keywords": [
       "Rush"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "突袭。在本随从攻击并消灭一个随从后，为本随从恢复所有生命值。",
     "art": "res://assets/cards/S2-054.webp",
     "artSource": "http://www.ygotoken.com/images/webp/12486.webp",
@@ -1803,6 +1960,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "MightyPterosaur"
           }
         ]
@@ -1824,6 +1984,8 @@
     "keywords": [
       "Stealth"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "潜行。你的随从进入墓地时，本随从获得+1/+1。",
     "art": "res://assets/cards/S2-055.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4384.webp",
@@ -1834,11 +1996,15 @@
         "actions": [
           {
             "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
             "atk": 1,
             "hp": 1,
-            "target": {
-              "who": "Self"
-            }
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1849,11 +2015,13 @@
     "name": "唤龙笛",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Normal",
     "rarity": "Rare",
     "cost": 4,
-    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "从手牌召唤两只法力消耗7以下的龙随从。",
     "art": "res://assets/cards/S2-056.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4810.webp",
@@ -1865,14 +2033,19 @@
           {
             "op": "Summon",
             "from": {
+              "who": "All",
               "side": "Friendly",
-              "zone": "Hand",
               "kind": "Minion",
+              "zone": "Hand",
               "tribe": "Dragon",
-              "costLte": 7
+              "costLte": 7,
+              "excludeSelf": false
             },
             "count": 2,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1883,11 +2056,13 @@
     "name": "代价降低",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Normal",
     "rarity": "Common",
     "cost": 2,
-    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "弃一张牌，你手牌中所有随从法力消耗-2。",
     "art": "res://assets/cards/S2-057.webp",
     "artSource": "http://www.ygotoken.com/images/webp/5575.webp",
@@ -1899,12 +2074,18 @@
           {
             "op": "Discard",
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Script",
-            "name": "ReduceHandCost",
-            "amount": 2
+            "amount": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "ReduceHandCost"
           }
         ]
       }
@@ -1925,6 +2106,8 @@
     "keywords": [
       "Taunt"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "守护。登场：对所有敌方随从造成1点伤害。",
     "art": "res://assets/cards/S2-058.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4219.webp",
@@ -1940,8 +2123,12 @@
               "who": "All",
               "side": "Enemy",
               "kind": "Minion",
-              "zone": "Board"
-            }
+              "zone": "Board",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1958,12 +2145,13 @@
     "health": 5,
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "对方场上每有一个随从，本随从法力消耗-1。",
     "art": "res://assets/cards/S2-059.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4761.webp",
     "collectible": true,
-    "effects": [],
-    "costPerEnemyMinion": 1
+    "effects": []
   },
   {
     "id": "S2-060",
@@ -1978,6 +2166,8 @@
       "Reptile"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "亡语：将三张「寄生虫帕拉赛德」洗入对手牌库。",
     "art": "res://assets/cards/S2-060.webp",
     "artSource": "http://www.ygotoken.com/images/altered/webp/4769-1.webp",
@@ -1988,6 +2178,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "Paracide"
           }
         ]
@@ -2007,6 +2200,8 @@
       "Spellcaster"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：本随从的攻击和生命变为对手随机随从的攻击和生命。",
     "art": "res://assets/cards/S2-061.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4795.webp",
@@ -2017,6 +2212,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "CopyCat"
           }
         ]
@@ -2036,6 +2234,8 @@
       "Beast"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "回合结束时，随机攻击一个友方随从。",
     "art": "res://assets/cards/S2-062.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4751.webp",
@@ -2046,6 +2246,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "PantherWarrior"
           }
         ]
@@ -2067,6 +2270,8 @@
     "keywords": [
       "Rush"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "突袭。登场：手牌所有随从获得+1/+1。",
     "art": "res://assets/cards/S2-063.webp",
     "artSource": "http://www.ygotoken.com/images/webp/5318.webp",
@@ -2077,14 +2282,18 @@
         "actions": [
           {
             "op": "Buff",
-            "atk": 1,
-            "hp": 1,
             "target": {
               "who": "All",
               "side": "Friendly",
               "kind": "Minion",
-              "zone": "Hand"
-            }
+              "zone": "Hand",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -2103,6 +2312,8 @@
       "Warrior"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：对所有角色造成攻击数值的伤害。",
     "art": "res://assets/cards/S2-064.webp",
     "artSource": "https://p6.itc.cn/images01/20210515/6a26cdd6897d4a9580c99ef964a81395.jpeg",
@@ -2114,13 +2325,19 @@
           {
             "op": "Damage",
             "amount": {
+              "base": 0,
+              "bonus": 0,
               "var": "SelfAttack"
             },
             "target": {
               "who": "All",
               "side": "Any",
-              "kind": "Character"
-            }
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -2139,6 +2356,8 @@
       "Warrior"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "",
     "art": "res://assets/cards/S2-065.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4759.webp",
@@ -2159,6 +2378,8 @@
       "Stealth",
       "Deathtouch"
     ],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "潜行，死触。",
     "art": "res://assets/cards/S2-066.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4232.webp",
@@ -2170,11 +2391,13 @@
     "name": "黑洞",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Normal",
     "rarity": "Epic",
     "cost": 8,
-    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "消灭所有随从。",
     "art": "res://assets/cards/S2-067.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4342.webp",
@@ -2189,8 +2412,12 @@
               "who": "All",
               "side": "Any",
               "kind": "Minion",
-              "zone": "Board"
-            }
+              "zone": "Board",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -2201,11 +2428,13 @@
     "name": "魔术师防护",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Trap",
     "rarity": "Common",
     "cost": 1,
-    "spellKind": "Trap",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "陷阱：你的英雄承受伤害时触发，伤害-4。如果你控制魔法使随从，则免疫本次伤害。",
     "art": "res://assets/cards/S2-068.webp",
     "artSource": "http://www.ygotoken.com/images/webp/12511.webp",
@@ -2216,8 +2445,11 @@
         "actions": [
           {
             "op": "Script",
-            "name": "MagicianProtection",
-            "amount": 4
+            "amount": 4,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "MagicianProtection"
           }
         ]
       }
@@ -2236,6 +2468,8 @@
       "Mech"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：抽一张「黄色小工具」。",
     "art": "res://assets/cards/S2-069.webp",
     "artSource": "http://www.ygotoken.com/images/webp/6155.webp",
@@ -2246,10 +2480,15 @@
         "actions": [
           {
             "op": "Draw",
-            "count": 1,
             "filter": {
-              "cardName": "黄色小工具"
-            }
+              "who": "All",
+              "cardName": "黄色小工具",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -2268,6 +2507,8 @@
       "Mech"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：抽一张「绿色小工具」。",
     "art": "res://assets/cards/S2-070.webp",
     "artSource": "http://www.ygotoken.com/images/webp/6156.webp",
@@ -2278,10 +2519,15 @@
         "actions": [
           {
             "op": "Draw",
-            "count": 1,
             "filter": {
-              "cardName": "绿色小工具"
-            }
+              "who": "All",
+              "cardName": "绿色小工具",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -2300,6 +2546,8 @@
       "Mech"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：抽一张「红色小工具」。",
     "art": "res://assets/cards/S2-071.webp",
     "artSource": "http://www.ygotoken.com/images/webp/6151.webp",
@@ -2310,10 +2558,15 @@
         "actions": [
           {
             "op": "Draw",
-            "count": 1,
             "filter": {
-              "cardName": "红色小工具"
-            }
+              "who": "All",
+              "cardName": "红色小工具",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -2332,6 +2585,8 @@
       "Mech"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：手牌中的机械牌法力消耗-2。",
     "art": "res://assets/cards/S2-072.webp",
     "artSource": "http://www.ygotoken.com/images/webp/12500.webp",
@@ -2342,11 +2597,16 @@
         "actions": [
           {
             "op": "Script",
-            "name": "ReduceHandCost",
             "amount": 2,
             "filter": {
-              "tribe": "Mech"
-            }
+              "who": "All",
+              "tribe": "Mech",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "ReduceHandCost"
           }
         ]
       }
@@ -2365,6 +2625,8 @@
       "Mech"
     ],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "登场：手牌中的机械牌获得+2/+2。",
     "art": "res://assets/cards/S2-073.webp",
     "artSource": "http://www.ygotoken.com/images/webp/12501.webp",
@@ -2375,15 +2637,19 @@
         "actions": [
           {
             "op": "Buff",
-            "atk": 2,
-            "hp": 2,
             "target": {
               "who": "All",
               "side": "Friendly",
               "kind": "Minion",
               "zone": "Hand",
-              "tribe": "Mech"
-            }
+              "tribe": "Mech",
+              "excludeSelf": false
+            },
+            "atk": 2,
+            "hp": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -2394,11 +2660,13 @@
     "name": "机动要塞铁堡垒",
     "set": "S2",
     "type": "Spell",
+    "spellKind": "Trap",
     "rarity": "Common",
     "cost": 1,
-    "spellKind": "Trap",
     "tribes": [],
     "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "陷阱：你召唤机械随从时触发：消灭你所有机械随从，召唤一个具有突袭和守护的「机动要塞铁堡垒」，其攻击与生命是所有消灭随从的总和。",
     "art": "res://assets/cards/S2-074.webp",
     "artSource": "http://www.ygotoken.com/images/webp/12513.webp",
@@ -2409,7 +2677,400 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "FortressTrap"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-075",
+    "name": "前线基地",
+    "set": "S2",
+    "type": "Spell",
+    "spellKind": "Amulet",
+    "durability": 6,
+    "rarity": "Rare",
+    "cost": 2,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "护符6：协同随从法力消耗-3。",
+    "art": "res://assets/cards/S2-075.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5602.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "CostModifier",
+            "amount": -3,
+            "filter": {
+              "who": "All",
+              "keyword": "Synergy",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "scope": "Friendly",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-076",
+    "name": "魔术女武神",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 4,
+    "attack": 3,
+    "health": 6,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [
+      "Taunt"
+    ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "守护。",
+    "art": "res://assets/cards/S2-076.webp",
+    "artSource": "rush-duel/17979.png",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S2-077",
+    "name": "地狱火结界像",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 3,
+    "attack": 2,
+    "health": 4,
+    "tribes": [
+      "Elemental"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "在你施放一个法术后，造成2点伤害，随机分配到所有敌人身上。",
+    "art": "res://assets/cards/S2-077.webp",
+    "artSource": "rush-duel/17958.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnSpellCastFriendly",
+        "actions": [
+          {
+            "op": "SplitDamage",
+            "amount": 2,
+            "target": {
+              "who": "Random",
+              "side": "Enemy",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-078",
+    "name": "神圣魔术师",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 2,
+    "attack": 1,
+    "health": 1,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：发现一张具有治疗的法术。",
+    "art": "res://assets/cards/S2-078.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/18662.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "pool": "AllCards",
+              "textContains": "恢复|治疗",
+              "type": "Spell",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "then": "AddToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-079",
+    "name": "妖精的赠礼",
+    "set": "S2",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Common",
+    "cost": 0,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "恢复双方所有角色4点生命。",
+    "art": "res://assets/cards/S2-079.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4369.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Heal",
+            "amount": 4,
+            "target": {
+              "who": "All",
+              "side": "Any",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-080",
+    "name": "双生精灵",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 4,
+    "attack": 4,
+    "health": 2,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "亡语：召唤一个失去亡语的复制。",
+    "art": "res://assets/cards/S2-080.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4538.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "TwinElf"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-081",
+    "name": "火焰巫师",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 2,
+    "attack": 2,
+    "health": 3,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "本随从恢复生命时，造成2点伤害，随机分配到所有敌人身上。",
+    "art": "res://assets/cards/S2-081.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5199.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnHealedSelf",
+        "actions": [
+          {
+            "op": "SplitDamage",
+            "amount": 2,
+            "target": {
+              "who": "Random",
+              "side": "Enemy",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-082",
+    "name": "骸骨天使",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 2,
+    "attack": 1,
+    "health": 1,
+    "tribes": [
+      "Undead"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "亡语：抽一张牌。",
+    "art": "res://assets/cards/S2-082.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4546.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-083",
+    "name": "轮盘蜘蛛",
+    "set": "S2",
+    "type": "Spell",
+    "spellKind": "Trap",
+    "rarity": "Common",
+    "cost": 1,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "陷阱：对方随从攻击时触发轮盘：+2攻击、+2生命、-2攻击、-2生命、攻击目标改为随机角色、被消灭。",
+    "art": "res://assets/cards/S2-083.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4820.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionAttacks",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "RouletteSpider"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-084",
+    "name": "危险机器6型",
+    "set": "S2",
+    "type": "Spell",
+    "spellKind": "Amulet",
+    "durability": 6,
+    "rarity": "Common",
+    "cost": 6,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "护符6：双方回合结束时，转盘：自己弃三张牌、对手弃三张牌、自己抽三张牌、对手抽三张牌、消灭对手随机随从、消灭本牌。",
+    "art": "res://assets/cards/S2-084.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5944.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TurnEndAny",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DangerMachine6"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-085",
+    "name": "D2护盾",
+    "set": "S2",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Epic",
+    "cost": 2,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "翻倍一个随从的生命。",
+    "art": "res://assets/cards/S2-085.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/9140.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "zone": "Board",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "D2Shield"
           }
         ]
       }

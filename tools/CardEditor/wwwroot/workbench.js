@@ -32,6 +32,9 @@ function switchWorkbenchTab(tab) {
     wbRenderActiveDeck();
   } else if (tab === 'stress') {
     wbRenderStressDeckSelectors();
+  } else if (tab === 'cards') {
+    // 回到卡牌编辑时刷新补充包引用统计（可能刚在肉鸽页改过卡池）
+    if (typeof loadCardPackRefs === 'function') loadCardPackRefs();
   } else if (tab === 'packs' || tab === 'stages') {
     if (typeof rgOnTabOpen === 'function') rgOnTabOpen(tab);
   }

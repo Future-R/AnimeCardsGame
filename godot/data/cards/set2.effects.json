@@ -1,4 +1,30 @@
 {
+  "$tokens": [
+    {
+      "id": "S2-T01",
+      "name": "机动要塞铁堡垒",
+      "set": "S2",
+      "type": "Minion",
+      "rarity": "Common",
+      "cost": 1,
+      "attack": 0,
+      "health": 0,
+      "tribes": [
+        "Mech"
+      ],
+      "keywords": [
+        "Rush",
+        "Taunt"
+      ],
+      "fusionMaterials": [],
+      "fusionRules": [],
+      "text": "突袭，守护。",
+      "art": "res://assets/cards/S2-T01.webp",
+      "artSource": "http://www.ygotoken.com/images/webp/12513.webp",
+      "collectible": false,
+      "effects": []
+    }
+  ],
   "鹰身女妖的羽毛扫": {
     "effects": [
       {
@@ -720,13 +746,26 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "TimeMagician"
           }
         ]
       }
     ]
   },
+  "千年龙": {
+    "fusionMaterials": [
+      "时间魔术师",
+      "宝贝龙"
+    ]
+  },
   "黑衣大贤者": {
+    "fusionMaterials": [
+      "时间魔术师",
+      "黑魔术师"
+    ],
     "effects": [
       {
         "trigger": "Battlecry",
@@ -734,20 +773,30 @@
           {
             "op": "Discover",
             "from": {
+              "who": "All",
               "pool": "AllCards",
-              "type": "Spell"
+              "type": "Spell",
+              "excludeSelf": false
             },
+            "count": 1,
             "then": "AddToHand",
-            "count": 1
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Discover",
             "from": {
+              "who": "All",
               "pool": "AllCards",
-              "type": "Spell"
+              "type": "Spell",
+              "excludeSelf": false
             },
+            "count": 1,
             "then": "AddToHand",
-            "count": 1
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -760,10 +809,14 @@
         "actions": [
           {
             "op": "GiveKeyword",
-            "keyword": "DivineShield",
             "target": {
-              "who": "Self"
-            }
+              "who": "Self",
+              "excludeSelf": false
+            },
+            "keyword": "DivineShield",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -776,6 +829,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "HarpieWingRest"
           }
         ]
@@ -789,18 +845,25 @@
         "target": {
           "who": "Chosen",
           "side": "Any",
-          "kind": "Character"
+          "kind": "Character",
+          "excludeSelf": false
         },
+        "actions": [],
         "options": [
           {
             "text": "抽一张野兽",
             "actions": [
               {
                 "op": "Draw",
-                "count": 1,
                 "filter": {
-                  "tribe": "Beast"
-                }
+                  "who": "All",
+                  "tribe": "Beast",
+                  "excludeSelf": false
+                },
+                "count": 1,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
               }
             ]
           },
@@ -812,14 +875,17 @@
                 "amount": 3,
                 "target": {
                   "who": "Chosen",
+                  "side": "Any",
                   "kind": "Character",
-                  "side": "Any"
-                }
+                  "excludeSelf": false
+                },
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
               }
             ]
           }
-        ],
-        "actions": []
+        ]
       }
     ]
   },
@@ -837,6 +903,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "HarpieHarpist"
           }
         ]
@@ -851,35 +920,50 @@
           {
             "op": "Summon",
             "from": {
+              "who": "All",
               "side": "Friendly",
+              "kind": "Minion",
               "zone": "Deck",
-              "kind": "Minion",
-              "nameContains": "鹰身"
+              "nameContains": "鹰身",
+              "excludeSelf": false
             },
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Summon",
             "from": {
+              "who": "All",
               "side": "Friendly",
+              "kind": "Minion",
               "zone": "Hand",
-              "kind": "Minion",
-              "nameContains": "鹰身"
+              "nameContains": "鹰身",
+              "excludeSelf": false
             },
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Summon",
             "from": {
+              "who": "All",
               "side": "Friendly",
-              "zone": "Graveyard",
               "kind": "Minion",
-              "nameContains": "鹰身"
+              "zone": "Graveyard",
+              "nameContains": "鹰身",
+              "excludeSelf": false
             },
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -888,13 +972,14 @@
   "钻石龙": {
     "fusionRules": [
       {
+        "count": 1,
         "tribe": "Rock"
       },
       {
+        "count": 1,
         "tribe": "Dragon"
       }
-    ],
-    "effects": []
+    ]
   },
   "灵魂龙": {
     "effects": [
@@ -904,23 +989,32 @@
           {
             "op": "Discard",
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
             "atk": 1,
             "hp": 1,
-            "target": {
-              "who": "Self"
-            }
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
     ]
   },
   "龙战士": {
-    "trapProof": true,
-    "effects": []
+    "fusionMaterials": [
+      "战士 戴·格雷法",
+      "灵魂龙"
+    ]
   },
   "强袭翼龙": {
     "effects": [
@@ -929,6 +1023,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "MightyPterosaur"
           }
         ]
@@ -942,11 +1039,15 @@
         "actions": [
           {
             "op": "Buff",
+            "target": {
+              "who": "Self",
+              "excludeSelf": false
+            },
             "atk": 1,
             "hp": 1,
-            "target": {
-              "who": "Self"
-            }
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -960,14 +1061,19 @@
           {
             "op": "Summon",
             "from": {
+              "who": "All",
               "side": "Friendly",
-              "zone": "Hand",
               "kind": "Minion",
+              "zone": "Hand",
               "tribe": "Dragon",
-              "costLte": 7
+              "costLte": 7,
+              "excludeSelf": false
             },
             "count": 2,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -981,12 +1087,18 @@
           {
             "op": "Discard",
             "count": 1,
-            "pick": "Random"
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           },
           {
             "op": "Script",
-            "name": "ReduceHandCost",
-            "amount": 2
+            "amount": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "ReduceHandCost"
           }
         ]
       }
@@ -1004,16 +1116,16 @@
               "who": "All",
               "side": "Enemy",
               "kind": "Minion",
-              "zone": "Board"
-            }
+              "zone": "Board",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
     ]
-  },
-  "魔导电子巨人": {
-    "costPerEnemyMinion": 1,
-    "effects": []
   },
   "寄生虫帕拉赛德": {
     "effects": [
@@ -1022,6 +1134,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "Paracide"
           }
         ]
@@ -1035,6 +1150,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "CopyCat"
           }
         ]
@@ -1048,6 +1166,9 @@
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "PantherWarrior"
           }
         ]
@@ -1061,14 +1182,18 @@
         "actions": [
           {
             "op": "Buff",
-            "atk": 1,
-            "hp": 1,
             "target": {
               "who": "All",
               "side": "Friendly",
               "kind": "Minion",
-              "zone": "Hand"
-            }
+              "zone": "Hand",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1082,13 +1207,19 @@
           {
             "op": "Damage",
             "amount": {
+              "base": 0,
+              "bonus": 0,
               "var": "SelfAttack"
             },
             "target": {
               "who": "All",
               "side": "Any",
-              "kind": "Character"
-            }
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1105,8 +1236,12 @@
               "who": "All",
               "side": "Any",
               "kind": "Minion",
-              "zone": "Board"
-            }
+              "zone": "Board",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1119,8 +1254,11 @@
         "actions": [
           {
             "op": "Script",
-            "name": "MagicianProtection",
-            "amount": 4
+            "amount": 4,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "MagicianProtection"
           }
         ]
       }
@@ -1133,10 +1271,15 @@
         "actions": [
           {
             "op": "Draw",
-            "count": 1,
             "filter": {
-              "cardName": "黄色小工具"
-            }
+              "who": "All",
+              "cardName": "黄色小工具",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1149,10 +1292,15 @@
         "actions": [
           {
             "op": "Draw",
-            "count": 1,
             "filter": {
-              "cardName": "绿色小工具"
-            }
+              "who": "All",
+              "cardName": "绿色小工具",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1165,10 +1313,15 @@
         "actions": [
           {
             "op": "Draw",
-            "count": 1,
             "filter": {
-              "cardName": "红色小工具"
-            }
+              "who": "All",
+              "cardName": "红色小工具",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
@@ -1181,11 +1334,16 @@
         "actions": [
           {
             "op": "Script",
-            "name": "ReduceHandCost",
             "amount": 2,
             "filter": {
-              "tribe": "Mech"
-            }
+              "who": "All",
+              "tribe": "Mech",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "ReduceHandCost"
           }
         ]
       }
@@ -1198,59 +1356,238 @@
         "actions": [
           {
             "op": "Buff",
-            "atk": 2,
-            "hp": 2,
             "target": {
               "who": "All",
               "side": "Friendly",
               "kind": "Minion",
               "zone": "Hand",
-              "tribe": "Mech"
-            }
+              "tribe": "Mech",
+              "excludeSelf": false
+            },
+            "atk": 2,
+            "hp": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
     ]
   },
   "机动要塞铁堡垒": {
-    "id": "S2-074",
-    "art": "res://assets/cards/S2-074.webp",
     "effects": [
       {
         "trigger": "TrapFriendlyMechSummoned",
         "actions": [
           {
             "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
             "name": "FortressTrap"
           }
         ]
       }
     ]
   },
-  "$tokens": [
-    {
-      "id": "S2-T01",
-      "name": "机动要塞铁堡垒",
-      "set": "S2",
-      "type": "Minion",
-      "rarity": "Common",
-      "cost": 1,
-      "attack": 0,
-      "health": 0,
-      "tribes": [
-        "Mech"
-      ],
-      "keywords": [
-        "Rush",
-        "Taunt"
-      ],
-      "fusionMaterials": [],
-      "fusionRules": [],
-      "text": "突袭，守护。",
-      "art": "res://assets/cards/S2-T01.webp",
-      "artSource": "http://www.ygotoken.com/images/webp/12513.webp",
-      "collectible": false,
-      "effects": []
-    }
-  ]
+  "前线基地": {
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "CostModifier",
+            "amount": -3,
+            "filter": {
+              "who": "All",
+              "keyword": "Synergy",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "scope": "Friendly",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "地狱火结界像": {
+    "effects": [
+      {
+        "trigger": "OnSpellCastFriendly",
+        "actions": [
+          {
+            "op": "SplitDamage",
+            "amount": 2,
+            "target": {
+              "who": "Random",
+              "side": "Enemy",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "神圣魔术师": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "pool": "AllCards",
+              "textContains": "恢复|治疗",
+              "type": "Spell",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "then": "AddToHand",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "妖精的赠礼": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Heal",
+            "amount": 4,
+            "target": {
+              "who": "All",
+              "side": "Any",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "双生精灵": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "TwinElf"
+          }
+        ]
+      }
+    ]
+  },
+  "火焰巫师": {
+    "effects": [
+      {
+        "trigger": "OnHealedSelf",
+        "actions": [
+          {
+            "op": "SplitDamage",
+            "amount": 2,
+            "target": {
+              "who": "Random",
+              "side": "Enemy",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "骸骨天使": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "轮盘蜘蛛": {
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionAttacks",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "RouletteSpider"
+          }
+        ]
+      }
+    ]
+  },
+  "危险机器6型": {
+    "effects": [
+      {
+        "trigger": "TurnEndAny",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DangerMachine6"
+          }
+        ]
+      }
+    ]
+  },
+  "D2护盾": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "zone": "Board",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "D2Shield"
+          }
+        ]
+      }
+    ]
+  }
 }

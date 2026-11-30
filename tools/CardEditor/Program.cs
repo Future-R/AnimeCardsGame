@@ -73,6 +73,23 @@ string url = $"http://127.0.0.1:{port}";
 builder.WebHost.UseUrls(url);
 
 var app = builder.Build();
+// 开发期页面/脚本禁用缓存：改了 index.html / *.js 后刷新即可看到，避免浏览器拿到旧版 DOM
+app.Use(async (ctx, next) =>
+{
+    string path = ctx.Request.Path.Value ?? "";
+    if (path == "/" || path.EndsWith(".html", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".js", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.OnStarting(() =>
+        {
+            ctx.Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
+            ctx.Response.Headers.Pragma = "no-cache";
+            ctx.Response.Headers.Expires = "0";
+            return Task.CompletedTask;
+        });
+    }
+    await next();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 

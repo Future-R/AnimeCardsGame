@@ -17,6 +17,8 @@ public enum Trigger
     OnAnyMinionHealed,
     /// <summary>任意一方进行融合召唤时。</summary>
     OnFusionSummon,
+    /// <summary>任意一方回合结束时（护符类，例如危险机器6型）。</summary>
+    TurnEndAny,
     /// <summary>该随从受到伤害后（伤害结算完成、未死亡时）。</summary>
     OnDamagedSelf,
     /// <summary>己方随从进入墓地时（不含自身死亡）。</summary>
@@ -75,6 +77,8 @@ public sealed class SelectorDef
     public string? ExcludeCardName { get; init; }
     public bool? NormalMinion { get; init; }
     public string? NameContains { get; init; }
+    /// <summary>卡面文字包含（支持用 | 分隔多个词，任一命中即可；用于「具有治疗的法术」）。</summary>
+    public string? TextContains { get; init; }
     public int? CostGte { get; init; }
     public int? CostLte { get; init; }
     public CardType? Type { get; init; }

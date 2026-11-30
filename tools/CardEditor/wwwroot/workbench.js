@@ -129,7 +129,7 @@ function wbRenderPool() {
       const cv = parseInt(costVal, 10);
       if (cv === 7 ? c.cost < 7 : c.cost !== cv) return false;
     }
-    if (q && !(c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || (c.text || '').toLowerCase().includes(q))) return false;
+    if (q && !(c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || (c.text || '').toLowerCase().includes(q) || cardTribeSearchText(c).includes(q))) return false;
     return true;
   }).sort((a, b) => a.cost - b.cost || a.id.localeCompare(b.id));
 
@@ -476,7 +476,7 @@ function wbRenderCardTelemetry() {
     const rMeta = WB_RARITY_META[c.rarity] || WB_RARITY_META.Common;
     return c.name.toLowerCase().includes(q)
       || c.type.toLowerCase().includes(q)
-      || (c.tribes || '').toLowerCase().includes(q)
+      || cardTribeSearchText(c).includes(q)
       || (c.rarity || '').toLowerCase().includes(q)
       || rMeta.label.includes(q);
   }).slice().sort((a, b) => {

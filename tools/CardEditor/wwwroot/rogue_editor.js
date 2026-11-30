@@ -262,7 +262,7 @@ function rgRenderPackCardPicker() {
   const pool = rgSortPackCards(cards.filter(c => {
     if (!c.collectible || c.rarity === 'Mythic') return false;
     if (rf && c.rarity !== rf) return false;
-    if (q && !(c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || (c.tribes || []).join(',').toLowerCase().includes(q))) return false;
+    if (q && !(c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || cardTribeSearchText(c).includes(q))) return false;
     return true;
   }));
 

@@ -419,6 +419,23 @@
     let selectedKeywords = new Set();
     let artCacheBust = Date.now();
 
+    // 卡池搜索辅助：卡牌数据里 tribes 存的是英文枚举（Dragon/Beast...），
+    // 这里把英文 key 与 /api/meta 提供的中文 label 拼在一起，中英文都能搜到。
+    // meta.tribes 来自后端 CardRepository.TribeToZh，是唯一数据源，新增种族无需改前端。
+    function cardTribeSearchText(c) {
+      const raw = c.tribes || [];
+      const keys = Array.isArray(raw) ? raw : String(raw).split(/[\/,、\s]+/).filter(Boolean);
+      const known = (typeof meta !== 'undefined' && meta && Array.isArray(meta.tribes)) ? meta.tribes : [];
+      const parts = [];
+      for (const k of keys) {
+        parts.push(k);
+        const hit = known.find(t => t.key === k);
+        if (hit && hit.label && hit.label !== k) parts.push(hit.label);
+      }
+      if (!Array.isArray(raw)) parts.push(String(raw)); // 压测报告的 tribes 已是中文字符串
+      return parts.join(' ').toLowerCase();
+    }
+
     // ===== 补充包引用统计 =====
     let cardRefPacks = [];                 // 未打开肉鸽页时从 /api/rogue/all 拉取的兜底数据
     let cardRefIndex = new Map();         // cardId -> [{ pack, count }]
@@ -915,7 +932,7 @@
       <div class="deck-col" style="background:var(--bg);border-right:none;">
         <div class="filters" style="background:var(--panel);">
           <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;">
-            <input id="wbPoolSearch" placeholder="🔍 搜索卡池（名称/效果/ID）..." oninput="wbRenderPool()" />
+            <input id="wbPoolSearch" placeholder="🔍 搜索卡池（名称/效果/ID/种族，中英均可）..." oninput="wbRenderPool()" />
             <select id="wbPoolKind" onchange="wbRenderPool()">
               <option value="">全部类型</option>
               <option value="Minion">主卡组随从</option>
@@ -1083,7 +1100,7 @@
           <div class="section-title" style="flex-wrap:wrap;gap:8px;">
             <span>🃏 包内卡池选择（点击卡牌加入 / 移出该补充包）</span>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <input id="rgPackPoolSearch" style="width:180px;" placeholder="🔍 搜卡名 / 种族..." oninput="rgRenderPackCardPicker()" />
+              <input id="rgPackPoolSearch" style="width:200px;" placeholder="🔍 搜卡名 / ID / 种族（中英）..." oninput="rgRenderPackCardPicker()" />
               <select id="rgPackPoolRarity" style="width:110px;" onchange="rgRenderPackCardPicker()">
                 <option value="">全稀有度</option>
                 <option value="Common">普通</option>
@@ -1216,7 +1233,7 @@
     </div>
   </div>
 
-  <script src="/workbench.js?v=20261130c"></script>
-  <script src="/rogue_editor.js?v=20261130c"></script>
+  <script src="/workbench.js?v=20261130d"></script>
+  <script src="/rogue_editor.js?v=20261130d"></script>
 </body>
 </html>

@@ -198,17 +198,18 @@ public sealed partial class CardInspectOverlay : CanvasLayer
     private Control _kwColumnWrap = null!;
     private VBoxContainer _kwListBox = null!;
     private float _inspectHeight = 576f;
-    private Vector2 _layoutViewportSize;
+    private Rect2 _layoutViewportRect;
 
     // 通用 2D 控件长按检测状态 + 防止弹出遮罩吞掉松手事件导致 ScrollContainer 卡在拖拽滚动模式
     private Control? _watchingControl;
     private Action? _pendingHoldAction;
     private Vector2 _watchPressPos;
+    private Vector2 _watchCardOrigin;
     private float _watchTimer;
+    private int _watchGeneration;
     private bool _watchTriggered;
     private bool _awaitingTriggerRelease;
     private bool _backdropPressedToClose;
-    private readonly List<(ScrollContainer Sc, int V, int H)> _frozenScrolls = new();
     private readonly List<(Control Control, MouseFilterEnum Filter)> _suspendedMouseFilters = new();
 
     public bool IsOpen => _backdrop != null && _backdrop.Visible;
@@ -221,26 +222,14 @@ public sealed partial class CardInspectOverlay : CanvasLayer
 
     public override void _Process(double delta)
     {
-        if (IsOpen && GetViewport().GetVisibleRect().Size != _layoutViewportSize)
+        if (IsOpen && GetViewport().GetVisibleRect() != _layoutViewportRect)
             LayoutInspection();
-
-        if (_awaitingTriggerRelease)
-        {
-            // 长按尚未松手期间锁定外层 ScrollContainer 滚动偏移，防止手指微动带动底层列表滚动
-            for (int i = 0; i < _frozenScrolls.Count; i++)
-            {
-                var (sc, v, h) = _frozenScrolls[i];
-                if (IsInstanceValid(sc))
-                {
-                    sc.ScrollVertical = v;
-                    sc.ScrollHorizontal = h;
-                }
-            }
-        }
 
         if (_watchingControl != null && !_watchTriggered)
         {
-            if (!IsInstanceValid(_watchingControl) || !_watchingControl.IsVisibleInTree())
+            // 列表惯性滚动可能移动卡牌而没有新的指针事件。
+            if (!IsInstanceValid(_watchingControl) || !_watchingControl.IsVisibleInTree()
+                || _watchingControl.GetGlobalTransformWithCanvas().Origin.DistanceTo(_watchCardOrigin) > 4f)
             {
                 CancelWatch();
                 return;
@@ -249,27 +238,42 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             if (_watchTimer >= HoldThresholdSeconds)
             {
                 _watchTriggered = true;
-                SnapshotAncestorScrolls(_watchingControl);
                 _awaitingTriggerRelease = true;
                 var act = _pendingHoldAction;
                 act?.Invoke();
-                // 关键修复：在长按手指尚未松开时保持遮罩 MouseFilter = Ignore，
-                // 让随后的真实松手事件正常送达底层 ScrollContainer 结束其拖拽状态，彻底消除“松手后跟手滚动”Bug！
-                if (_backdrop != null)
-                {
+                // 松手必须先由原控件和滚动容器处理。
+                if (IsOpen)
                     SuspendMouseFilters(_backdrop);
-                }
+                else
+                    FinishTriggerRelease();
             }
         }
     }
 
     public override void _Input(InputEvent @event)
     {
+        if (_watchingControl != null && !_watchTriggered)
+        {
+            if (@event is InputEventMouseMotion motion && motion.Position.DistanceTo(_watchPressPos) > 16f
+                || @event is InputEventScreenDrag drag && drag.Position.DistanceTo(_watchPressPos) > 16f)
+                CancelWatch();
+            else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false })
+            {
+                // 鼠标可能已经移出卡牌。若原控件没有收到松手，也要结束这次长按。
+                int generation = _watchGeneration;
+                Callable.From(() =>
+                {
+                    if (generation == _watchGeneration) CancelWatch();
+                }).CallDeferred();
+            }
+        }
+
         if (!IsOpen) return;
 
         if (_awaitingTriggerRelease)
         {
-            if (@event is InputEventMouseMotion or InputEventScreenDrag)
+            if (@event is InputEventMouseMotion or InputEventScreenDrag
+                or InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true })
             {
                 GetViewport().SetInputAsHandled();
                 return;
@@ -290,31 +294,9 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         }
     }
 
-    private void SnapshotAncestorScrolls(Control? ctrl)
-    {
-        _frozenScrolls.Clear();
-        for (Node? n = ctrl; n != null; n = n.GetParent())
-        {
-            if (n is ScrollContainer sc)
-                _frozenScrolls.Add((sc, sc.ScrollVertical, sc.ScrollHorizontal));
-        }
-    }
-
     private void FinishTriggerRelease()
     {
-        for (int i = 0; i < _frozenScrolls.Count; i++)
-        {
-            var (sc, v, h) = _frozenScrolls[i];
-            if (IsInstanceValid(sc))
-            {
-                // 强制触发 Godot 4 ScrollContainer::_cancel_drag()，清除 emulate_touch_from_mouse 残留的拖拽状态
-                sc.Visible = false;
-                sc.Visible = true;
-                sc.ScrollVertical = v;
-                sc.ScrollHorizontal = h;
-            }
-        }
-        _frozenScrolls.Clear();
+        CancelWatch();
         _awaitingTriggerRelease = false;
         RestoreMouseFilters();
     }
@@ -343,7 +325,6 @@ public sealed partial class CardInspectOverlay : CanvasLayer
     public void BindCardControl(Control target, Func<CardDef?> cardProvider, Action? onShortClick = null)
     {
         target.MouseFilter = MouseFilterEnum.Pass;
-        bool suppressRelease = false;
         target.GuiInput += ev =>
         {
             if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
@@ -362,40 +343,31 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             {
                 if (mb.Pressed)
                 {
-                    suppressRelease = false;
                     _watchingControl = target;
+                    _watchGeneration++;
                     _watchPressPos = mb.GlobalPosition;
+                    _watchCardOrigin = target.GetGlobalTransformWithCanvas().Origin;
                     _watchTimer = 0f;
                     _watchTriggered = false;
                     _pendingHoldAction = () =>
                     {
                         var c = cardProvider();
                         if (c == null) return;
-                        suppressRelease = true;
                         SoundManager.Play(this, SfxId.CardSelect);
                         ShowCard(c);
                     };
                 }
                 else
                 {
-                    bool wasTriggered = _watchTriggered || suppressRelease;
+                    if (_watchingControl != target || _watchTriggered) return;
+                    bool stationary = target.GetGlobalTransformWithCanvas().Origin.DistanceTo(_watchCardOrigin) <= 4f;
                     CancelWatch();
-                    if (wasTriggered)
-                    {
-                        suppressRelease = false;
-                        target.AcceptEvent();
-                    }
-                    else if (onShortClick != null && new Rect2(Vector2.Zero, target.Size).HasPoint(mb.Position))
+                    if (stationary && onShortClick != null && new Rect2(Vector2.Zero, target.Size).HasPoint(mb.Position))
                     {
                         onShortClick();
                         target.AcceptEvent();
                     }
                 }
-            }
-            else if (ev is InputEventMouseMotion mm && _watchingControl == target && !_watchTriggered)
-            {
-                if (mm.GlobalPosition.DistanceTo(_watchPressPos) > 16f)
-                    CancelWatch();
             }
         };
     }
@@ -410,10 +382,8 @@ public sealed partial class CardInspectOverlay : CanvasLayer
 
     public void HideOverlay()
     {
-        RestoreMouseFilters();
-        _awaitingTriggerRelease = false;
+        FinishTriggerRelease();
         _backdropPressedToClose = false;
-        _frozenScrolls.Clear();
         if (_backdrop != null)
         {
             _backdrop.Visible = false;
@@ -479,14 +449,16 @@ public sealed partial class CardInspectOverlay : CanvasLayer
 
     private void LayoutInspection()
     {
-        _layoutViewportSize = GetViewport().GetVisibleRect().Size;
-        Vector2 available = new(Math.Max(1f, _layoutViewportSize.X - 48f), Math.Max(1f, _layoutViewportSize.Y - 192f));
+        _layoutViewportRect = GetViewport().GetVisibleRect();
+        _backdrop.Position = _layoutViewportRect.Position;
+        _backdrop.Size = _layoutViewportRect.Size;
+        Vector2 available = new(Math.Max(1f, _layoutViewportRect.Size.X - 48f), Math.Max(1f, _layoutViewportRect.Size.Y - 192f));
         Vector2 stageSize = new(_kwColumnWrap.Visible ? 756f : 388f, _inspectHeight);
         float scale = Math.Min(1f, Math.Min(available.X / stageSize.X, available.Y / stageSize.Y));
         // 普通 Control 隔离内容最小尺寸；长说明只能在右栏滚动，不能撑大全屏居中容器。
         _stage.Size = stageSize;
         _stage.Scale = Vector2.One * scale;
-        _stage.Position = (_layoutViewportSize - stageSize * scale) * 0.5f;
+        _stage.Position = (_layoutViewportRect.Size - stageSize * scale) * 0.5f;
         _cardSlot.Position = Vector2.Zero;
         _keywordScroll.Position = new Vector2(416f, 0f);
         _keywordScroll.Size = new Vector2(340f, _inspectHeight);
@@ -497,8 +469,6 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         _backdrop = new ColorRect
         {
             Color = new Color(0.03f, 0.05f, 0.10f, 0.86f),
-            AnchorRight = 1f,
-            AnchorBottom = 1f,
             Visible = false,
             MouseFilter = MouseFilterEnum.Stop,
         };

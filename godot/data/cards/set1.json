@@ -1506,7 +1506,7 @@
     "type": "Spell",
     "spellKind": "Normal",
     "rarity": "Common",
-    "cost": 2,
+    "cost": 1,
     "tribes": [],
     "keywords": [],
     "fusionMaterials": [],

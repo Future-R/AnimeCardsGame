@@ -193,8 +193,12 @@ public sealed partial class CardInspectOverlay : CanvasLayer
     private Control _cardSlot = null!;
     private StyledCard2D? _inspectCardView;
     private Button _topCloseBtn = null!;
+    private Control _stage = null!;
+    private ScrollContainer _keywordScroll = null!;
     private Control _kwColumnWrap = null!;
     private VBoxContainer _kwListBox = null!;
+    private float _inspectHeight = 576f;
+    private Vector2 _layoutViewportSize;
 
     // 通用 2D 控件长按检测状态 + 防止弹出遮罩吞掉松手事件导致 ScrollContainer 卡在拖拽滚动模式
     private Control? _watchingControl;
@@ -205,6 +209,7 @@ public sealed partial class CardInspectOverlay : CanvasLayer
     private bool _awaitingTriggerRelease;
     private bool _backdropPressedToClose;
     private readonly List<(ScrollContainer Sc, int V, int H)> _frozenScrolls = new();
+    private readonly List<(Control Control, MouseFilterEnum Filter)> _suspendedMouseFilters = new();
 
     public bool IsOpen => _backdrop != null && _backdrop.Visible;
 
@@ -216,6 +221,9 @@ public sealed partial class CardInspectOverlay : CanvasLayer
 
     public override void _Process(double delta)
     {
+        if (IsOpen && GetViewport().GetVisibleRect().Size != _layoutViewportSize)
+            LayoutInspection();
+
         if (_awaitingTriggerRelease)
         {
             // 长按尚未松手期间锁定外层 ScrollContainer 滚动偏移，防止手指微动带动底层列表滚动
@@ -249,8 +257,7 @@ public sealed partial class CardInspectOverlay : CanvasLayer
                 // 让随后的真实松手事件正常送达底层 ScrollContainer 结束其拖拽状态，彻底消除“松手后跟手滚动”Bug！
                 if (_backdrop != null)
                 {
-                    _backdrop.MouseFilter = MouseFilterEnum.Ignore;
-                    _cardSlot.MouseFilter = MouseFilterEnum.Ignore;
+                    SuspendMouseFilters(_backdrop);
                 }
             }
         }
@@ -309,11 +316,24 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         }
         _frozenScrolls.Clear();
         _awaitingTriggerRelease = false;
-        if (IsOpen && _backdrop != null)
+        RestoreMouseFilters();
+    }
+
+    private void SuspendMouseFilters(Node node)
+    {
+        if (node is Control control)
         {
-            _backdrop.MouseFilter = MouseFilterEnum.Stop;
-            _cardSlot.MouseFilter = MouseFilterEnum.Stop;
+            _suspendedMouseFilters.Add((control, control.MouseFilter));
+            control.MouseFilter = MouseFilterEnum.Ignore;
         }
+        foreach (Node child in node.GetChildren()) SuspendMouseFilters(child);
+    }
+
+    private void RestoreMouseFilters()
+    {
+        foreach (var (control, filter) in _suspendedMouseFilters)
+            if (IsInstanceValid(control)) control.MouseFilter = filter;
+        _suspendedMouseFilters.Clear();
     }
 
     /// <summary>
@@ -390,6 +410,7 @@ public sealed partial class CardInspectOverlay : CanvasLayer
 
     public void HideOverlay()
     {
+        RestoreMouseFilters();
         _awaitingTriggerRelease = false;
         _backdropPressedToClose = false;
         _frozenScrolls.Clear();
@@ -433,10 +454,10 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             _cardSlot.AddChild(_inspectCardView);
         }
         _inspectCardView.UpdateCardContent(card, shownCost, shownAtk, shownHp, extraEffectLines: inheritedLines);
-        float idealH = _inspectCardView.ComputeIdealInspectHeight(388f);
-        _cardSlot.CustomMinimumSize = new Vector2(388f, idealH);
-        _cardSlot.Size = new Vector2(388f, idealH);
-        _inspectCardView.Size = new Vector2(388f, idealH);
+        _inspectHeight = _inspectCardView.ComputeIdealInspectHeight(388f);
+        _cardSlot.CustomMinimumSize = new Vector2(388f, _inspectHeight);
+        _cardSlot.Size = new Vector2(388f, _inspectHeight);
+        _inspectCardView.Size = new Vector2(388f, _inspectHeight);
         _inspectCardView.UpdateCardContent(card, shownCost, shownAtk, shownHp, extraEffectLines: inheritedLines);
 
         // 右侧炉石式独立关键词分框说明
@@ -445,6 +466,7 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         _kwColumnWrap.Visible = kwBoxes.Count > 0;
         foreach (var (kwTitle, kwDesc, kwColor) in kwBoxes)
             _kwListBox.AddChild(CreateKeywordCalloutBox(kwTitle, kwDesc, kwColor));
+        _keywordScroll.ScrollVertical = 0;
 
         if (!_awaitingTriggerRelease)
         {
@@ -452,6 +474,22 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             _cardSlot.MouseFilter = MouseFilterEnum.Stop;
         }
         _backdrop.Visible = true;
+        LayoutInspection();
+    }
+
+    private void LayoutInspection()
+    {
+        _layoutViewportSize = GetViewport().GetVisibleRect().Size;
+        Vector2 available = new(Math.Max(1f, _layoutViewportSize.X - 48f), Math.Max(1f, _layoutViewportSize.Y - 192f));
+        Vector2 stageSize = new(_kwColumnWrap.Visible ? 756f : 388f, _inspectHeight);
+        float scale = Math.Min(1f, Math.Min(available.X / stageSize.X, available.Y / stageSize.Y));
+        // 普通 Control 隔离内容最小尺寸；长说明只能在右栏滚动，不能撑大全屏居中容器。
+        _stage.Size = stageSize;
+        _stage.Scale = Vector2.One * scale;
+        _stage.Position = (_layoutViewportSize - stageSize * scale) * 0.5f;
+        _cardSlot.Position = Vector2.Zero;
+        _keywordScroll.Position = new Vector2(416f, 0f);
+        _keywordScroll.Size = new Vector2(340f, _inspectHeight);
     }
 
     private void BuildUi()
@@ -494,21 +532,11 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         _topCloseBtn.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); HideOverlay(); };
         _backdrop.AddChild(_topCloseBtn);
 
-        var centerWrap = new CenterContainer
+        _stage = new Control
         {
-            AnchorRight = 1f,
-            AnchorBottom = 1f,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        _backdrop.AddChild(centerWrap);
-
-        var stageRow = new HBoxContainer
-        {
-            Alignment = BoxContainer.AlignmentMode.Center,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        stageRow.AddThemeConstantOverride("separation", 28);
-        centerWrap.AddChild(stageRow);
+        _backdrop.AddChild(_stage);
 
         // ==================== 左侧：严格 1:1 正方形插画的高精收藏检视卡 ====================
         _cardSlot = new Control
@@ -516,19 +544,26 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             CustomMinimumSize = new Vector2(388f, 576f),
             MouseFilter = MouseFilterEnum.Stop, // 拦截卡面上的点击，防止点到卡面时关闭遮罩
         };
-        stageRow.AddChild(_cardSlot);
+        _stage.AddChild(_cardSlot);
 
         // ==================== 右侧：炉石式独立分框关键词说明栏 ====================
+        _keywordScroll = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+            MouseFilter = MouseFilterEnum.Stop,
+        };
+        _stage.AddChild(_keywordScroll);
         _kwListBox = new VBoxContainer
         {
-            CustomMinimumSize = new Vector2(340f, 0f),
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
             Alignment = BoxContainer.AlignmentMode.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
         _kwListBox.AddThemeConstantOverride("separation", 12);
-        _kwColumnWrap = _kwListBox;
-        stageRow.AddChild(_kwListBox);
+        _kwColumnWrap = _keywordScroll;
+        _keywordScroll.AddChild(_kwListBox);
     }
 
     private static List<(string Title, string Desc, Color Accent)> CollectKeywordCallouts(
@@ -641,7 +676,6 @@ public sealed partial class CardInspectOverlay : CanvasLayer
     {
         var box = new PanelContainer
         {
-            CustomMinimumSize = new Vector2(330f, 0f),
             MouseFilter = MouseFilterEnum.Stop,
         };
         box.AddThemeStyleboxOverride("panel", new StyleBoxFlat
@@ -659,7 +693,7 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         v.AddThemeConstantOverride("separation", 4);
         box.AddChild(v);
 
-        var tLbl = new Label { Text = $"◆ {title}", MouseFilter = MouseFilterEnum.Ignore };
+        var tLbl = new Label { Text = $"◆ {title}", AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
         tLbl.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
         tLbl.AddThemeFontSizeOverride("font_size", 21);
         tLbl.AddThemeColorOverride("font_color", accent);

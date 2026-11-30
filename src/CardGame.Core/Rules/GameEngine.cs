@@ -425,15 +425,15 @@ public sealed class GameEngine
         HasRelic(state, viewerSeat, RelicEffectKind.MillenniumEye);
 
     /// <summary>判断在当前神器状态下，打出指定手牌是否需要玩家手动点选目标（有「超载」时免选目标，自动对全体合法目标生效）。</summary>
-    public bool NeedsManualTargetForCard(GameState state, int seat, Entity ent)
+    public bool NeedsManualTargetForCard(GameState state, int seat, Entity ent, int? chooseIndex = null)
     {
         if (HasRelic(state, seat, RelicEffectKind.OverloadAllTargets)) return false;
         var def = GetCardDef(ent.CardId);
         if (def.IsEquipment) return true;
         if (def.Type == CardType.Minion)
-            return GetPlayTargetSelector(GetEffects(state, ent)) != null;
+            return GetPlayTargetSelector(GetEffects(state, ent), Trigger.Battlecry, chooseIndex) != null;
         if (def.Type == CardType.Spell && def.SpellKind is not (SpellKind.Trap or SpellKind.Amulet))
-            return GetChosenTargetSelector(def.Effects, Trigger.OnPlaySpell) != null;
+            return GetPlayTargetSelector(def.Effects, Trigger.OnPlaySpell, chooseIndex) != null;
         return false;
     }
 
@@ -835,7 +835,7 @@ public sealed class GameEngine
             if (p.MinionSlots[cmd.SlotIndex] != 0) return "该随从槽位已被占用";
 
             // 战吼指向目标检查：有「超载」神器时免选目标，自动对全体合法目标生效
-            var bcTarget = GetPlayTargetSelector(cardEffects);
+            var bcTarget = GetPlayTargetSelector(cardEffects, Trigger.Battlecry, cmd.ChooseIndex);
             if (bcTarget != null && !overloadAll)
             {
                 var valid = Effects.ResolveEntities(state, bcTarget, p.Seat, sourceEntityId: ent.Id, forPlayerTargeting: true);
@@ -903,7 +903,7 @@ public sealed class GameEngine
             }
             else
             {
-                var spTarget = GetChosenTargetSelector(def.Effects, Trigger.OnPlaySpell);
+                var spTarget = GetPlayTargetSelector(def.Effects, Trigger.OnPlaySpell, cmd.ChooseIndex);
                 if (spTarget != null)
                 {
                     var valid = Effects.ResolveEntities(state, spTarget, p.Seat, sourceEntityId: ent.Id, forPlayerTargeting: true, isSpellOrHeroPowerTargeting: true);
@@ -1044,7 +1044,7 @@ public sealed class GameEngine
         var effects = GetFusionEffects(state, fusion, cmd.MaterialIds);
         var choice = FindEffectWithTrigger(effects, Trigger.ChooseOne);
         if (cmd.ChooseIndex < 0 || cmd.ChooseIndex >= (choice?.Options?.Count ?? 1)) return "无效抉择选项";
-        var selector = GetPlayTargetSelector(effects);
+        var selector = GetPlayTargetSelector(effects, Trigger.Battlecry, cmd.ChooseIndex);
         bool overloadAll = HasRelic(state, p.Seat, RelicEffectKind.OverloadAllTargets);
         if (selector != null && !overloadAll)
         {
@@ -1166,9 +1166,22 @@ public sealed class GameEngine
         return null;
     }
 
-    /// <summary>登场需要玩家选目标的选择器：战吼优先，其次「抉择」选项里用到的目标。</summary>
-    private static SelectorDef? GetPlayTargetSelector(IReadOnlyList<EffectDef> effects) =>
-        GetChosenTargetSelector(effects, Trigger.Battlecry) ?? GetChosenTargetSelector(effects, Trigger.ChooseOne);
+    /// <summary>普通出牌效果先确定目标，再检查选中的抉择分支。尚未选分支时检查所有选项。</summary>
+    private static SelectorDef? GetPlayTargetSelector(IReadOnlyList<EffectDef> effects, Trigger playTrigger, int? chooseIndex)
+    {
+        var target = GetChosenTargetSelector(effects, playTrigger);
+        if (target != null) return target;
+
+        foreach (var effect in effects)
+        {
+            if (!effect.Trigger.Contains(Trigger.ChooseOne) || effect.Target?.Who != Who.Chosen || effect.Options == null) continue;
+            bool usesTarget = chooseIndex is int index
+                ? index >= 0 && index < effect.Options.Count && effect.Options[index].UsesChosenTarget
+                : effect.Options.Any(option => option.UsesChosenTarget);
+            if (usesTarget) return effect.Target;
+        }
+        return null;
+    }
 
     private static bool HasActionOp(IReadOnlyList<EffectDef> effects, Trigger t, ActionOp op)
     {
@@ -1257,7 +1270,7 @@ public sealed class GameEngine
                 {
                     if (def.Type == CardType.Minion)
                     {
-                        var bcTarget = overloadAll ? null : GetPlayTargetSelector(cardEffects);
+                        var bcTarget = overloadAll ? null : GetPlayTargetSelector(cardEffects, Trigger.Battlecry, ci);
                         var targetIds = GetCandidateTargetIds(state, bcTarget, p.Seat, ent.Id, allowZeroWhenEmpty: true);
                         for (int slot = 0; slot < p.MinionSlots.Length; slot++)
                         {
@@ -1299,7 +1312,7 @@ public sealed class GameEngine
                     }
                     else
                     {
-                        var spTarget = GetChosenTargetSelector(def.Effects, Trigger.OnPlaySpell);
+                        var spTarget = GetPlayTargetSelector(def.Effects, Trigger.OnPlaySpell, ci);
                         var targetIds = overloadAll
                             ? new List<int> { 0 }
                             : GetCandidateTargetIds(state, spTarget, p.Seat, ent.Id, allowZeroWhenEmpty: false, isSpellOrHeroPowerTargeting: true);
@@ -1384,19 +1397,21 @@ public sealed class GameEngine
         {
             var effects = GetFusionEffects(state, state.GetEntity(fusionId), materialIds);
             bool overloadAll = HasRelic(state, player.Seat, RelicEffectKind.OverloadAllTargets);
-            var selector = overloadAll ? null : GetChosenTargetSelector(effects, Trigger.Battlecry);
-            var targets = GetCandidateTargetIds(state, selector, player.Seat, fusionId, true);
-            targets.RemoveAll(materialIds.Contains);
-            if (targets.Count == 0) targets.Add(0);
             int choices = FindEffectWithTrigger(effects, Trigger.ChooseOne)?.Options?.Count ?? 1;
-            for (int slot = 0; slot < player.MinionSlots.Length; slot++)
+            for (int choice = 0; choice < choices; choice++)
             {
-                foreach (int target in targets)
-                    for (int choice = 0; choice < choices; choice++)
+                var selector = overloadAll ? null : GetPlayTargetSelector(effects, Trigger.Battlecry, choice);
+                var targets = GetCandidateTargetIds(state, selector, player.Seat, fusionId, true);
+                targets.RemoveAll(materialIds.Contains);
+                if (targets.Count == 0) targets.Add(0);
+                for (int slot = 0; slot < player.MinionSlots.Length; slot++)
+                {
+                    foreach (int target in targets)
                     {
                         var command = new FusionSummonCmd(player.Seat, fusionId, materialIds.ToArray(), slot, target, choice);
                         if (Validate(state, command) == null) commands.Add(command);
                     }
+                }
             }
             return;
         }
@@ -1736,7 +1751,7 @@ public sealed class GameEngine
             // 登场 / 抉择 / 爆裂依次入队
             var minionEffects = GetEffects(state, ent);
             Effects.EnqueueEffectsForTrigger(state, minionEffects, Trigger.Battlecry, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId, preferredSlot: cmd.SlotIndex, events: events);
-            Effects.EnqueueChooseOne(state, minionEffects, cmd.ChooseIndex, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId);
+            Effects.EnqueueChooseOne(state, minionEffects, cmd.ChooseIndex, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId, events: events);
             if (cmd.UseBurst)
                 Effects.EnqueueEffectsForTrigger(state, def.Effects, Trigger.Burst, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId, preferredSlot: cmd.SlotIndex, events: events);
 
@@ -1824,7 +1839,7 @@ public sealed class GameEngine
                 }
 
                 Effects.EnqueueEffectsForTrigger(state, def.Effects, Trigger.OnPlaySpell, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId, events: events);
-                Effects.EnqueueChooseOne(state, def.Effects, cmd.ChooseIndex, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId);
+                Effects.EnqueueChooseOne(state, def.Effects, cmd.ChooseIndex, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId, events: events);
                 if (cmd.UseBurst)
                     Effects.EnqueueEffectsForTrigger(state, def.Effects, Trigger.Burst, p.Seat, ent.Id, def.Id, chosenTargetId: cmd.TargetId, events: events);
             }
@@ -1896,7 +1911,7 @@ public sealed class GameEngine
         Effects.TriggerFusionSummoned(state, materialEntityIds, events);
         var effects = GetEffects(state, fusion);
         Effects.EnqueueEffectsForTrigger(state, effects, Trigger.Battlecry, player.Seat, fusion.Id, fusion.CardId, chosenTargetId: cmd.TargetId, preferredSlot: cmd.SlotIndex, events: events);
-        Effects.EnqueueChooseOne(state, effects, cmd.ChooseIndex, player.Seat, fusion.Id, fusion.CardId, chosenTargetId: cmd.TargetId);
+        Effects.EnqueueChooseOne(state, effects, cmd.ChooseIndex, player.Seat, fusion.Id, fusion.CardId, chosenTargetId: cmd.TargetId, events: events);
     }
 
     private void ExecuteAttack(GameState state, AttackCmd cmd, List<GameEvent> events)

@@ -138,6 +138,8 @@ public partial class BattleScene : Node3D
     private Control _choiceOverlay = null!;
     private Label _choiceTitle = null!;
     private HBoxContainer _choiceCardsRow = null!;
+    private Button _chooseOneCancelBtn = null!;
+    private bool _chooseOneOpen;
 
     // 进化 11 扇区随机转盘与强运重转弹窗
     private Control _evolveOverlay = null!;
@@ -760,6 +762,7 @@ public partial class BattleScene : Node3D
     {
         if (what != NotificationWMGoBackRequest) return;
         if (_inspectOverlay.IsOpen) { _inspectOverlay.HideOverlay(); return; }
+        if (_chooseOneOpen) { CancelChooseOne(); return; }
         if (_fusionOverlay.Visible) { _fusionOverlay.Visible = false; return; }
         if (_graveyardOverlay.Visible) { _graveyardOverlay.Visible = false; return; }
         if (_menuOverlay.Visible) { _menuOverlay.Visible = false; return; }
@@ -1932,6 +1935,11 @@ public partial class BattleScene : Node3D
     {
         _choiceOverlay = new ColorRect { Color = new Color(0.06f, 0.08f, 0.13f, 0.80f), AnchorRight = 1f, AnchorBottom = 1f, Visible = false };
         hud.AddChild(_choiceOverlay);
+        _choiceOverlay.GuiInput += ev =>
+        {
+            if (_chooseOneOpen && ev is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+                CancelChooseOne();
+        };
 
         var center = new VBoxContainer
         {
@@ -1951,6 +1959,12 @@ public partial class BattleScene : Node3D
         _choiceCardsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         _choiceCardsRow.AddThemeConstantOverride("separation", 26);
         center.AddChild(_choiceCardsRow);
+
+        _chooseOneCancelBtn = MainMenu.MakePopActionBtn("取消", StudioMaterials.InkBlack, Colors.White, StudioMaterials.PopYellow, height: 54f, fontSize: 24);
+        _chooseOneCancelBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+        _chooseOneCancelBtn.Visible = false;
+        _chooseOneCancelBtn.Pressed += CancelChooseOne;
+        center.AddChild(_chooseOneCancelBtn);
     }
 
     private void BuildEvolveOverlay(CanvasLayer hud)
@@ -2666,8 +2680,10 @@ public partial class BattleScene : Node3D
                 }
                 else if (def.Type == CardType.Minion && _pendingMinionSlot >= 0)
                 {
+                    bool burst = def.Burst is { } b && st.Players[0].Mana >= b && _useBurstToggle;
                     foreach (var c in eng.GetLegalCommands(st, 0))
-                        if (c is PlayCardCmd pc && pc.EntityId == _selectedHandCardId && pc.SlotIndex == _pendingMinionSlot && pc.TargetId > 0)
+                        if (c is PlayCardCmd pc && pc.EntityId == _selectedHandCardId && pc.SlotIndex == _pendingMinionSlot
+                            && pc.ChooseIndex == _pendingChooseIndex && pc.UseBurst == burst && pc.TargetId > 0)
                             set.Add(pc.TargetId);
                 }
             }
@@ -2723,7 +2739,7 @@ public partial class BattleScene : Node3D
         _endTurnBtn.Text = myTurn ? "结束回合" : "敌方回合";
 
         bool showBurst = false;
-        if (_selectedHandCardId > 0)
+        if (_selectedHandCardId > 0 && _pendingMinionSlot < 0)
         {
             var ent = st.TryGetEntity(_selectedHandCardId);
             if (ent != null && _session.Engine.GetCardDef(ent.CardId).Burst is { } b && p0.Mana >= b)
@@ -2840,6 +2856,11 @@ public partial class BattleScene : Node3D
     {
         var st = _session.State;
         if (st.Phase != GamePhase.Main || st.PendingChoice != null) _fusionOverlay.Visible = false;
+        if (_chooseOneOpen && (st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != 0
+            || st.Players[0].TurnEnded || !st.Players[0].Hand.Contains(_selectedHandCardId)))
+        {
+            ClearSelection();
+        }
 
         if (st.Phase == GamePhase.Mulligan && !st.Players[0].MulliganDone && !_turnOrderOverlay.Visible)
         {
@@ -2923,8 +2944,7 @@ public partial class BattleScene : Node3D
                 keepBtn.Pressed += () =>
                 {
                     SoundManager.Play(this, SfxId.UiClick);
-                    _choiceOverlay.Visible = false;
-                    _session.Submit(new ChooseCmd(0, 0));
+                    SubmitPendingChoice(jpc, 0);
                 };
                 actionCol.AddChild(keepBtn);
 
@@ -2933,12 +2953,11 @@ public partial class BattleScene : Node3D
                 rerollBtn.Pressed += () =>
                 {
                     SoundManager.Play(this, SfxId.Buff, pitchScale: 1.2f);
-                    _choiceOverlay.Visible = false;
-                    _session.Submit(new ChooseCmd(0, 1));
+                    SubmitPendingChoice(jpc, 1);
                 };
                 actionCol.AddChild(rerollBtn);
             }
-            if (st.PendingChoice is { Seat: 0, Kind: ChoiceKind.SpinWheel } spc)
+            else if (st.PendingChoice is { Seat: 0, Kind: ChoiceKind.SpinWheel } spc)
             {
                 _choiceOverlay.Visible = true;
                 _choiceTitle.Text = spc.IsRerolled ? "🎡 强运重转 · 圣杯A" : "🎡 圣杯A · 转盘";
@@ -2968,8 +2987,7 @@ public partial class BattleScene : Node3D
                 confirm.Pressed += () =>
                 {
                     SoundManager.Play(this, SfxId.UiClick);
-                    _choiceOverlay.Visible = false;
-                    _session.Submit(new ChooseCmd(0, 0));
+                    SubmitPendingChoice(spc, 0);
                 };
                 actionRow.AddChild(confirm);
 
@@ -2980,8 +2998,7 @@ public partial class BattleScene : Node3D
                     reroll.Pressed += () =>
                     {
                         SoundManager.Play(this, SfxId.Buff, pitchScale: 1.2f);
-                        _choiceOverlay.Visible = false;
-                        _session.Submit(new ChooseCmd(0, 1));
+                        SubmitPendingChoice(spc, 1);
                     };
                     actionRow.AddChild(reroll);
                 }
@@ -3011,13 +3028,12 @@ public partial class BattleScene : Node3D
                     _inspectOverlay.BindCardControl(btn, () => def, onShortClick: () =>
                     {
                         SoundManager.Play(this, SfxId.CardSelect);
-                        _choiceOverlay.Visible = false;
-                        _session.Submit(new ChooseCmd(0, optIdx));
+                        SubmitPendingChoice(pc, optIdx);
                     });
                     _choiceCardsRow.AddChild(btn);
                 }
             }
-            else if (_pendingMinionSlot < 0 || !_choiceOverlay.Visible)
+            else if (!_chooseOneOpen)
             {
                 _choiceOverlay.Visible = false;
             }
@@ -3055,6 +3071,17 @@ public partial class BattleScene : Node3D
                 _gameOverTitle.AddThemeColorOverride("font_color", Colors.White);
             }
         }
+    }
+
+    private void SubmitPendingChoice(PendingChoice choice, int optionIndex)
+    {
+        if (!ReferenceEquals(_session.State.PendingChoice, choice)) return;
+        if (_session.Submit(new ChooseCmd(0, optionIndex)) is { } error)
+        {
+            AppendLog(error);
+            return;
+        }
+        _choiceOverlay.Visible = false;
     }
 
     private Button CreatePopupCardButton(CardDef card, string? badgeOverlayText, int? overrideCost = null, int? overrideAtk = null, int? overrideHp = null)
@@ -3095,6 +3122,7 @@ public partial class BattleScene : Node3D
 
         if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
         {
+            if (_chooseOneOpen) { CancelChooseOne(); GetViewport().SetInputAsHandled(); return; }
             if (_fusionOverlay.Visible) { _fusionOverlay.Visible = false; return; }
             if (_graveyardOverlay.Visible) { _graveyardOverlay.Visible = false; return; }
             if (_menuOverlay.Visible) { _menuOverlay.Visible = false; return; }
@@ -3419,15 +3447,14 @@ public partial class BattleScene : Node3D
                 {
                     int slot = picked is { Kind: PickTargetKind.FriendlyMinionSlot } ms ? ms.SlotIndex : NearestEmptyMinionSlot(worldOnTable, fromDrag);
                     if (slot >= 0 && st.Players[0].MinionSlots[slot] == 0)
-                        return AdvanceMinionPlacement(ent, def, slot, burst);
+                        return AdvanceMinionPlacement(ent, slot, burst);
                 }
                 else if (picked is { Kind: PickTargetKind.BoardEntity } targetArea)
                 {
                     var cmd = new PlayCardCmd(0, ent.Id, SlotIndex: _pendingMinionSlot, TargetId: targetArea.EntityId, ChooseIndex: _pendingChooseIndex, UseBurst: burst);
                     if (eng.Validate(st, cmd) == null)
                     {
-                        ClearSelection();
-                        _session.Submit(cmd);
+                        SubmitMinionPlacement(cmd);
                         return true;
                     }
                 }
@@ -3480,7 +3507,7 @@ public partial class BattleScene : Node3D
         return false;
     }
 
-    private bool AdvanceMinionPlacement(Entity ent, CardDef def, int slot, bool burst)
+    private bool AdvanceMinionPlacement(Entity ent, int slot, bool burst)
     {
         var st = _session.State;
         var eng = _session.Engine;
@@ -3488,16 +3515,18 @@ public partial class BattleScene : Node3D
         var chooseEff = eng.GetEffects(st, ent).FirstOrDefault(e => e.Trigger.Contains(Trigger.ChooseOne));
         if (chooseEff?.Options is { Count: >= 2 } opts)
         {
-            _pendingMinionSlot = slot;
-            ShowChooseOnePopup(ent, opts, slot, burst);
+            var playableOptions = eng.GetLegalCommands(st, 0).OfType<PlayCardCmd>()
+                .Where(c => c.EntityId == ent.Id && c.SlotIndex == slot && c.UseBurst == burst)
+                .Select(c => c.ChooseIndex).ToHashSet();
+            if (playableOptions.Count == 0) return false;
+            ShowChooseOnePopup(ent, opts, slot, burst, playableOptions);
             return true;
         }
 
         var direct = new PlayCardCmd(0, ent.Id, SlotIndex: slot, TargetId: 0, UseBurst: burst);
         if (eng.Validate(st, direct) == null)
         {
-            ClearSelection();
-            _session.Submit(direct);
+            SubmitMinionPlacement(direct);
             return true;
         }
 
@@ -3513,8 +3542,12 @@ public partial class BattleScene : Node3D
         return false;
     }
 
-    private void ShowChooseOnePopup(Entity ent, List<ChooseOptionDef> opts, int slot, bool burst)
+    private void ShowChooseOnePopup(Entity ent, List<ChooseOptionDef> opts, int slot, bool burst, HashSet<int> playableOptions)
     {
+        ResetPointerGesture();
+        _pendingMinionSlot = slot;
+        _chooseOneOpen = true;
+        _chooseOneCancelBtn.Visible = true;
         _choiceOverlay.Visible = true;
         _choiceTitle.Text = "抉择一项效果";
         ClearChildrenImmediate(_choiceCardsRow);
@@ -3533,16 +3566,63 @@ public partial class BattleScene : Node3D
                 Text = opts[i].Text,
             };
             var btn = CreatePopupCardButton(optCard, null);
+            btn.Disabled = !playableOptions.Contains(ci);
             btn.Pressed += () =>
             {
-                SoundManager.Play(this, SfxId.CardSelect);
-                _choiceOverlay.Visible = false;
-                var cmd = new PlayCardCmd(0, ent.Id, SlotIndex: slot, ChooseIndex: ci, UseBurst: burst);
-                ClearSelection();
-                _session.Submit(cmd);
+                if (_chooseOneOpen && _selectedHandCardId == ent.Id && _pendingMinionSlot == slot)
+                    ConfirmMinionChoice(ent.Id, slot, burst, ci);
             };
             _choiceCardsRow.AddChild(btn);
         }
+    }
+
+    private void ConfirmMinionChoice(int entityId, int slot, bool burst, int chooseIndex)
+    {
+        CloseChooseOne();
+        SoundManager.Play(this, SfxId.CardSelect);
+        var cmd = new PlayCardCmd(0, entityId, SlotIndex: slot, ChooseIndex: chooseIndex, UseBurst: burst);
+        var st = _session.State;
+        var eng = _session.Engine;
+        if (eng.Validate(st, cmd) == null)
+        {
+            SubmitMinionPlacement(cmd);
+            return;
+        }
+
+        if (eng.GetLegalCommands(st, 0).OfType<PlayCardCmd>().Any(c => c.EntityId == entityId
+            && c.SlotIndex == slot && c.ChooseIndex == chooseIndex && c.UseBurst == burst && c.TargetId > 0))
+        {
+            _pendingChooseIndex = chooseIndex;
+            RebuildAllVisuals();
+            return;
+        }
+
+        ClearSelection();
+        RebuildAllVisuals();
+    }
+
+    private void SubmitMinionPlacement(PlayCardCmd cmd)
+    {
+        ClearSelection();
+        if (_session.Submit(cmd) is { } error)
+        {
+            AppendLog(error);
+            RebuildAllVisuals();
+        }
+    }
+
+    private void CloseChooseOne()
+    {
+        if (!_chooseOneOpen) return;
+        _chooseOneOpen = false;
+        _chooseOneCancelBtn.Visible = false;
+        _choiceOverlay.Visible = false;
+    }
+
+    private void CancelChooseOne()
+    {
+        ClearSelection();
+        RebuildAllVisuals();
     }
 
     private int NearestEmptyMinionSlot(Vector3 worldPos, bool fromDrag)
@@ -3594,6 +3674,7 @@ public partial class BattleScene : Node3D
 
     private void ClearSelection()
     {
+        CloseChooseOne();
         _selectedHandCardId = 0;
         _pendingMinionSlot = -1;
         _pendingChooseIndex = 0;
@@ -3604,8 +3685,23 @@ public partial class BattleScene : Node3D
         UpdateSlotHighlights();
     }
 
+    private void ResetPointerGesture()
+    {
+        _pointerDown = false;
+        _isDragging = false;
+        _touchHoldCandidate = false;
+        _touchHoldShowing = false;
+        _touchHoldTimer = 0f;
+        DestroyDragGhost();
+    }
+
     private void UpdateAimingArrowAndDrag()
     {
+        if (_choiceOverlay.Visible)
+        {
+            _arrowRoot.Visible = false;
+            return;
+        }
         var mp = GetViewport().GetMousePosition();
         var cursorWorld = ProjectToTablePlane(mp, 0.55f);
 
@@ -3660,6 +3756,7 @@ public partial class BattleScene : Node3D
 
     private void OnCommandApplied(GameCommand cmd, IReadOnlyList<GameEvent> events)
     {
+        if (_session.State.PendingChoice is { Seat: 0 }) ResetPointerGesture();
         float speed = Math.Max(0.5f, GameApp.Save.AnimSpeed);
         float batchDuration = 0.08f;
         int cmdTargetId = cmd is PlayCardCmd pCmd ? pCmd.TargetId : 0;

@@ -61,6 +61,8 @@ public sealed class ChooseOptionDef
 {
     public string Text { get; init; } = "";
     public List<ActionDef> Actions { get; init; } = new();
+
+    internal bool UsesChosenTarget => Actions.Any(action => action.UsesChosenTarget);
 }
 
 public sealed class SelectorDef
@@ -127,6 +129,11 @@ public sealed class ActionDef
     public bool KeepEnchantments { get; init; }
     /// <summary>Script 动作的脚本名。</summary>
     public string? Name { get; init; }
+
+    internal bool UsesChosenTarget => Target?.Who == Who.Chosen
+        || From?.Who == Who.Chosen
+        || To?.Who == Who.Chosen
+        || ThenActions?.Any(action => action.UsesChosenTarget) == true;
 }
 
 /// <summary>数值：JSON 中可写整数，或 {base, bonusIf, bonus} / {var}。</summary>

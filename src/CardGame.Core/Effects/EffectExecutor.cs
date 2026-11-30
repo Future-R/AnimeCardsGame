@@ -446,23 +446,42 @@ public sealed class EffectExecutor
         int ownerSeat,
         int sourceEntityId,
         string sourceCardId,
-        int chosenTargetId = 0)
+        int chosenTargetId = 0,
+        List<GameEvent>? events = null)
     {
+        bool overloadAll = chosenTargetId == 0 && _engine.HasRelic(state, ownerSeat, RelicEffectKind.OverloadAllTargets);
+        bool overloadTriggered = false;
         for (int i = 0; i < effects.Count; i++)
         {
             var eff = effects[i];
             if (!eff.Trigger.Contains(Trigger.ChooseOne) || eff.Options == null) continue;
             if (chooseIndex < 0 || chooseIndex >= eff.Options.Count) continue;
-            var actions = eff.Options[chooseIndex].Actions;
-            for (int ai = 0; ai < actions.Count; ai++)
+            var option = eff.Options[chooseIndex];
+            if (overloadAll && option.UsesChosenTarget && eff.Target?.Who == Who.Chosen)
+            {
+                bool isSpell = _engine.GetCardDef(sourceCardId).Type == CardType.Spell;
+                var targets = ResolveEntities(state, eff.Target, ownerSeat, sourceEntityId, forPlayerTargeting: true, isSpellOrHeroPowerTargeting: isSpell);
+                foreach (var target in targets) EnqueueOption(option, target.Id);
+                if (targets.Count > 0) overloadTriggered = true;
+            }
+            else
+            {
+                EnqueueOption(option, chosenTargetId);
+            }
+        }
+        if (overloadTriggered) events?.Add(new RelicTriggeredEvt(ownerSeat, "R-05"));
+
+        void EnqueueOption(ChooseOptionDef option, int targetId)
+        {
+            foreach (var action in option.Actions)
             {
                 state.ActionQueue.Add(new QueuedAction
                 {
-                    Action = actions[ai],
+                    Action = action,
                     OwnerSeat = ownerSeat,
                     SourceEntityId = sourceEntityId,
                     SourceCardId = sourceCardId,
-                    ChosenTargetId = chosenTargetId,
+                    ChosenTargetId = targetId,
                 });
             }
         }

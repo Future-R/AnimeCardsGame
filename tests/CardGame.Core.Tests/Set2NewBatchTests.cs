@@ -162,7 +162,12 @@ public class Set2NewBatchTests
         var hero = state.GetEntity(state.Players[0].HeroEntityId);
         hero.Damage = 5;
 
-        Play(engine, state, "鹰身调香师", slot: 0, target: hero.Id, choose: 1);
+        var chanter = Put(engine, state, 0, "鹰身调香师");
+        var command = new PlayCardCmd(0, chanter.Id, SlotIndex: 0, TargetId: hero.Id, ChooseIndex: 1);
+        Assert.True(engine.NeedsManualTargetForCard(state, 0, chanter, chooseIndex: 1));
+        Assert.NotNull(engine.Validate(state, command with { TargetId = 0 }));
+        Assert.Contains(command, engine.GetLegalCommands(state, 0));
+        engine.Apply(state, command);
 
         Assert.Equal(2, hero.Damage);
     }
@@ -172,11 +177,60 @@ public class Set2NewBatchTests
     {
         var (engine, state) = Board();
         var beast = Put(engine, state, 0, "野猪士兵", Zone.Deck);
-        var hero = state.GetEntity(state.Players[0].HeroEntityId);
+        var chanter = Put(engine, state, 0, "鹰身调香师");
+        var command = new PlayCardCmd(0, chanter.Id, SlotIndex: 0);
 
-        Play(engine, state, "鹰身调香师", slot: 0, target: hero.Id, choose: 0);
+        Assert.False(engine.NeedsManualTargetForCard(state, 0, chanter, chooseIndex: 0));
+        Assert.NotNull(engine.Validate(state, command with { TargetId = state.Players[0].HeroEntityId }));
+        Assert.Contains(command, engine.GetLegalCommands(state, 0));
+        engine.Apply(state, command);
 
         Assert.Contains(beast.Id, state.Players[0].Hand);
+    }
+
+    [Fact]
+    public void HarpieChanter_WithOverloadRelic_HealsBothHeroesWithoutManualTarget()
+    {
+        var (engine, state) = Board();
+        state.Players[0].RelicIds.Add("R-05");
+        var friendly = state.GetEntity(state.Players[0].HeroEntityId);
+        var enemy = state.GetEntity(state.Players[1].HeroEntityId);
+        friendly.Damage = enemy.Damage = 5;
+        var chanter = Put(engine, state, 0, "鹰身调香师");
+        var command = new PlayCardCmd(0, chanter.Id, SlotIndex: 0, ChooseIndex: 1);
+
+        Assert.False(engine.NeedsManualTargetForCard(state, 0, chanter, chooseIndex: 1));
+        Assert.Contains(command, engine.GetLegalCommands(state, 0));
+        engine.Apply(state, command);
+
+        Assert.Equal(2, friendly.Damage);
+        Assert.Equal(2, enemy.Damage);
+    }
+
+    [Fact]
+    public void Fusion_InheritedChooseOne_EnumeratesTargetsPerBranch()
+    {
+        var (engine, state) = Board();
+        var rock = Put(engine, state, 0, "岩石巨兵", Zone.Board, 0);
+        var dragon = Put(engine, state, 0, "青眼白龙", Zone.Board, 1);
+        rock.InheritedCardIds.Add(Db.Value.FindByName("青眼的贤士")!.Id);
+        dragon.InheritedCardIds.Add(Db.Value.FindByName("鹰身调香师")!.Id);
+        var fusion = Put(engine, state, 0, "钻石龙", Zone.ExtraDeck);
+        state.Players[0].ExtraDeck.Add(fusion.Id);
+        var hero = state.GetEntity(state.Players[0].HeroEntityId);
+        hero.Damage = 5;
+
+        var legal = engine.GetLegalCommands(state, 0).OfType<FusionSummonCmd>()
+            .Where(command => command.EntityId == fusion.Id && command.SlotIndex == 0).ToList();
+
+        Assert.Contains(legal, command => command.ChooseIndex == 0 && command.TargetId == 0);
+        Assert.DoesNotContain(legal, command => command.ChooseIndex == 0 && command.TargetId != 0);
+        Assert.DoesNotContain(legal, command => command.ChooseIndex == 1
+            && (command.TargetId == 0 || command.MaterialIds.Contains(command.TargetId)));
+        var heal = Assert.Single(legal, command => command.ChooseIndex == 1 && command.TargetId == hero.Id);
+        engine.Apply(state, heal);
+
+        Assert.Equal(2, hero.Damage);
     }
 
     [Fact]

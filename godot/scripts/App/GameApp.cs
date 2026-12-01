@@ -68,6 +68,9 @@ public static class GameApp
     /// <summary>由肉鸽场景切入 3D 战斗时传递的已构建战局与敌方配置；常规 1v1 时为 null。</summary>
     public static (GameState State, EnemyDef Enemy)? PendingRogueBattle { get; set; }
 
+    /// <summary>大厅切入战斗时移交已连接的会话和传输。</summary>
+    public static OnlineBattleConnection? PendingOnlineBattle { get; set; }
+
     public static bool HasActiveRogueRun =>
         ActiveRogueRun is { Phase: not (RunPhase.Victory or RunPhase.Defeat) };
 

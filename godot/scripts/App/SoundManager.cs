@@ -39,6 +39,16 @@ public static class SoundManager
         if (!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("BATTLE_CAPTURE"))) return;
 
         EnsureHost(caller.GetTree().Root);
+        if (!_hostNode!.IsInsideTree())
+        {
+            Callable.From(() =>
+            {
+                if (GodotObject.IsInstanceValid(caller) && caller.IsInsideTree())
+                    Play(caller, id, volumeDb, pitchScale);
+            }).CallDeferred();
+            return;
+        }
+
         if (!Clips.TryGetValue(id, out var stream))
         {
             stream = Synthesize(id);

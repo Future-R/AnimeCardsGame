@@ -95,7 +95,7 @@ public partial class MainMenu : Control
         var card = new PanelContainer
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -350f, OffsetRight = 350f, OffsetTop = -355f, OffsetBottom = 355f,
+            OffsetLeft = -350f, OffsetRight = 350f, OffsetTop = -370f, OffsetBottom = 370f,
         };
         card.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
@@ -109,7 +109,7 @@ public partial class MainMenu : Control
         AddChild(card);
 
         var vbox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        vbox.AddThemeConstantOverride("separation", 18);
+        vbox.AddThemeConstantOverride("separation", 14);
         card.AddChild(vbox);
 
         var title = new Label
@@ -144,6 +144,14 @@ public partial class MainMenu : Control
             GetTree().ChangeSceneToFile("res://scenes/battle/Battle3D.tscn");
         };
         vbox.AddChild(battleBtn);
+
+        var onlineBtn = MakePopActionBtn("局域网对战  (1v1)", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.TeamACyan, height: 62f, fontSize: 28);
+        onlineBtn.Pressed += () =>
+        {
+            SoundManager.Play(this, SfxId.UiClick);
+            GetTree().ChangeSceneToFile("res://scenes/Lobby.tscn");
+        };
+        vbox.AddChild(onlineBtn);
 
         var deckBtn = MakePopActionBtn("收藏与卡组编辑", StudioMaterials.InkBlack, Colors.White, StudioMaterials.TeamACyan);
         deckBtn.Pressed += () =>

@@ -209,7 +209,18 @@ public partial class BattleScene : Node3D
 
     private float _animBusyTimer;
     private float _aiThinkTimer;
-    private float _turnTimerRemaining = 75f;
+    private OnlineBattleConnection? _online;
+    private readonly Queue<(GameCommand Command, IReadOnlyList<GameEvent> Events)> _onlineAnimations = new();
+    private ulong _lastOnlineTick;
+    private string? _onlineEndMessage;
+    private string? _onlineNotice;
+    private ulong _onlineNoticeUntil;
+    private Label _onlineNoticeLabel = null!;
+    private StyleBoxFlat _timerFill = null!;
+    private int LocalSeat => _session.LocalSeat;
+    private int OpponentSeat => 1 - LocalSeat;
+    private int LocalTeam => _session.State.Players[LocalSeat].Team;
+    private bool OnlineInputBusy => _online is { Session.IsAwaitingCommand: true } || _onlineAnimations.Count > 0 || _onlineEndMessage != null;
     private readonly Vector3 _baseRigRot = new(-53f, 0f, 0f);
 
     private string? _capturePath;
@@ -221,6 +232,20 @@ public partial class BattleScene : Node3D
         BuildStage3D();
         BuildHud2D();
         ApplyQuality(GameApp.Save.Quality);
+        _online = GameApp.PendingOnlineBattle;
+        if (_online != null)
+        {
+            GameApp.PendingOnlineBattle = null;
+            _session = _online.Session;
+            _session.CommandApplied += QueueOnlineAnimation;
+            _online.Session.Closed += OnOnlineClosed;
+            _online.Session.Rejected += OnOnlineRejected;
+            _lastOnlineTick = Time.GetTicksMsec();
+            _timerBar.Visible = true;
+            StartTurnOrderWheel(_session.State.FirstTeam);
+            RebuildAllVisuals();
+            return;
+        }
         StartNewMatch();
 
         string? envCap = System.Environment.GetEnvironmentVariable("BATTLE_CAPTURE");
@@ -231,6 +256,16 @@ public partial class BattleScene : Node3D
             SetupCaptureScenario(mode);
             _captureFrames = 12;
         }
+    }
+
+    public override void _ExitTree()
+    {
+        if (_online is not { } online) return;
+        _session.CommandApplied -= QueueOnlineAnimation;
+        online.Session.Closed -= OnOnlineClosed;
+        online.Session.Rejected -= OnOnlineRejected;
+        online.Dispose();
+        _online = null;
     }
 
     private void StartNewMatch()
@@ -278,7 +313,6 @@ public partial class BattleScene : Node3D
         _session.CommandApplied += OnCommandApplied;
 
         ClearSelection();
-        _turnTimerRemaining = state.Config.TurnDurationSeconds;
         _timerBar.Visible = _session.EnableTurnTimer;
         StartTurnOrderWheel(firstTeam);
         RebuildAllVisuals();
@@ -287,8 +321,10 @@ public partial class BattleScene : Node3D
     private void StartTurnOrderWheel(int firstTeam)
     {
         var st = _session.State;
-        var p0Hero = st.Players[0].DisplayNameOverride ?? _db.GetHero(st.Players[0].HeroId).Name;
-        var p1Hero = st.Players[1].DisplayNameOverride ?? _db.GetHero(st.Players[1].HeroId).Name;
+        var p0 = st.Players[LocalSeat];
+        var p1 = st.Players[OpponentSeat];
+        var p0Hero = p0.DisplayNameOverride ?? _db.GetHero(p0.HeroId).Name;
+        var p1Hero = p1.DisplayNameOverride ?? _db.GetHero(p1.HeroId).Name;
         _turnOrderTitle.Text = $"{p0Hero}  VS  {p1Hero} · 先后手决定";
         _turnOrderStatus.Text = "转盘旋转中，决定本局先攻方...";
         _turnOrderStatus.AddThemeColorOverride("font_color", StudioMaterials.TeamACyan);
@@ -302,7 +338,7 @@ public partial class BattleScene : Node3D
             StudioMaterials.TeamACyan, StudioMaterials.TeamBMagenta,
             StudioMaterials.TeamACyan, StudioMaterials.TeamBMagenta,
         };
-        int slice = firstTeam == 0 ? 0 : 1;
+        int slice = firstTeam == LocalTeam ? 0 : 1;
         _turnOrderWheel.PrepareCustomRoll(labels, palette, slice, autoStartSpin: true);
     }
 
@@ -824,6 +860,12 @@ public partial class BattleScene : Node3D
 
     public override void _Process(double delta)
     {
+        if (_online != null)
+        {
+            UpdateOnlineSession();
+            if (_onlineEndMessage != null) return;
+        }
+
         float dt = (float)delta;
         _pulseClock += dt;
         AnimateSlotBeacons(dt);
@@ -897,12 +939,17 @@ public partial class BattleScene : Node3D
             return;
         }
 
-        if (_session.State is { Phase: GamePhase.Main, PendingChoice.Seat: 0 }
+        if (_onlineAnimations.TryDequeue(out var batch))
+        {
+            OnCommandApplied(batch.Command, batch.Events);
+            return;
+        }
+
+        if (_session.State.Phase == GamePhase.Main && _session.State.PendingChoice?.Seat == LocalSeat
             && !_choiceOverlay.Visible && !_evolveOverlay.Visible)
             SyncPopupsWithState();
 
-        UpdateTurnTimer(dt);
-        DriveAiIfNeeded(dt);
+        if (_online == null) DriveAiIfNeeded(dt);
         UpdateAimingArrowAndDrag();
         UpdateHoverTooltip();
     }
@@ -1237,7 +1284,8 @@ public partial class BattleScene : Node3D
         {
             SoundManager.Play(this, SfxId.UiClick);
             _confirmConcede = false; _confirmQuit = false;
-            _concedeBtn.Text = "投降"; _quitBtn.Text = "退出至主菜单";
+            _concedeBtn.Text = "投降";
+            _quitBtn.Text = _online == null ? "退出至主菜单" : "退出至联机大厅";
             RefreshMenuSettingLabels();
             _menuOverlay.Visible = !_menuOverlay.Visible;
         };
@@ -1257,8 +1305,19 @@ public partial class BattleScene : Node3D
             CustomMinimumSize = new Vector2(0f, isMobile ? 15f : 12f),
         };
         _timerBar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = StudioMaterials.InkBlack, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6 });
-        _timerBar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = StudioMaterials.TeamACyan, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6 });
+        _timerFill = new StyleBoxFlat { BgColor = StudioMaterials.TeamACyan, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6 };
+        _timerBar.AddThemeStyleboxOverride("fill", _timerFill);
         hud.AddChild(_timerBar);
+
+        _onlineNoticeLabel = new Label
+        {
+            Position = new Vector2(24f + safeX, 20f), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _onlineNoticeLabel.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
+        _onlineNoticeLabel.AddThemeFontSizeOverride("font_size", 24);
+        _onlineNoticeLabel.AddThemeColorOverride("font_color", Colors.White);
+        _onlineNoticeLabel.AddThemeStyleboxOverride("normal", MakePopBox(StudioMaterials.InkBlack, StudioMaterials.TeamACyan));
+        hud.AddChild(_onlineNoticeLabel);
 
         _burstToggleBtn = MainMenu.MakePopActionBtn("⚡ 爆裂：开", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 58f, fontSize: 22);
         _burstToggleBtn.AnchorLeft = 0f; _burstToggleBtn.AnchorRight = 0f;
@@ -1444,7 +1503,11 @@ public partial class BattleScene : Node3D
             if (cmd == null) return;
             _fusionOverlay.Visible = false;
             SoundManager.Play(this, SfxId.CardSelect);
-            _session.Submit(cmd);
+            if (SubmitCommand(cmd) != null)
+            {
+                _fusionOverlay.Visible = true;
+                RefreshFusionInspector();
+            }
         };
         col.AddChild(_fusionSummonBtn);
     }
@@ -1458,11 +1521,11 @@ public partial class BattleScene : Node3D
         _fusionChooseIndex = 0;
 
         var st = _session.State;
-        var legal = _session.Engine.GetLegalCommands(st, 0).OfType<FusionSummonCmd>().ToList();
+        var legal = _session.Engine.GetLegalCommands(st, LocalSeat).OfType<FusionSummonCmd>().ToList();
         // 默认选中第一张当前可融合召唤的额外卡组卡牌（若暂无可召唤则选中第一张），打开即展示完整效果！
         _selectedFusionId = legal.Select(c => c.EntityId).FirstOrDefault();
-        if (_selectedFusionId == 0 && st.Players[0].ExtraDeck.Count > 0)
-            _selectedFusionId = st.Players[0].ExtraDeck[0];
+        if (_selectedFusionId == 0 && st.Players[LocalSeat].ExtraDeck.Count > 0)
+            _selectedFusionId = st.Players[LocalSeat].ExtraDeck[0];
 
         AutoPopulateUniqueFusionMaterials(legal);
         _fusionOverlay.Visible = true;
@@ -1489,7 +1552,7 @@ public partial class BattleScene : Node3D
         }
     }
 
-    private FusionSummonCmd? GetSelectedFusionCommand() => _session.Engine.GetLegalCommands(_session.State, 0)
+    private FusionSummonCmd? GetSelectedFusionCommand() => _session.Engine.GetLegalCommands(_session.State, LocalSeat)
         .OfType<FusionSummonCmd>().FirstOrDefault(c => c.EntityId == _selectedFusionId
             && c.SlotIndex == _fusionSlot && c.TargetId == _fusionTargetId && c.ChooseIndex == _fusionChooseIndex
             && _fusionMaterialIds.SetEquals(c.MaterialIds));
@@ -1498,14 +1561,14 @@ public partial class BattleScene : Node3D
     {
         var st = _session.State;
         var eng = _session.Engine;
-        var legal = eng.GetLegalCommands(st, 0).OfType<FusionSummonCmd>().ToList();
-        _fusionTitle.Text = $"额外卡组 · {st.Players[0].ExtraDeck.Count} 张（点击卡牌查看效果与融合）";
+        var legal = eng.GetLegalCommands(st, LocalSeat).OfType<FusionSummonCmd>().ToList();
+        _fusionTitle.Text = $"额外卡组 · {st.Players[LocalSeat].ExtraDeck.Count} 张（点击卡牌查看效果与融合）";
         ClearChildrenImmediate(_fusionCardsGrid);
         ClearChildrenImmediate(_fusionMaterialsRow);
         ClearChildrenImmediate(_fusionOptionsRow);
         ClearChildrenImmediate(_fusionTargetsGrid);
 
-        foreach (int id in st.Players[0].ExtraDeck)
+        foreach (int id in st.Players[LocalSeat].ExtraDeck)
         {
             var card = eng.GetCardDef(st.GetEntity(id).CardId);
             bool canSummon = legal.Any(c => c.EntityId == id);
@@ -1551,7 +1614,7 @@ public partial class BattleScene : Node3D
             _fusionMaterialsHint.Text = "";
         }
 
-        foreach (int id in st.Players[0].MinionSlots.Where(id => id != 0))
+        foreach (int id in st.Players[LocalSeat].MinionSlots.Where(id => id != 0))
         {
             var entity = st.GetEntity(id);
             var card = eng.GetCardDef(entity.CardId);
@@ -1622,7 +1685,7 @@ public partial class BattleScene : Node3D
         foreach (int targetId in validTargets)
         {
             var entity = st.GetEntity(targetId);
-            string side = entity.OwnerSeat == 0 ? "我方" : "敌方";
+            string side = entity.OwnerSeat == LocalSeat ? "我方" : "敌方";
             string name = entity.Zone == Zone.HeroZone ? _db.GetHero(entity.CardId).Name : eng.GetCardDef(entity.CardId).Name;
             string text = $"目标：{side}{(entity.Zone == Zone.Board ? $"#{entity.SlotIndex + 1}" : "")} {name}";
             var btn = MainMenu.MakePopActionBtn(text, _fusionTargetId == targetId ? StudioMaterials.PopYellow : new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 44f, fontSize: 22);
@@ -1650,7 +1713,7 @@ public partial class BattleScene : Node3D
 
     private void UpdateFusionDetailBox(GameState st, GameEngine eng, List<FusionSummonCmd> legal)
     {
-        if (_selectedFusionId <= 0 || !st.Players[0].ExtraDeck.Contains(_selectedFusionId))
+        if (_selectedFusionId <= 0 || !st.Players[LocalSeat].ExtraDeck.Contains(_selectedFusionId))
         {
             _fusionDetailTitle.Text = "额外卡组详情";
             _fusionDetailBody.Text = "点击上方任意融合随从即可查看其融合素材条件与完整效果。";
@@ -1795,14 +1858,14 @@ public partial class BattleScene : Node3D
 
         var st = _session.State;
         var eng = _session.Engine;
-        int c0 = st.Players[0].Graveyard.Count;
-        int c1 = st.Players[1].Graveyard.Count;
+        int c0 = st.Players[LocalSeat].Graveyard.Count;
+        int c1 = st.Players[OpponentSeat].Graveyard.Count;
         _myGraveTabBtn.Text = $"我方墓地 ({c0})";
         _oppGraveTabBtn.Text = $"敌方墓地 ({c1})";
         ApplyGraveTabStyle(_myGraveTabBtn, active: seat == 0);
         ApplyGraveTabStyle(_oppGraveTabBtn, active: seat == 1);
 
-        var list = st.Players[seat].Graveyard;
+        var list = st.Players[seat == 0 ? LocalSeat : OpponentSeat].Graveyard;
         if (list.Count == 0)
         {
             _graveDetailLabel.Text = seat == 0 ? "我方墓地暂无卡牌。" : "敌方墓地暂无卡牌。";
@@ -1902,7 +1965,7 @@ public partial class BattleScene : Node3D
         };
         _turnOrderWheel.SpinLanded += _ =>
         {
-            bool myFirst = _session.State.FirstTeam == 0;
+            bool myFirst = _session.State.FirstTeam == LocalTeam;
             _turnOrderStatus.Text = myFirst
                 ? "✦ 我方先手！（起始 3 张手牌）✦"
                 : "✦ 我方后手！（起始 4 张手牌 + 幸运币）✦";
@@ -1942,8 +2005,8 @@ public partial class BattleScene : Node3D
         confirmBtn.Pressed += () =>
         {
             SoundManager.Play(this, SfxId.UiClick);
-            _mulliganOverlay.Visible = false;
-            _session.Submit(new MulliganCmd(0, _mulliganTossed.ToArray()));
+            if (SubmitCommand(new MulliganCmd(LocalSeat, _mulliganTossed.ToArray())) == null)
+                _mulliganOverlay.Visible = false;
         };
         center.AddChild(confirmBtn);
     }
@@ -2063,7 +2126,7 @@ public partial class BattleScene : Node3D
             _evolvePrimaryBtn.Disabled = false;
             _evolvePrimaryBtn.Text = $"确认：{label}";
 
-            bool canReroll = _session.State.PendingChoice is { Seat: 0, Kind: ChoiceKind.EvolveWheel } pc && pc.OptionCount >= 2;
+            bool canReroll = _session.State.PendingChoice is { Kind: ChoiceKind.EvolveWheel } pc && pc.Seat == LocalSeat && pc.OptionCount >= 2;
             _evolveRerollBtn.Visible = canReroll;
             // 无强运重转分支时，展示结果片刻后自动确认（也可直接点击确认立即跳过）
             _evolveAutoConfirmTimer = canReroll ? -1f : 0.65f;
@@ -2196,7 +2259,7 @@ public partial class BattleScene : Node3D
                 return;
             }
             _menuOverlay.Visible = false;
-            _session.Submit(new ConcedeCmd(0));
+            SubmitCommand(new ConcedeCmd(LocalSeat));
         };
         vbox.AddChild(_concedeBtn);
 
@@ -2210,7 +2273,7 @@ public partial class BattleScene : Node3D
                 _quitBtn.Text = "再次点击确认退出";
                 return;
             }
-            GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
+            GetTree().ChangeSceneToFile(_online == null ? "res://scenes/Main.tscn" : "res://scenes/Lobby.tscn");
         };
         vbox.AddChild(_quitBtn);
 
@@ -2273,6 +2336,10 @@ public partial class BattleScene : Node3D
                 GameApp.CompleteRogueBattle(_session.Engine, _session.State);
                 GetTree().ChangeSceneToFile("res://scenes/Rogue.tscn");
             }
+            else if (_online != null)
+            {
+                GetTree().ChangeSceneToFile("res://scenes/Lobby.tscn");
+            }
             else
             {
                 StartNewMatch();
@@ -2307,6 +2374,8 @@ public partial class BattleScene : Node3D
 
     private void RebuildAllVisuals()
     {
+        if (_onlineEndMessage != null) return;
+        if (_onlineEndMessage != null) return;
         ClearChildrenImmediate(_boardActors);
         _entityNodes.Clear();
         _windSwirlNodes.Clear();
@@ -2317,10 +2386,10 @@ public partial class BattleScene : Node3D
         var st = _session.State;
         var eng = _session.Engine;
         bool refract = GameApp.Save.Quality == QualityTier.High;
-        var p0 = st.Players[0];
-        var p1 = st.Players[1];
-        bool isMyActiveMain = st.Phase == GamePhase.Main && st.PendingChoice == null && st.CurrentTeam == 0 && !p0.TurnEnded;
-        var myLegalCmds = isMyActiveMain ? eng.GetLegalCommands(st, 0) : new List<GameCommand>();
+        var p0 = st.Players[LocalSeat];
+        var p1 = st.Players[OpponentSeat];
+        bool isMyActiveMain = st.Phase == GamePhase.Main && st.PendingChoice == null && st.CurrentTeam == LocalTeam && !p0.TurnEnded;
+        var myLegalCmds = isMyActiveMain ? eng.GetLegalCommands(st, LocalSeat) : new List<GameCommand>();
 
         var highlightedTargets = ComputeHighlightedTargetIds();
 
@@ -2416,7 +2485,7 @@ public partial class BattleScene : Node3D
             {
                 var mEnt = st.GetEntity(m0Id);
                 var mDef = eng.GetCardDef(mEnt.CardId);
-                bool canAtk = isMyActiveMain && eng.GetLegalCommands(st, 0).Any(c => c is AttackCmd a && a.AttackerId == mEnt.Id);
+                bool canAtk = isMyActiveMain && eng.GetLegalCommands(st, LocalSeat).Any(c => c is AttackCmd a && a.AttackerId == mEnt.Id);
                 bool rushReady = canAtk && mEnt.SummonedThisTurn
                     && eng.HasKeyword(st, mEnt, KeywordFlags.Rush)
                     && !eng.HasKeyword(st, mEnt, KeywordFlags.Charge);
@@ -2439,7 +2508,7 @@ public partial class BattleScene : Node3D
             }
         }
 
-        bool seeEnemyHidden = eng.CanSeeEnemyHiddenZones(st, 0);
+        bool seeEnemyHidden = eng.CanSeeEnemyHiddenZones(st, LocalSeat);
 
         for (int slot = 0; slot < 5; slot++)
         {
@@ -2484,10 +2553,10 @@ public partial class BattleScene : Node3D
         }
 
         // 所有装备牌（无论装备给英雄还是随从）统一陈列在对应阵营的后援区槽位，悬停时亮起目标连线
-        SpawnBackrowEquipmentTokens(st, eng, seat: 1, StudioMaterials.TeamBMagenta, highlightedTargets);
-        SpawnBackrowEquipmentTokens(st, eng, seat: 0, StudioMaterials.TeamACyan, highlightedTargets);
-        SpawnSupportRow(st, eng, seat: 1, StudioMaterials.TeamBMagenta, highlightedTargets);
-        SpawnSupportRow(st, eng, seat: 0, StudioMaterials.TeamACyan, highlightedTargets);
+        SpawnBackrowEquipmentTokens(st, eng, seat: OpponentSeat, StudioMaterials.TeamBMagenta, highlightedTargets);
+        SpawnBackrowEquipmentTokens(st, eng, seat: LocalSeat, StudioMaterials.TeamACyan, highlightedTargets);
+        SpawnSupportRow(st, eng, seat: OpponentSeat, StudioMaterials.TeamBMagenta, highlightedTargets);
+        SpawnSupportRow(st, eng, seat: LocalSeat, StudioMaterials.TeamACyan, highlightedTargets);
 
         // 右侧双牌库（常驻显示直观余牌数徽章）+ 双可点击墓地托盘（外部不显示文字角标）
         var d1 = AcrylicActors.CreateCardStack(p1.Deck.Count, seat: 1, attachPickArea: true);
@@ -2663,10 +2732,10 @@ public partial class BattleScene : Node3D
             supports.AddRange(eng.GetSupports(st, st.GetEntity(hostId)));
         }
 
-        bool useEnemyGaps = seat == 1 && supports.Count <= 4;
+        bool useEnemyGaps = seat == OpponentSeat && supports.Count <= 4;
         float step = useEnemyGaps ? SlotSpacingX : Math.Min(1.35f, 8.8f / Math.Max(1, supports.Count));
         float scale = Math.Min(1.20f, step / 0.86f);
-        float z = seat == 0 ? PlayerSupportZ : EnemySupportZ;
+        float z = seat == LocalSeat ? PlayerSupportZ : EnemySupportZ;
         // 敌方后援与两边随从排错列，避免被我方前景随从挡住。
         float offsetX = useEnemyGaps && supports.Count % 2 != 0 ? SlotSpacingX * 0.5f : 0f;
         for (int i = 0; i < supports.Count; i++)
@@ -2685,7 +2754,7 @@ public partial class BattleScene : Node3D
     private void SpawnBackrowEquipmentTokens(GameState st, GameEngine eng, int seat, Color teamColor, HashSet<int> highlighted)
     {
         var p = st.Players[seat];
-        float backrowZ = seat == 1 ? EnemySpellZ : PlayerSpellZ;
+        float backrowZ = seat == OpponentSeat ? EnemySpellZ : PlayerSpellZ;
         var usedSlots = new bool[5];
         for (int s = 0; s < 5; s++)
             if (p.SpellSlots[s] != 0) usedSlots[s] = true;
@@ -2742,7 +2811,7 @@ public partial class BattleScene : Node3D
                 int step = overflowIdx / 2 + 1;
                 overflowIdx++;
                 float x = side < 0 ? SlotX(0) - step * 1.32f : SlotX(4) + step * 1.32f;
-                pos = new Vector3(x, 0.025f, backrowZ + (seat == 1 ? -0.18f : +0.18f));
+                pos = new Vector3(x, 0.025f, backrowZ + (seat == OpponentSeat ? -0.18f : +0.18f));
             }
 
             var def = eng.GetCardDef(eq.CardId);
@@ -2760,11 +2829,11 @@ public partial class BattleScene : Node3D
         var set = new HashSet<int>();
         var st = _session.State;
         var eng = _session.Engine;
-        if (st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != 0) return set;
+        if (st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != LocalTeam) return set;
 
         if (_selectedAttackerId > 0)
         {
-            foreach (var c in eng.GetLegalCommands(st, 0))
+            foreach (var c in eng.GetLegalCommands(st, LocalSeat))
             {
                 if (c is AttackCmd a && a.AttackerId == _selectedAttackerId) set.Add(a.TargetId);
                 else if (c is AttachSupportCmd at && at.SupporterId == _selectedAttackerId) set.Add(at.HostId);
@@ -2772,7 +2841,7 @@ public partial class BattleScene : Node3D
         }
         else if (_selectedHeroPower)
         {
-            foreach (var c in eng.GetLegalCommands(st, 0))
+            foreach (var c in eng.GetLegalCommands(st, LocalSeat))
                 if (c is HeroPowerCmd hp && hp.TargetId > 0) set.Add(hp.TargetId);
         }
         else if (_selectedHandCardId > 0)
@@ -2783,13 +2852,13 @@ public partial class BattleScene : Node3D
                 var def = eng.GetCardDef(ent.CardId);
                 if (def.Type == CardType.Spell && (def.SpellKind == SpellKind.Normal || def.IsEquipment))
                 {
-                    foreach (var c in eng.GetLegalCommands(st, 0))
+                    foreach (var c in eng.GetLegalCommands(st, LocalSeat))
                         if (c is PlayCardCmd pc && pc.EntityId == _selectedHandCardId && pc.TargetId > 0) set.Add(pc.TargetId);
                 }
                 else if (def.Type == CardType.Minion && _pendingMinionSlot >= 0)
                 {
-                    bool burst = def.Burst is { } b && st.Players[0].Mana >= b && _useBurstToggle;
-                    foreach (var c in eng.GetLegalCommands(st, 0))
+                    bool burst = def.Burst is { } b && st.Players[LocalSeat].Mana >= b && _useBurstToggle;
+                    foreach (var c in eng.GetLegalCommands(st, LocalSeat))
                         if (c is PlayCardCmd pc && pc.EntityId == _selectedHandCardId && pc.SlotIndex == _pendingMinionSlot
                             && pc.ChooseIndex == _pendingChooseIndex && pc.UseBurst == burst && pc.TargetId > 0)
                             set.Add(pc.TargetId);
@@ -2811,7 +2880,7 @@ public partial class BattleScene : Node3D
         if (_selectedSupportId > 0)
         {
             for (int i = 0; i < _minionSlotActive.Length; i++)
-                _minionSlotActive[i] = _session.Engine.Validate(st, new DetachSupportCmd(0, _selectedSupportId, i)) == null;
+                _minionSlotActive[i] = _session.Engine.Validate(st, new DetachSupportCmd(LocalSeat, _selectedSupportId, i)) == null;
             return;
         }
         if (_selectedHandCardId <= 0 || _pendingMinionSlot >= 0 || st.Phase != GamePhase.Main)
@@ -2821,7 +2890,7 @@ public partial class BattleScene : Node3D
         if (ent == null) return;
 
         var def = _session.Engine.GetCardDef(ent.CardId);
-        var legal = _session.Engine.GetLegalCommands(st, 0);
+        var legal = _session.Engine.GetLegalCommands(st, LocalSeat);
 
         if (def.Type == CardType.Minion)
         {
@@ -2844,7 +2913,7 @@ public partial class BattleScene : Node3D
     private void RefreshHudStatus()
     {
         var st = _session.State;
-        var p0 = st.Players[0];
+        var p0 = st.Players[LocalSeat];
 
         bool showBurst = false;
         if (_selectedHandCardId > 0 && _pendingMinionSlot < 0)
@@ -2964,23 +3033,23 @@ public partial class BattleScene : Node3D
     {
         var st = _session.State;
         if (st.Phase != GamePhase.Main || st.PendingChoice != null) _fusionOverlay.Visible = false;
-        if (st.PendingChoice is { Seat: 0 })
+        if (st.PendingChoice?.Seat == LocalSeat)
         {
             _menuOverlay.Visible = false;
             _graveyardOverlay.Visible = false;
         }
-        if (_chooseOneOpen && (st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != 0
-            || st.Players[0].TurnEnded || !st.Players[0].Hand.Contains(_selectedHandCardId)))
+        if (_chooseOneOpen && (st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != LocalTeam
+            || st.Players[LocalSeat].TurnEnded || !st.Players[LocalSeat].Hand.Contains(_selectedHandCardId)))
         {
             ClearSelection();
         }
 
-        if (st.Phase == GamePhase.Mulligan && !st.Players[0].MulliganDone && !_turnOrderOverlay.Visible)
+        if (st.Phase == GamePhase.Mulligan && !st.Players[LocalSeat].MulliganDone && !_turnOrderOverlay.Visible)
         {
-            _mulliganTitle.Text = st.FirstTeam == 0 ? "起手换牌 · 我方先手" : "起手换牌 · 我方后手";
+            _mulliganTitle.Text = st.FirstTeam == LocalTeam ? "起手换牌 · 我方先手" : "起手换牌 · 我方后手";
             _mulliganOverlay.Visible = true;
             ClearChildrenImmediate(_mulliganCardsRow);
-            foreach (int cid in st.Players[0].Hand)
+            foreach (int cid in st.Players[LocalSeat].Hand)
             {
                 var cEnt = st.GetEntity(cid);
                 var def = _session.Engine.GetCardDef(cEnt.CardId);
@@ -3002,7 +3071,7 @@ public partial class BattleScene : Node3D
             _mulliganOverlay.Visible = false;
         }
 
-        if (st.PendingChoice is { Seat: 0, Kind: ChoiceKind.EvolveWheel } evoPc)
+        if (st.PendingChoice is { Kind: ChoiceKind.EvolveWheel } evoPc && evoPc.Seat == LocalSeat)
         {
             _choiceOverlay.Visible = false;
             int targetId = evoPc.TargetEntityId != 0 ? evoPc.TargetEntityId : evoPc.SourceEntityId;
@@ -3027,7 +3096,7 @@ public partial class BattleScene : Node3D
             _activeEvolveChoice = null;
             _evolveAutoConfirmTimer = -1f;
 
-            if (st.PendingChoice is { Seat: 0, Kind: ChoiceKind.JoustReroll } jpc)
+            if (st.PendingChoice is { Kind: ChoiceKind.JoustReroll } jpc && jpc.Seat == LocalSeat)
             {
                 _choiceOverlay.Visible = true;
                 string statusTxt = jpc.JoustWon ? "拼点胜出" : "拼点未胜";
@@ -3069,7 +3138,7 @@ public partial class BattleScene : Node3D
                 };
                 actionCol.AddChild(rerollBtn);
             }
-            else if (st.PendingChoice is { Seat: 0, Kind: ChoiceKind.SpinWheel } spc)
+            else if (st.PendingChoice is { Kind: ChoiceKind.SpinWheel } spc && spc.Seat == LocalSeat)
             {
                 _choiceOverlay.Visible = true;
                 _choiceTitle.Text = spc.IsRerolled ? "🎡 强运重转 · 圣杯A" : "🎡 圣杯A · 转盘";
@@ -3117,7 +3186,7 @@ public partial class BattleScene : Node3D
                 wheelCol.AddChild(actionRow);
                 _choiceCardsRow.AddChild(wheelCol);
             }
-            else if (st.PendingChoice is { Seat: 0 } pc)
+            else if (st.PendingChoice is { } pc && pc.Seat == LocalSeat)
             {
                 _choiceOverlay.Visible = true;
                 _choiceTitle.Text = pc.Kind == ChoiceKind.DiscardFromHand ? "选择一张手牌弃置" : "发现一张卡牌";
@@ -3155,9 +3224,13 @@ public partial class BattleScene : Node3D
         {
             bool wasHidden = !_gameOverOverlay.Visible;
             _gameOverOverlay.Visible = true;
-            if (_isRogueBattle)
+            if (_online != null)
             {
-                _gameOverPrimaryBtn.Text = st.WinningTeam == 0 ? "领取战利品与决斗点 ➡" : "查看冒险结算";
+                _gameOverPrimaryBtn.Text = "返回联机大厅";
+            }
+            else if (_isRogueBattle)
+            {
+                _gameOverPrimaryBtn.Text = st.WinningTeam == LocalTeam ? "领取战利品与决斗点 ➡" : "查看冒险结算";
                 _gameOverHomeBtn.Text = "结算并返回主菜单";
             }
             else
@@ -3165,13 +3238,13 @@ public partial class BattleScene : Node3D
                 _gameOverPrimaryBtn.Text = "再来一局";
                 _gameOverHomeBtn.Text = "返回主菜单";
             }
-            if (st.WinningTeam == 0)
+            if (st.WinningTeam == LocalTeam)
             {
                 _gameOverTitle.Text = "VICTORY · 胜利";
                 _gameOverTitle.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
                 if (wasHidden) SoundManager.Play(this, SfxId.Victory);
             }
-            else if (st.WinningTeam == 1)
+            else if (st.WinningTeam == st.Players[OpponentSeat].Team)
             {
                 _gameOverTitle.Text = "DEFEAT · 落败";
                 _gameOverTitle.AddThemeColorOverride("font_color", StudioMaterials.TeamBMagenta);
@@ -3193,7 +3266,7 @@ public partial class BattleScene : Node3D
     private bool TrySubmitPendingChoice(PendingChoice choice, int optionIndex)
     {
         if (!ReferenceEquals(_session.State.PendingChoice, choice)) return false;
-        if (_session.Submit(new ChooseCmd(0, optionIndex)) is { } error)
+        if (SubmitCommand(new ChooseCmd(LocalSeat, optionIndex)) is { } error)
         {
             AppendLog(error);
             return false;
@@ -3334,10 +3407,10 @@ public partial class BattleScene : Node3D
             }
         }
 
-        if (_animBusyTimer > 0f) return;
+        if (_animBusyTimer > 0f || OnlineInputBusy) return;
 
         var st = _session.State;
-        if (st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != 0 || st.Players[0].TurnEnded)
+        if (st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != LocalTeam || st.Players[LocalSeat].TurnEnded)
             return;
 
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
@@ -3402,7 +3475,7 @@ public partial class BattleScene : Node3D
             if (picked is { Kind: PickTargetKind.HandCard } hc && hc.EntityId != _selectedHandCardId)
             {
                 var handEnt = _session.State.TryGetEntity(hc.EntityId);
-                if (handEnt != null && handEnt.OwnerSeat == 0)
+                if (handEnt != null && handEnt.OwnerSeat == LocalSeat)
                 {
                     ClearSelection();
                     SelectHandCard(hc.EntityId);
@@ -3434,7 +3507,7 @@ public partial class BattleScene : Node3D
             case PickTargetKind.HandCard:
             {
                 var handEnt = _session.State.TryGetEntity(picked.EntityId);
-                if (handEnt != null && handEnt.OwnerSeat != 0)
+                if (handEnt != null && handEnt.OwnerSeat != LocalSeat)
                 {
                     // 千年眼展示的敌方手牌：点击直接放大检视，不作为我方出牌选中
                     _inspectOverlay.ShowCard(_session.Engine.GetCardDef(handEnt.CardId), _session.State, _session.Engine, handEnt);
@@ -3449,9 +3522,9 @@ public partial class BattleScene : Node3D
 
             case PickTargetKind.BoardEntity:
                 var ent = _session.State.TryGetEntity(picked.EntityId);
-                if (ent != null && ent.OwnerSeat == 0 && ent.Zone == Zone.Board)
+                if (ent != null && ent.OwnerSeat == LocalSeat && ent.Zone == Zone.Board)
                 {
-                    var legal = _session.Engine.GetLegalCommands(_session.State, 0);
+                    var legal = _session.Engine.GetLegalCommands(_session.State, LocalSeat);
                     bool canAtk = legal.Any(c => c is AttackCmd a && a.AttackerId == ent.Id);
                     bool canSynergy = legal.Any(c => c is AttachSupportCmd a && a.SupporterId == ent.Id);
                     if (canAtk || canSynergy)
@@ -3462,9 +3535,9 @@ public partial class BattleScene : Node3D
                         RebuildAllVisuals();
                     }
                 }
-                else if (ent != null && ent.OwnerSeat == 0 && ent.Zone == Zone.HeroZone)
+                else if (ent != null && ent.OwnerSeat == LocalSeat && ent.Zone == Zone.HeroZone)
                 {
-                    var legal = _session.Engine.GetLegalCommands(_session.State, 0);
+                    var legal = _session.Engine.GetLegalCommands(_session.State, LocalSeat);
                     if (legal.Any(c => c is AttackCmd a && a.AttackerId == ent.Id))
                     {
                         ClearSelection();
@@ -3473,9 +3546,9 @@ public partial class BattleScene : Node3D
                         RebuildAllVisuals();
                     }
                 }
-                else if (ent != null && ent.OwnerSeat == 0 && ent.Zone == Zone.Attached && ent.AttachmentKind == AttachmentKind.Support)
+                else if (ent != null && ent.OwnerSeat == LocalSeat && ent.Zone == Zone.Attached && ent.AttachmentKind == AttachmentKind.Support)
                 {
-                    if (_session.Engine.Validate(_session.State, new DetachSupportCmd(0, ent.Id)) == null)
+                    if (_session.Engine.Validate(_session.State, new DetachSupportCmd(LocalSeat, ent.Id)) == null)
                     {
                         ClearSelection();
                         SoundManager.Play(this, SfxId.CardSelect);
@@ -3486,15 +3559,15 @@ public partial class BattleScene : Node3D
                 break;
 
             case PickTargetKind.HeroPower when picked.EntityId == 0:
-                if (_session.Engine.GetLegalCommands(_session.State, 0).Any(c => c is HeroPowerCmd))
+                if (_session.Engine.GetLegalCommands(_session.State, LocalSeat).Any(c => c is HeroPowerCmd))
                 {
                     ClearSelection();
                     SoundManager.Play(this, SfxId.CardSelect);
                     _selectedHeroPower = true;
-                    if (_session.Engine.Validate(_session.State, new HeroPowerCmd(0, 0)) == null)
+                    if (_session.Engine.Validate(_session.State, new HeroPowerCmd(LocalSeat, 0)) == null)
                     {
                         ClearSelection();
-                        _session.Submit(new HeroPowerCmd(0, 0));
+                        SubmitCommand(new HeroPowerCmd(LocalSeat, 0));
                     }
                     else
                     {
@@ -3512,7 +3585,7 @@ public partial class BattleScene : Node3D
         if (ent != null)
         {
             var def = _session.Engine.GetCardDef(ent.CardId);
-            _useBurstToggle = def.Burst is { } b && _session.State.Players[0].Mana >= b;
+            _useBurstToggle = def.Burst is { } b && _session.State.Players[LocalSeat].Mana >= b;
         }
     }
 
@@ -3528,10 +3601,10 @@ public partial class BattleScene : Node3D
             int slot = picked is { Kind: PickTargetKind.FriendlyMinionSlot } tray ? tray.SlotIndex
                 : picked == null ? NearestEmptyMinionSlot(worldOnTable, fromDrag) : -1;
             if (slot < 0) return false;
-            var cmd = new DetachSupportCmd(0, _selectedSupportId, slot);
+            var cmd = new DetachSupportCmd(LocalSeat, _selectedSupportId, slot);
             if (eng.Validate(st, cmd) != null) return false;
             ClearSelection();
-            if (_session.Submit(cmd) is { } error)
+            if (SubmitCommand(cmd) is { } error)
             {
                 AppendLog(error);
                 RebuildAllVisuals();
@@ -3544,22 +3617,22 @@ public partial class BattleScene : Node3D
             if (picked is { Kind: PickTargetKind.BoardEntity } be)
             {
                 var host = st.TryGetEntity(be.EntityId);
-                if (host != null && host.OwnerSeat == 0)
+                if (host != null && host.OwnerSeat == LocalSeat)
                 {
-                    var attachCmd = new AttachSupportCmd(0, _selectedAttackerId, be.EntityId);
+                    var attachCmd = new AttachSupportCmd(LocalSeat, _selectedAttackerId, be.EntityId);
                     if (eng.Validate(st, attachCmd) == null)
                     {
                         ClearSelection();
-                        _session.Submit(attachCmd);
+                        SubmitCommand(attachCmd);
                         return true;
                     }
                 }
 
-                var atkCmd = new AttackCmd(0, _selectedAttackerId, be.EntityId);
+                var atkCmd = new AttackCmd(LocalSeat, _selectedAttackerId, be.EntityId);
                 if (eng.Validate(st, atkCmd) == null)
                 {
                     ClearSelection();
-                    _session.Submit(atkCmd);
+                    SubmitCommand(atkCmd);
                     return true;
                 }
             }
@@ -3571,11 +3644,11 @@ public partial class BattleScene : Node3D
         {
             if (picked is { Kind: PickTargetKind.BoardEntity } be)
             {
-                var hpCmd = new HeroPowerCmd(0, be.EntityId);
+                var hpCmd = new HeroPowerCmd(LocalSeat, be.EntityId);
                 if (eng.Validate(st, hpCmd) == null)
                 {
                     ClearSelection();
-                    _session.Submit(hpCmd);
+                    SubmitCommand(hpCmd);
                     return true;
                 }
             }
@@ -3588,15 +3661,15 @@ public partial class BattleScene : Node3D
             var ent = st.TryGetEntity(_selectedHandCardId);
             if (ent == null) { ClearSelection(); return false; }
             var def = eng.GetCardDef(ent.CardId);
-            bool burst = def.Burst is { } b && st.Players[0].Mana >= b && _useBurstToggle;
+            bool burst = def.Burst is { } b && st.Players[LocalSeat].Mana >= b && _useBurstToggle;
 
             if (picked is { Kind: PickTargetKind.FriendlyDeckTrade })
             {
-                var trCmd = new TradeCmd(0, ent.Id);
+                var trCmd = new TradeCmd(LocalSeat, ent.Id);
                 if (eng.Validate(st, trCmd) == null)
                 {
                     ClearSelection();
-                    _session.Submit(trCmd);
+                    SubmitCommand(trCmd);
                     return true;
                 }
             }
@@ -3606,12 +3679,12 @@ public partial class BattleScene : Node3D
                 if (_pendingMinionSlot < 0)
                 {
                     int slot = picked is { Kind: PickTargetKind.FriendlyMinionSlot } ms ? ms.SlotIndex : NearestEmptyMinionSlot(worldOnTable, fromDrag);
-                    if (slot >= 0 && st.Players[0].MinionSlots[slot] == 0)
+                    if (slot >= 0 && st.Players[LocalSeat].MinionSlots[slot] == 0)
                         return AdvanceMinionPlacement(ent, slot, burst);
                 }
                 else if (picked is { Kind: PickTargetKind.BoardEntity } targetArea)
                 {
-                    var cmd = new PlayCardCmd(0, ent.Id, SlotIndex: _pendingMinionSlot, TargetId: targetArea.EntityId, ChooseIndex: _pendingChooseIndex, UseBurst: burst);
+                    var cmd = new PlayCardCmd(LocalSeat, ent.Id, SlotIndex: _pendingMinionSlot, TargetId: targetArea.EntityId, ChooseIndex: _pendingChooseIndex, UseBurst: burst);
                     if (eng.Validate(st, cmd) == null)
                     {
                         SubmitMinionPlacement(cmd);
@@ -3624,11 +3697,11 @@ public partial class BattleScene : Node3D
                 int slot = picked is { Kind: PickTargetKind.FriendlySpellSlot } ss ? ss.SlotIndex : NearestEmptySpellSlot(worldOnTable, fromDrag);
                 if (slot >= 0)
                 {
-                    var cmd = new PlayCardCmd(0, ent.Id, SlotIndex: slot, UseBurst: burst);
+                    var cmd = new PlayCardCmd(LocalSeat, ent.Id, SlotIndex: slot, UseBurst: burst);
                     if (eng.Validate(st, cmd) == null)
                     {
                         ClearSelection();
-                        _session.Submit(cmd);
+                        SubmitCommand(cmd);
                         return true;
                     }
                 }
@@ -3637,21 +3710,21 @@ public partial class BattleScene : Node3D
             {
                 if (picked is { Kind: PickTargetKind.BoardEntity } targetArea)
                 {
-                    var targeted = new PlayCardCmd(0, ent.Id, TargetId: targetArea.EntityId, UseBurst: burst);
+                    var targeted = new PlayCardCmd(LocalSeat, ent.Id, TargetId: targetArea.EntityId, UseBurst: burst);
                     if (eng.Validate(st, targeted) == null)
                     {
                         ClearSelection();
-                        _session.Submit(targeted);
+                        SubmitCommand(targeted);
                         return true;
                     }
                 }
                 if (worldOnTable.Z < 5.35f)
                 {
-                    var untargeted = new PlayCardCmd(0, ent.Id, UseBurst: burst);
+                    var untargeted = new PlayCardCmd(LocalSeat, ent.Id, UseBurst: burst);
                     if (eng.Validate(st, untargeted) == null)
                     {
                         ClearSelection();
-                        _session.Submit(untargeted);
+                        SubmitCommand(untargeted);
                         return true;
                     }
                 }
@@ -3675,7 +3748,7 @@ public partial class BattleScene : Node3D
         var chooseEff = eng.GetEffects(st, ent).FirstOrDefault(e => e.Trigger.Contains(Trigger.ChooseOne));
         if (chooseEff?.Options is { Count: >= 2 } opts)
         {
-            var playableOptions = eng.GetLegalCommands(st, 0).OfType<PlayCardCmd>()
+            var playableOptions = eng.GetLegalCommands(st, LocalSeat).OfType<PlayCardCmd>()
                 .Where(c => c.EntityId == ent.Id && c.SlotIndex == slot && c.UseBurst == burst)
                 .Select(c => c.ChooseIndex).ToHashSet();
             if (playableOptions.Count == 0) return false;
@@ -3683,14 +3756,14 @@ public partial class BattleScene : Node3D
             return true;
         }
 
-        var direct = new PlayCardCmd(0, ent.Id, SlotIndex: slot, TargetId: 0, UseBurst: burst);
+        var direct = new PlayCardCmd(LocalSeat, ent.Id, SlotIndex: slot, TargetId: 0, UseBurst: burst);
         if (eng.Validate(st, direct) == null)
         {
             SubmitMinionPlacement(direct);
             return true;
         }
 
-        bool anyTargetedValid = eng.GetLegalCommands(st, 0)
+        bool anyTargetedValid = eng.GetLegalCommands(st, LocalSeat)
             .Any(c => c is PlayCardCmd pc && pc.EntityId == ent.Id && pc.SlotIndex == slot && pc.UseBurst == burst && pc.TargetId > 0);
         if (anyTargetedValid)
         {
@@ -3740,7 +3813,7 @@ public partial class BattleScene : Node3D
     {
         CloseChooseOne();
         SoundManager.Play(this, SfxId.CardSelect);
-        var cmd = new PlayCardCmd(0, entityId, SlotIndex: slot, ChooseIndex: chooseIndex, UseBurst: burst);
+        var cmd = new PlayCardCmd(LocalSeat, entityId, SlotIndex: slot, ChooseIndex: chooseIndex, UseBurst: burst);
         var st = _session.State;
         var eng = _session.Engine;
         if (eng.Validate(st, cmd) == null)
@@ -3749,7 +3822,7 @@ public partial class BattleScene : Node3D
             return;
         }
 
-        if (eng.GetLegalCommands(st, 0).OfType<PlayCardCmd>().Any(c => c.EntityId == entityId
+        if (eng.GetLegalCommands(st, LocalSeat).OfType<PlayCardCmd>().Any(c => c.EntityId == entityId
             && c.SlotIndex == slot && c.ChooseIndex == chooseIndex && c.UseBurst == burst && c.TargetId > 0))
         {
             _pendingChooseIndex = chooseIndex;
@@ -3764,7 +3837,7 @@ public partial class BattleScene : Node3D
     private void SubmitMinionPlacement(PlayCardCmd cmd)
     {
         ClearSelection();
-        if (_session.Submit(cmd) is { } error)
+        if (SubmitCommand(cmd) is { } error)
         {
             AppendLog(error);
             RebuildAllVisuals();
@@ -3791,7 +3864,7 @@ public partial class BattleScene : Node3D
         int best = -1; float bestDist = 1.15f;
         for (int i = 0; i < 5; i++)
         {
-            if (_session.State.Players[0].MinionSlots[i] != 0) continue;
+            if (_session.State.Players[LocalSeat].MinionSlots[i] != 0) continue;
             float d = Math.Abs(worldPos.X - SlotX(i));
             if (d < bestDist) { bestDist = d; best = i; }
         }
@@ -3804,7 +3877,7 @@ public partial class BattleScene : Node3D
         int best = -1; float bestDist = 1.10f;
         for (int i = 0; i < 5; i++)
         {
-            if (_session.State.Players[0].SpellSlots[i] != 0) continue;
+            if (_session.State.Players[LocalSeat].SpellSlots[i] != 0) continue;
             float d = Math.Abs(worldPos.X - SlotX(i));
             if (d < bestDist) { bestDist = d; best = i; }
         }
@@ -3918,7 +3991,7 @@ public partial class BattleScene : Node3D
 
     private void OnCommandApplied(GameCommand cmd, IReadOnlyList<GameEvent> events)
     {
-        if (_session.State.PendingChoice is { Seat: 0 }) ResetPointerGesture();
+        if (_session.State.PendingChoice?.Seat == LocalSeat) ResetPointerGesture();
         float speed = Math.Max(0.5f, GameApp.Save.AnimSpeed);
         float batchDuration = 0.08f;
         int cmdTargetId = cmd is PlayCardCmd pCmd ? pCmd.TargetId : 0;
@@ -3927,8 +4000,8 @@ public partial class BattleScene : Node3D
 
         if (cmd is HeroPowerCmd hpCmd && hpCmd.TargetId > 0 && _lastKnownEntityPos.TryGetValue(hpCmd.TargetId, out var hpTgtPos))
         {
-            var hpOrigin = (hpCmd.Seat == 0 ? PlayerHeroPowerPos : EnemyHeroPowerPos) + new Vector3(0f, 0.35f, 0f);
-            Color beamCol = hpCmd.Seat == 0 ? StudioMaterials.PopYellow : StudioMaterials.TeamBMagenta;
+            var hpOrigin = (hpCmd.Seat == LocalSeat ? PlayerHeroPowerPos : EnemyHeroPowerPos) + new Vector3(0f, 0.35f, 0f);
+            Color beamCol = hpCmd.Seat == LocalSeat ? StudioMaterials.PopYellow : StudioMaterials.TeamBMagenta;
             SpawnShockwaveRing(new Vector3(hpOrigin.X, 0.08f, hpOrigin.Z), beamCol, 1.35f, 0.28f / speed);
             SpawnSpellBeamToTarget(hpOrigin, hpTgtPos + new Vector3(0f, 0.65f, 0f), beamCol, speed);
             batchDuration = Math.Max(batchDuration, 0.36f / speed);
@@ -3946,9 +4019,8 @@ public partial class BattleScene : Node3D
             switch (evt)
             {
                 case TurnStartedEvt ts:
-                    _turnTimerRemaining = _session.State.Config.TurnDurationSeconds;
-                    AppendLog($"—— 第 {ts.TurnNumber} 回合（{(ts.Team == 0 ? "我方" : "敌方")}） ——");
-                    if (ts.Team == 0) SoundManager.Play(this, SfxId.TurnStart);
+                    AppendLog($"—— 第 {ts.TurnNumber} 回合（{(ts.Team == LocalTeam ? "我方" : "敌方")}） ——");
+                    if (ts.Team == LocalTeam) SoundManager.Play(this, SfxId.TurnStart);
                     break;
 
                 case CardPlayedEvt cp:
@@ -4036,8 +4108,8 @@ public partial class BattleScene : Node3D
                 case MinionSummonedEvt ms:
                 {
                     SoundManager.Play(this, SfxId.MinionSummon);
-                    var slotPos = new Vector3(SlotX(ms.SlotIndex), 0.06f, ms.Seat == 0 ? PlayerMinionZ : EnemyMinionZ);
-                    SpawnShockwaveRing(slotPos, ms.Seat == 0 ? StudioMaterials.TeamACyan : StudioMaterials.TeamBMagenta, 1.35f, 0.30f / speed);
+                    var slotPos = new Vector3(SlotX(ms.SlotIndex), 0.06f, ms.Seat == LocalSeat ? PlayerMinionZ : EnemyMinionZ);
+                    SpawnShockwaveRing(slotPos, ms.Seat == LocalSeat ? StudioMaterials.TeamACyan : StudioMaterials.TeamBMagenta, 1.35f, 0.30f / speed);
                     batchDuration = Math.Max(batchDuration, 0.26f / speed);
                     break;
                 }
@@ -4094,7 +4166,7 @@ public partial class BattleScene : Node3D
                 case StrongLuckUsedEvt sl:
                 {
                     SoundManager.Play(this, SfxId.Buff, pitchScale: 1.28f);
-                    string whoLuck = sl.Seat == 0 ? "我方" : "敌方";
+                    string whoLuck = sl.Seat == LocalSeat ? "我方" : "敌方";
                     AppendLog($"🎲 {whoLuck}发动【强运】重掷！");
                     int heroEid = _session.State.Players[sl.Seat].HeroEntityId;
                     SpawnFloatingChip(heroEid, "强运重掷!", StudioMaterials.PopGreen, StudioMaterials.InkBlack, speed);
@@ -4136,7 +4208,7 @@ public partial class BattleScene : Node3D
                     AppendLog($"✦ 神器触发：【{rName}】！");
                     int heroEid = _session.State.Players[rt.Seat].HeroEntityId;
                     SpawnFloatingChip(heroEid, $"✦ {rName}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, speed);
-                    if (rt.Seat == 0 && _relicChipNodes.TryGetValue(rt.RelicId, out var chipBtn))
+                    if (rt.Seat == LocalSeat && _relicChipNodes.TryGetValue(rt.RelicId, out var chipBtn))
                     {
                         var tw = CreateTween();
                         tw.TweenProperty(chipBtn, "modulate", new Color(1.6f, 1.4f, 0.7f), 0.12f);
@@ -4182,8 +4254,8 @@ public partial class BattleScene : Node3D
 
     private void PlaySpellCastShowcaseAnim(int seat, CardDef spellDef, int targetId, float speed)
     {
-        var startPos = new Vector3(0f, 1.0f, seat == 0 ? 4.6f : -4.4f);
-        var showPos = new Vector3(seat == 0 ? -1.8f : +1.8f, 2.35f, seat == 0 ? 0.55f : -0.55f);
+        var startPos = new Vector3(0f, 1.0f, seat == LocalSeat ? 4.6f : -4.4f);
+        var showPos = new Vector3(seat == LocalSeat ? -1.8f : +1.8f, 2.35f, seat == LocalSeat ? 0.55f : -0.55f);
 
         var cardActor = AcrylicActors.CreateHandSlab(spellDef, false);
         cardActor.Position = startPos;
@@ -4191,10 +4263,10 @@ public partial class BattleScene : Node3D
         cardActor.Scale = Vector3.One * 0.35f;
         _fxLayer3D.AddChild(cardActor);
 
-        Color ringCol = seat == 0 ? StudioMaterials.PopGreen : StudioMaterials.TeamBMagenta;
+        Color ringCol = seat == LocalSeat ? StudioMaterials.PopGreen : StudioMaterials.TeamBMagenta;
         SpawnShockwaveRing(new Vector3(showPos.X, 0.08f, showPos.Z), StudioMaterials.InkBlack, 3.2f, 0.52f / speed);
         SpawnShockwaveRing(new Vector3(showPos.X, 0.11f, showPos.Z), ringCol, 2.8f, 0.48f / speed);
-        SpawnBannerChip3D(showPos + new Vector3(0f, 1.52f, -0.18f), $"✦ {spellDef.Name}", ringCol, seat == 0 ? StudioMaterials.InkBlack : Colors.White, 0.58f / speed);
+        SpawnBannerChip3D(showPos + new Vector3(0f, 1.52f, -0.18f), $"✦ {spellDef.Name}", ringCol, seat == LocalSeat ? StudioMaterials.InkBlack : Colors.White, 0.58f / speed);
 
         if (targetId > 0 && _lastKnownEntityPos.TryGetValue(targetId, out var tgtPos))
             SpawnSpellBeamToTarget(showPos, tgtPos + new Vector3(0f, 0.7f, 0f), ringCol, speed);
@@ -4211,13 +4283,13 @@ public partial class BattleScene : Node3D
 
     private void PlayTrapSetAnim(int seat, CardDef trapDef, int slotIndex, float speed)
     {
-        float slotZ = seat == 0 ? PlayerSpellZ : EnemySpellZ;
+        float slotZ = seat == LocalSeat ? PlayerSpellZ : EnemySpellZ;
         var slotPos = new Vector3(SlotX(slotIndex), 0.08f, slotZ);
-        var startPos = new Vector3(0f, 1.1f, seat == 0 ? 4.8f : -4.6f);
+        var startPos = new Vector3(0f, 1.1f, seat == LocalSeat ? 4.8f : -4.6f);
         var apexPos = slotPos + new Vector3(0f, 2.0f, 0f);
 
         Node3D actor;
-        if (seat == 0)
+        if (seat == LocalSeat)
         {
             actor = AcrylicActors.CreateHandSlab(trapDef, false);
             actor.RotationDegrees = new Vector3(-45f, 0f, 0f);
@@ -4234,7 +4306,7 @@ public partial class BattleScene : Node3D
         var tw = CreateTween();
         tw.SetParallel(true);
         tw.TweenProperty(actor, "position", apexPos, 0.22f / speed).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-        if (seat == 0)
+        if (seat == LocalSeat)
             tw.TweenProperty(actor, "rotation_degrees", new Vector3(-90f, 180f, 0f), 0.22f / speed);
         tw.SetParallel(false);
 
@@ -4251,10 +4323,10 @@ public partial class BattleScene : Node3D
 
     private void PlayAmuletPlaceAnim(int seat, CardDef amuletDef, int slotIndex, float speed)
     {
-        float slotZ = seat == 0 ? PlayerSpellZ : EnemySpellZ;
+        float slotZ = seat == LocalSeat ? PlayerSpellZ : EnemySpellZ;
         var slotPos = new Vector3(SlotX(slotIndex), 0.05f, slotZ);
-        var actor = AcrylicActors.CreateAmuletStandee(amuletDef, seat == 0 ? StudioMaterials.TeamACyan : StudioMaterials.TeamBMagenta, false);
-        actor.Position = slotPos + new Vector3(0f, 2.2f, seat == 0 ? 1.2f : -1.2f);
+        var actor = AcrylicActors.CreateAmuletStandee(amuletDef, seat == LocalSeat ? StudioMaterials.TeamACyan : StudioMaterials.TeamBMagenta, false);
+        actor.Position = slotPos + new Vector3(0f, 2.2f, seat == LocalSeat ? 1.2f : -1.2f);
         actor.Scale = Vector3.One * 0.6f;
         _fxLayer3D.AddChild(actor);
 
@@ -4288,9 +4360,9 @@ public partial class BattleScene : Node3D
 
     private void PlayTrapFlipRevealAnim(int seat, CardDef trapDef, int slotIndex, float speed)
     {
-        float slotZ = seat == 0 ? PlayerSpellZ : EnemySpellZ;
+        float slotZ = seat == LocalSeat ? PlayerSpellZ : EnemySpellZ;
         var slotPos = new Vector3(SlotX(slotIndex), 0.08f, slotZ);
-        var showPos = new Vector3(SlotX(slotIndex) * 0.6f, 2.45f, seat == 0 ? 1.4f : -1.4f);
+        var showPos = new Vector3(SlotX(slotIndex) * 0.6f, 2.45f, seat == LocalSeat ? 1.4f : -1.4f);
 
         var revealCard = AcrylicActors.CreateHandSlab(trapDef, false);
         revealCard.Position = slotPos;
@@ -4455,7 +4527,7 @@ public partial class BattleScene : Node3D
 
     private void AppendCommandLog(GameCommand cmd)
     {
-        string who = cmd.Seat == 0 ? "我方" : "敌方";
+        string who = cmd.Seat == LocalSeat ? "我方" : "敌方";
         switch (cmd)
         {
             case PlayCardCmd pc:
@@ -4522,11 +4594,11 @@ public partial class BattleScene : Node3D
         if (st.Phase == GamePhase.GameOver) return;
 
         int? aiSeat = null;
-        if (st.Phase == GamePhase.Mulligan && st.Players[0].MulliganDone && !st.Players[1].MulliganDone)
+        if (st.Phase == GamePhase.Mulligan && st.Players[LocalSeat].MulliganDone && !st.Players[OpponentSeat].MulliganDone)
             aiSeat = 1;
         else if (st.PendingChoice is { Seat: 1 })
             aiSeat = 1;
-        else if (st.Phase == GamePhase.Main && st.PendingChoice == null && st.CurrentTeam == 1 && !st.Players[1].TurnEnded)
+        else if (st.Phase == GamePhase.Main && st.PendingChoice == null && st.CurrentTeam == 1 && !st.Players[OpponentSeat].TurnEnded)
             aiSeat = 1;
 
         if (aiSeat == null) return;
@@ -4538,48 +4610,83 @@ public partial class BattleScene : Node3D
         _session.Submit(aiCmd);
     }
 
-    private void UpdateTurnTimer(float dt)
+    private string? SubmitCommand(GameCommand command)
     {
-        if (_session == null || !_session.EnableTurnTimer) return;
+        string? error = _session.Submit(command);
+        if (error != null && _online != null) ShowOnlineNotice(error);
+        return error;
+    }
+
+    private void QueueOnlineAnimation(GameCommand command, IReadOnlyList<GameEvent> events)
+    {
+        ClearSelection();
+        ResetPointerGesture();
+        _onlineAnimations.Enqueue((command, events));
+    }
+
+    private void ShowOnlineNotice(string message)
+    {
+        _onlineNotice = message;
+        _onlineNoticeUntil = Time.GetTicksMsec() + 4000;
+    }
+
+    private void OnOnlineRejected(string message)
+    {
+        ShowOnlineNotice(message);
+        RebuildAllVisuals();
+    }
+
+    private void OnOnlineClosed(string message)
+    {
+        _onlineEndMessage = message;
+        _onlineAnimations.Clear();
+        _inspectOverlay.HideOverlay();
+        _menuOverlay.Visible = _graveyardOverlay.Visible = _fusionOverlay.Visible = false;
+        _choiceOverlay.Visible = _evolveOverlay.Visible = _turnOrderOverlay.Visible = _mulliganOverlay.Visible = false;
+        _tooltipPanel.Visible = _timerBar.Visible = _onlineNoticeLabel.Visible = false;
+        _gameOverTitle.Text = message;
+        _gameOverTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _gameOverTitle.AddThemeFontSizeOverride("font_size", 28);
+        _gameOverPrimaryBtn.Text = "返回联机大厅";
+        _gameOverOverlay.Visible = true;
+    }
+
+    private void UpdateOnlineSession()
+    {
+        var online = _online!;
+        if (!online.Session.IsClosed) online.Connection.Poll();
+        if (online.Session.IsClosed && _session.State.Phase != GamePhase.GameOver && _onlineEndMessage == null)
+            OnOnlineClosed(online.Session.CloseReason ?? "联机连接已关闭");
+        if (_onlineEndMessage != null) return;
+
+        ulong now = Time.GetTicksMsec();
+        online.Session.Tick((int)Math.Min(now - _lastOnlineTick, (ulong)int.MaxValue));
+        _lastOnlineTick = now;
+        if (_onlineEndMessage != null) return;
+
         var st = _session.State;
-        // 规则要求：进化转盘旋转期间不计时
-        if (st.PendingChoice?.Kind == ChoiceKind.EvolveWheel || st.PendingChoice?.Kind == ChoiceKind.SpinWheel || _evolveOverlay.Visible)
-            return;
+        _timerBar.Visible = st.Phase != GamePhase.GameOver;
+        int milliseconds = online.Session.RemainingMilliseconds;
+        _timerBar.Value = 100.0 * milliseconds / Math.Max(1, online.Session.ClockDurationMilliseconds);
+        _timerFill.BgColor = milliseconds <= 15000 ? StudioMaterials.PopRed : StudioMaterials.TeamACyan;
 
-        if (st.Phase != GamePhase.Main || st.CurrentTeam != 0 || st.Players[0].TurnEnded)
-        {
-            _timerBar.Value = 100;
-            return;
-        }
-
-        _turnTimerRemaining = Math.Max(0f, _turnTimerRemaining - dt);
-        float ratio = _turnTimerRemaining / st.Config.TurnDurationSeconds;
-        _timerBar.Value = ratio * 100f;
-
-        var fillColor = _turnTimerRemaining <= 15f ? StudioMaterials.PopRed : StudioMaterials.TeamACyan;
-        _timerBar.AddThemeStyleboxOverride("fill", new StyleBoxFlat
-        {
-            BgColor = fillColor,
-            CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6,
-        });
-
-        if (_turnTimerRemaining <= 0f)
-        {
-            if (st.PendingChoice is { Seat: 0 })
-                _session.Submit(new ChooseCmd(0, 0));
-            else
-                OnEndTurnPressed();
-        }
+        string? notice = now < _onlineNoticeUntil ? _onlineNotice : null;
+        if (notice == null && online.Session.IsAwaitingCommand) notice = "正在同步操作…";
+        if (notice == null && st.Phase == GamePhase.Mulligan && st.Players[LocalSeat].MulliganDone)
+            notice = "等待对手换牌…";
+        if (notice == null && st.PendingChoice?.Seat == OpponentSeat) notice = "等待对手选择…";
+        _onlineNoticeLabel.Visible = notice != null && st.Phase != GamePhase.GameOver;
+        _onlineNoticeLabel.Text = notice ?? "";
     }
 
     private void OnEndTurnPressed()
     {
         var st = _session.State;
-        if (st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != 0 || st.Players[0].TurnEnded)
+        if (OnlineInputBusy || st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != LocalTeam || st.Players[LocalSeat].TurnEnded)
             return;
         SoundManager.Play(this, SfxId.UiClick);
         ClearSelection();
-        _session.Submit(new EndTurnCmd(0));
+        SubmitCommand(new EndTurnCmd(LocalSeat));
     }
 
     // ======================== 射线拾取与低开销抗锯齿配置 ========================

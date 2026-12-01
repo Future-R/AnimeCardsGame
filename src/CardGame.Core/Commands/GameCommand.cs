@@ -20,6 +20,7 @@ namespace CardGame.Core.Commands;
 [JsonDerivedType(typeof(ConcedeCmd), "Concede")]
 public abstract record GameCommand(int Seat);
 
+[method: JsonConstructor]
 public sealed record MulliganCmd(int Seat, int[] ReplaceEntityIds) : GameCommand(Seat)
 {
     public MulliganCmd(int Seat) : this(Seat, Array.Empty<int>()) { }

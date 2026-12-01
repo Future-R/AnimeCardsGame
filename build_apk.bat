@@ -6,10 +6,17 @@ set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 set "GODOT_PROJ=%ROOT%\godot"
 set "OUT_DIR=%ROOT%\build\android"
-set "OUT_APK=%OUT_DIR%\AnimeCardsGame-arm64.apk"
 
 set "NO_PAUSE=0"
 if /I "%~1"=="--nopause" set "NO_PAUSE=1"
+
+set "VERSION="
+for /f "tokens=2 delims==" %%V in ('findstr /b /c:"config/version=" "%GODOT_PROJ%\project.godot"') do set "VERSION=%%~V"
+if not defined VERSION (
+    echo [ERROR] config/version is missing from project.godot.
+    goto :fail
+)
+set "OUT_APK=%OUT_DIR%\AnimeCardsGame-%VERSION%-arm64.apk"
 
 rem 系统 dotnet 可能只装了运行时（无 SDK），优先使用用户目录里带 SDK 的安装
 if exist "%USERPROFILE%\.dotnet\dotnet.exe" (

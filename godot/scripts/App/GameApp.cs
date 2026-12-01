@@ -265,9 +265,9 @@ public static class GameApp
         {
             if (!string.IsNullOrEmpty(card.Art)) continue;
             string webp = $"res://assets/cards/{card.Id}.webp";
-            if (ResourceLoader.Exists(webp)) { card.Art = webp; continue; }
+            if (ResourceLoader.Exists(webp) || FileAccess.FileExists(webp)) { card.Art = webp; continue; }
             string png = $"res://assets/cards/{card.Id}.png";
-            if (ResourceLoader.Exists(png)) card.Art = png;
+            if (ResourceLoader.Exists(png) || FileAccess.FileExists(png)) card.Art = png;
         }
         return db;
     }

@@ -5,7 +5,6 @@ obj/
 *.user
 godot/.godot/
 godot/android/
-godot/export_presets.cfg
 godot/data/net_config.json
 *.apk
 *.aab

@@ -9,13 +9,36 @@ set "OUT_DIR=%ROOT%\build\windows"
 set "OUT_EXE=%OUT_DIR%\AnimeCardsGame.exe"
 set "SFX_OUT=%ROOT%\build\AnimeCardsGame-standalone.exe"
 set "SFX_CFG=%TEMP%\acg_sfx.cfg"
+set "EXPORT_FILE=%OUT_EXE%"
 
 set "NO_PAUSE=0"
 set "MAKE_SFX=0"
-for %%A in (%*) do (
-    if /I "%%A"=="--nopause" set "NO_PAUSE=1"
-    if /I "%%A"=="--sfx" set "MAKE_SFX=1"
+set "MAKE_ZIP=0"
+
+:parse_args
+if "%~1"=="" goto :args_ready
+if /I "%~1"=="--nopause" (
+    set "NO_PAUSE=1"
+    shift /1
+    goto :parse_args
 )
+if /I "%~1"=="--sfx" (
+    set "MAKE_SFX=1"
+    shift /1
+    goto :parse_args
+)
+if /I "%~1"=="--zip" (
+    if /I not "%~x2"==".zip" goto :usage
+    set "MAKE_ZIP=1"
+    set "EXPORT_FILE=%~f2"
+    shift /1
+    shift /1
+    goto :parse_args
+)
+goto :usage
+
+:args_ready
+if "%MAKE_ZIP%%MAKE_SFX%"=="11" goto :usage
 
 rem 系统 dotnet 可能只装了运行时（无 SDK），优先使用用户目录里带 SDK 的安装
 if exist "%USERPROFILE%\.dotnet\dotnet.exe" (
@@ -45,9 +68,9 @@ if not defined GODOT (
 )
 
 echo ========================================================
-echo  Build Windows EXE - AnimeCardsGame
+echo  Build Windows - AnimeCardsGame
 echo  Godot : %GODOT%
-echo  Output: %OUT_EXE%
+echo  Output: %EXPORT_FILE%
 echo ========================================================
 
 set "MSBUILDDISABLENODEREUSE=1"
@@ -57,18 +80,19 @@ echo [1/2] dotnet build (Release)...
 dotnet build "%GODOT_PROJ%\AnimeCardsGame.csproj" -c Release -v minimal
 if errorlevel 1 goto :fail
 
-if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
+for %%F in ("%EXPORT_FILE%") do set "EXPORT_DIR=%%~dpF"
+if not exist "%EXPORT_DIR%" mkdir "%EXPORT_DIR%"
 
 echo [2/2] Godot export Windows Desktop (x86_64)...
-"%GODOT%" --headless --path "%GODOT_PROJ%" --export-release "Windows Desktop" "%OUT_EXE%"
+"%GODOT%" --headless --path "%GODOT_PROJ%" --export-release "Windows Desktop" "%EXPORT_FILE%"
 if errorlevel 1 goto :fail
 
-if not exist "%OUT_EXE%" (
-    echo [ERROR] Output file missing: %OUT_EXE%
+if not exist "%EXPORT_FILE%" (
+    echo [ERROR] Output file missing: %EXPORT_FILE%
     goto :fail
 )
 
-for %%F in ("%OUT_EXE%") do set "SIZE_BYTES=%%~zF"
+for %%F in ("%EXPORT_FILE%") do set "SIZE_BYTES=%%~zF"
 
 if "%MAKE_SFX%"=="1" (
     echo.
@@ -101,9 +125,8 @@ if "%MAKE_SFX%"=="1" (
 )
 
 echo.
-echo [SUCCESS] Windows EXE built!
-echo           Dir : %OUT_DIR%
-echo           File: %OUT_EXE% (!SIZE_BYTES! bytes)
+echo [SUCCESS] Windows export built!
+echo           File: %EXPORT_FILE% (!SIZE_BYTES! bytes)
 if "%MAKE_SFX%"=="1" (
     for %%F in ("%SFX_OUT%") do set "SFX_BYTES=%%~zF"
     echo           Single-file SFX: %SFX_OUT% (!SFX_BYTES! bytes)
@@ -111,8 +134,12 @@ if "%MAKE_SFX%"=="1" (
 if "%NO_PAUSE%"=="0" pause
 exit /b 0
 
+:usage
+echo Usage: %~nx0 [--nopause] [--sfx ^| --zip ^<output.zip^>]
+exit /b 1
+
 :fail
 echo.
-echo [FAILED] Windows EXE build aborted.
+echo [FAILED] Windows export aborted.
 if "%NO_PAUSE%"=="0" pause
 exit /b 1

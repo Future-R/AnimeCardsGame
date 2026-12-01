@@ -396,23 +396,9 @@ public sealed partial class BoosterPack3D : Node3D
         if (string.IsNullOrWhiteSpace(resPath)) return null;
         if (_coverCache.TryGetValue(resPath, out var cached)) return cached;
 
-        Texture2D? rawTex = null;
-        Image? img = null;
-
-        if (ResourceLoader.Exists(resPath))
-        {
-            rawTex = GD.Load<Texture2D>(resPath);
-            if (rawTex != null) img = rawTex.GetImage();
-        }
-        if (img == null)
-        {
-            string abs = ProjectSettings.GlobalizePath(resPath);
-            if (System.IO.File.Exists(abs))
-            {
-                var loaded = new Image();
-                if (loaded.Load(abs) == Error.Ok) img = loaded;
-            }
-        }
+        var rawTex = AcrylicActors.LoadCardArt(resPath);
+        if (rawTex == null) return null;
+        using var img = rawTex.GetImage();
         if (img == null) return rawTex;
 
         int w = img.GetWidth();
@@ -425,7 +411,7 @@ public sealed partial class BoosterPack3D : Node3D
         Texture2D finalTex;
         if (Mathf.Abs(ratio - targetRatio) <= 0.06f)
         {
-            finalTex = rawTex ?? ImageTexture.CreateFromImage(img);
+            finalTex = rawTex;
         }
         else
         {
@@ -448,7 +434,7 @@ public sealed partial class BoosterPack3D : Node3D
                 region = new Rect2I(0, cropY, w, cropH);
             }
 
-            var cropped = img.GetRegion(region);
+            using var cropped = img.GetRegion(region);
             finalTex = ImageTexture.CreateFromImage(cropped);
         }
 

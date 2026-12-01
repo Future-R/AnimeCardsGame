@@ -35,18 +35,12 @@ public static class AcrylicActors
         if (ResourceLoader.Exists(resPath))
             tex = GD.Load<Texture2D>(resPath);
 
-        if (tex == null)
+        if (tex == null && Godot.FileAccess.FileExists(resPath))
         {
-            string abs = ProjectSettings.GlobalizePath(resPath);
-            if (Godot.FileAccess.FileExists(abs))
-            {
-                var img = new Image();
-                if (img.Load(abs) == Error.Ok)
-                {
-                    img.GenerateMipmaps();
-                    tex = ImageTexture.CreateFromImage(img);
-                }
-            }
+            // Keep File 卡图以原始文件保存在 PCK 中，直接从 res:// 解码。
+            using var image = new Image();
+            if (image.Load(resPath) == Error.Ok)
+                tex = ImageTexture.CreateFromImage(image);
         }
 
         ArtCache[resPath] = tex;

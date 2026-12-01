@@ -630,7 +630,8 @@ public static class AcrylicActors
             root.AddChild(rig);
             if (isPassive)
             {
-                AddPopDiscBadge(rig, "运", Vector3.Zero, radius: 0.23f,
+                string passiveTag = hero.HeroPower.PassiveId == "StrongLuck" ? "运" : "被";
+                AddPopDiscBadge(rig, passiveTag, Vector3.Zero, radius: 0.23f,
                     fillColor: StudioMaterials.PopGreen, textColor: StudioMaterials.InkBlack, outlineColor: StudioMaterials.InkBlack, outlineSize: 0);
             }
             else

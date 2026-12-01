@@ -307,6 +307,9 @@ public sealed class EffectExecutor
         {
             var p = state.Players[s];
             if (!p.IsAlive) continue;
+            var passive = _engine.GetPassiveHeroPowerEffects(p);
+            if (passive.Count > 0)
+                EnqueueEffectsForTrigger(state, passive, Trigger.OnAnyMinionHealed, p.Seat, p.HeroEntityId, p.HeroId, chosenTargetId: healed.Id, events: events);
             for (int slot = 0; slot < p.MinionSlots.Length; slot++)
             {
                 int mid = p.MinionSlots[slot];
@@ -324,6 +327,9 @@ public sealed class EffectExecutor
     {
         var owner = state.Players[healed.OwnerSeat];
         if (!owner.IsAlive) return;
+        var passive = _engine.GetPassiveHeroPowerEffects(owner);
+        if (passive.Count > 0)
+            EnqueueEffectsForTrigger(state, passive, Trigger.OnFriendlyMinionOverhealed, owner.Seat, owner.HeroEntityId, owner.HeroId, chosenTargetId: healed.Id, events: events);
         for (int slot = 0; slot < owner.MinionSlots.Length; slot++)
         {
             int mid = owner.MinionSlots[slot];
@@ -335,13 +341,16 @@ public sealed class EffectExecutor
         }
     }
 
-    /// <summary>任意一方融合召唤后：扫描双方战场，把素材实体交给触发效果。</summary>
+    /// <summary>任意一方融合召唤后：扫描双方战场与被动英雄技能，把素材实体交给触发效果。</summary>
     public void TriggerFusionSummoned(GameState state, List<int> materialEntityIds, List<GameEvent> events)
     {
         for (int s = 0; s < state.Players.Length; s++)
         {
             var p = state.Players[s];
             if (!p.IsAlive) continue;
+            var passive = _engine.GetPassiveHeroPowerEffects(p);
+            if (passive.Count > 0)
+                EnqueueEffectsForTrigger(state, passive, Trigger.OnFusionSummon, p.Seat, p.HeroEntityId, p.HeroId, events: events, fusionMaterialEntityIds: materialEntityIds);
             for (int slot = 0; slot < p.MinionSlots.Length; slot++)
             {
                 int mid = p.MinionSlots[slot];
@@ -2612,17 +2621,18 @@ public sealed class EffectExecutor
 
             case "ReduceHandCost":
             {
-                // 代价降低 / 银色小工具：手牌中的随从（或机械）法力消耗降低。
+                // 代价降低 / 银色小工具 / 敌方专属减费技能：手牌中的随从（可按种族或类型筛选）法力消耗降低。
                 int reduce = qa.Action.Amount != null ? EvaluateValue(state, qa.Action.Amount, qa, false) : 2;
-                bool mechOnly = qa.Action.Filter?.Tribe == "Mech";
+                string? reqTribe = qa.Action.Filter?.Tribe;
+                CardType? reqType = qa.Action.Filter?.Type ?? CardType.Minion;
                 var handIds = new List<int>(owner.Hand);
                 for (int i = 0; i < handIds.Count; i++)
                 {
                     var ent = state.TryGetEntity(handIds[i]);
                     if (ent == null || ent.Zone != Zone.Hand) continue;
                     var def = _engine.GetCardDef(ent.CardId);
-                    if (def.Type != CardType.Minion) continue;
-                    if (mechOnly && !def.HasTribe("Mech")) continue;
+                    if (reqType is { } rt && def.Type != rt) continue;
+                    if (!string.IsNullOrEmpty(reqTribe) && !def.HasTribe(reqTribe)) continue;
                     ent.Enchantments.Add(new Enchantment
                     {
                         Id = state.NextEnchantmentId++,
@@ -3062,6 +3072,9 @@ public sealed class EffectExecutor
         TriggerHarpieLeftBoardTraps(state, dead, events);
         var owner = state.Players[dead.OwnerSeat];
         if (!owner.IsAlive) return;
+        var passive = _engine.GetPassiveHeroPowerEffects(owner);
+        if (passive.Count > 0)
+            EnqueueEffectsForTrigger(state, passive, Trigger.OnFriendlyMinionDied, owner.Seat, owner.HeroEntityId, owner.HeroId, chosenTargetId: dead.Id, events: events);
         for (int slot = 0; slot < owner.MinionSlots.Length; slot++)
         {
             int mid = owner.MinionSlots[slot];

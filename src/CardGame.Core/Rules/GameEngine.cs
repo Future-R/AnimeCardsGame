@@ -456,6 +456,13 @@ public sealed class GameEngine
     public HeroPowerDef GetHeroPower(PlayerState p) =>
         p.CustomHeroPower ?? Db.GetHero(p.HeroId).HeroPower;
 
+    /// <summary>返回该玩家被动英雄技能携带的 DSL 效果列表（支持 Aura / TurnStartSelf / TurnEndSelf / OnSpellCastFriendly 等）。</summary>
+    public IReadOnlyList<EffectDef> GetPassiveHeroPowerEffects(PlayerState p)
+    {
+        var hp = GetHeroPower(p);
+        return hp is { Passive: true, Effects.Count: > 0 } ? hp.Effects : Array.Empty<EffectDef>();
+    }
+
     public int CountRelics(GameState state, int seat, RelicEffectKind kind)
     {
         if (seat < 0 || seat >= state.Players.Length) return 0;
@@ -536,39 +543,47 @@ public sealed class GameEngine
         if (target.Zone != Zone.Board) return 0;
         var targetDef = GetCardDef(target.CardId);
         int bonus = 0;
+
+        void AccumulateStatAura(IReadOnlyList<EffectDef> effects, PlayerState auraOwner, int srcId)
+        {
+            for (int ei = 0; ei < effects.Count; ei++)
+            {
+                var eff = effects[ei];
+                if (!eff.Trigger.Contains(Trigger.Aura)) continue;
+                for (int ai = 0; ai < eff.Actions.Count; ai++)
+                {
+                    var act = eff.Actions[ai];
+                    if (act.Op != ActionOp.Buff) continue;
+                    bool scopeMatch = act.Scope switch
+                    {
+                        Scope.Friendly => auraOwner.Seat == target.OwnerSeat,
+                        Scope.Enemy => auraOwner.Team != state.Players[target.OwnerSeat].Team,
+                        Scope.Both => true,
+                        _ => false,
+                    };
+                    if (!scopeMatch) continue;
+                    if (act.Filter is { ExcludeSelf: true } && srcId == target.Id) continue;
+                    if (act.Filter?.Type is { } reqType && targetDef.Type != reqType) continue;
+                    if (act.Filter?.Tribe is { } reqTribe && !targetDef.HasTribe(reqTribe)) continue;
+                    if (act.Filter?.Keyword is { } reqKw && !HasKeyword(state, target, reqKw.ToFlag())) continue;
+                    if (act.Filter?.NormalMinion == true && !EffectExecutor.IsNormalMinion(targetDef)) continue;
+                    bonus += attack ? act.Atk ?? 0 : act.Hp ?? 0;
+                }
+            }
+        }
+
         for (int s = 0; s < state.Players.Length; s++)
         {
             var p = state.Players[s];
             if (!p.IsAlive) continue;
+            AccumulateStatAura(GetPassiveHeroPowerEffects(p), p, p.HeroEntityId);
             for (int slot = 0; slot < p.MinionSlots.Length; slot++)
             {
                 int mid = p.MinionSlots[slot];
                 if (mid == 0) continue;
                 var src = state.GetEntity(mid);
                 if (src.IsDestroyed) continue;
-                var effects = GetEffects(state, src);
-                for (int ei = 0; ei < effects.Count; ei++)
-                {
-                    var eff = effects[ei];
-                    if (!eff.Trigger.Contains(Trigger.Aura)) continue;
-                    for (int ai = 0; ai < eff.Actions.Count; ai++)
-                    {
-                        var act = eff.Actions[ai];
-                        if (act.Op != ActionOp.Buff) continue;
-                        bool scopeMatch = act.Scope switch
-                        {
-                            Scope.Friendly => p.Seat == target.OwnerSeat,
-                            Scope.Enemy => p.Team != state.Players[target.OwnerSeat].Team,
-                            Scope.Both => true,
-                            _ => false,
-                        };
-                        if (!scopeMatch) continue;
-                        if (act.Filter is { ExcludeSelf: true } && src.Id == target.Id) continue;
-                        if (act.Filter?.Type is { } reqType && targetDef.Type != reqType) continue;
-                        if (act.Filter?.Tribe is { } reqTribe && !targetDef.HasTribe(reqTribe)) continue;
-                        bonus += attack ? act.Atk ?? 0 : act.Hp ?? 0;
-                    }
-                }
+                AccumulateStatAura(GetEffects(state, src), p, src.Id);
             }
         }
         return bonus;
@@ -646,9 +661,8 @@ public sealed class GameEngine
         for (int i = 0; i < cardEntity.Enchantments.Count; i++)
             cost += cardEntity.Enchantments[i].CostDelta;
 
-        void ApplyCostAuras(GameState st, Entity source, PlayerState auraOwner)
+        void ApplyCostAuraList(GameState st, IReadOnlyList<EffectDef> auraEffects, PlayerState auraOwner)
         {
-            var auraEffects = GetEffects(st, source);
             for (int ei = 0; ei < auraEffects.Count; ei++)
             {
                 var eff = auraEffects[ei];
@@ -673,11 +687,12 @@ public sealed class GameEngine
             }
         }
 
-        // 费用光环可能来自场上随从，也可能来自法术区的护符（前线基地）
+        // 费用光环可能来自被动英雄技能、场上随从，也可能来自法术区的护符（前线基地）
         for (int s = 0; s < state.Players.Length; s++)
         {
             var p = state.Players[s];
             if (!p.IsAlive) continue;
+            ApplyCostAuraList(state, GetPassiveHeroPowerEffects(p), p);
 
             for (int slot = 0; slot < p.MinionSlots.Length; slot++)
             {
@@ -685,14 +700,14 @@ public sealed class GameEngine
                 if (mid == 0) continue;
                 var mEnt = state.GetEntity(mid);
                 if (mEnt.IsDestroyed || GetHealth(state, mEnt) <= 0) continue;
-                ApplyCostAuras(state, mEnt, p);
+                ApplyCostAuraList(state, GetEffects(state, mEnt), p);
             }
             for (int slot = 0; slot < p.SpellSlots.Length; slot++)
             {
                 int sid = p.SpellSlots[slot];
                 if (sid == 0) continue;
                 var sEnt = state.GetEntity(sid);
-                ApplyCostAuras(state, sEnt, p);
+                ApplyCostAuraList(state, GetEffects(state, sEnt), p);
             }
         }
         // 神器「黑魔导」：法术法力消耗-1
@@ -759,35 +774,41 @@ public sealed class GameEngine
 
     public bool AreTrapsDisabled(GameState state, int trapOwnerSeat)
     {
+        bool CheckTrapLockEffects(IReadOnlyList<EffectDef> effects, PlayerState p)
+        {
+            for (int ei = 0; ei < effects.Count; ei++)
+            {
+                var eff = effects[ei];
+                if (!eff.Trigger.Contains(Trigger.Aura)) continue;
+                for (int ai = 0; ai < eff.Actions.Count; ai++)
+                {
+                    var act = eff.Actions[ai];
+                    if (act.Op != ActionOp.DisableTraps) continue;
+                    bool scopeMatch = act.Scope switch
+                    {
+                        Scope.Friendly => p.Seat == trapOwnerSeat,
+                        Scope.Enemy => p.Team != state.Players[trapOwnerSeat].Team,
+                        Scope.Both or null => true,
+                        _ => false,
+                    };
+                    if (scopeMatch) return true;
+                }
+            }
+            return false;
+        }
+
         for (int s = 0; s < state.Players.Length; s++)
         {
             var p = state.Players[s];
             if (!p.IsAlive) continue;
+            if (CheckTrapLockEffects(GetPassiveHeroPowerEffects(p), p)) return true;
             for (int slot = 0; slot < p.MinionSlots.Length; slot++)
             {
                 int mid = p.MinionSlots[slot];
                 if (mid == 0) continue;
                 var mEnt = state.GetEntity(mid);
                 if (mEnt.IsDestroyed || GetHealth(state, mEnt) <= 0) continue;
-                var effects = GetEffects(state, mEnt);
-                for (int ei = 0; ei < effects.Count; ei++)
-                {
-                    var eff = effects[ei];
-                    if (!eff.Trigger.Contains(Trigger.Aura)) continue;
-                    for (int ai = 0; ai < eff.Actions.Count; ai++)
-                    {
-                        var act = eff.Actions[ai];
-                        if (act.Op != ActionOp.DisableTraps) continue;
-                        bool scopeMatch = act.Scope switch
-                        {
-                            Scope.Friendly => p.Seat == trapOwnerSeat,
-                            Scope.Enemy => p.Team != state.Players[trapOwnerSeat].Team,
-                            Scope.Both or null => true,
-                            _ => false,
-                        };
-                        if (scopeMatch) return true;
-                    }
-                }
+                if (CheckTrapLockEffects(GetEffects(state, mEnt), p)) return true;
             }
         }
         return false;
@@ -1187,6 +1208,31 @@ public sealed class GameEngine
         {
             return "该英雄技能不需要指定目标";
         }
+
+        bool hasAnyHpEffect = false;
+        bool hasSatisfiedHpEffect = false;
+        var probeCtx = new QueuedAction
+        {
+            Action = new ActionDef { Op = ActionOp.Prevent },
+            OwnerSeat = p.Seat,
+            SourceEntityId = p.HeroEntityId,
+            SourceCardId = p.HeroId,
+            ChosenTargetId = cmd.TargetId,
+        };
+        for (int i = 0; i < heroPower.Effects.Count; i++)
+        {
+            var eff = heroPower.Effects[i];
+            if (!eff.Trigger.Contains(Trigger.HeroPower)) continue;
+            hasAnyHpEffect = true;
+            if (Effects.EvaluateCondition(state, eff.Condition, probeCtx))
+            {
+                hasSatisfiedHpEffect = true;
+                break;
+            }
+        }
+        if (hasAnyHpEffect && !hasSatisfiedHpEffect)
+            return "当前不满足英雄技能发动条件";
+
         return null;
     }
 
@@ -1727,7 +1773,11 @@ public sealed class GameEngine
                 }
             }
 
-            // 场上随从回合开始触发
+            // 被动英雄技能与场上随从回合开始触发
+            var passiveStart = GetPassiveHeroPowerEffects(p);
+            if (passiveStart.Count > 0)
+                Effects.EnqueueEffectsForTrigger(state, passiveStart, Trigger.TurnStartSelf, p.Seat, p.HeroEntityId, p.HeroId, events: events);
+
             for (int slot = 0; slot < p.MinionSlots.Length; slot++)
             {
                 int mid = p.MinionSlots[slot];
@@ -1935,6 +1985,10 @@ public sealed class GameEngine
 
     private void EnqueueFriendlySpellTriggers(GameState state, PlayerState p)
     {
+        var passiveSpell = GetPassiveHeroPowerEffects(p);
+        if (passiveSpell.Count > 0)
+            Effects.EnqueueEffectsForTrigger(state, passiveSpell, Trigger.OnSpellCastFriendly, p.Seat, p.HeroEntityId, p.HeroId);
+
         var boardMinions = new List<Entity>();
         for (int slot = 0; slot < p.MinionSlots.Length; slot++)
             if (p.MinionSlots[slot] != 0) boardMinions.Add(state.GetEntity(p.MinionSlots[slot]));
@@ -2119,7 +2173,11 @@ public sealed class GameEngine
     {
         p.TurnEnded = true;
 
-        // 回合结束自身触发
+        // 回合结束自身触发（含被动英雄技能、随从与后场护符）
+        var passiveEnd = GetPassiveHeroPowerEffects(p);
+        if (passiveEnd.Count > 0)
+            Effects.EnqueueEffectsForTrigger(state, passiveEnd, Trigger.TurnEndSelf, p.Seat, p.HeroEntityId, p.HeroId);
+
         for (int slot = 0; slot < p.MinionSlots.Length; slot++)
         {
             int mid = p.MinionSlots[slot];

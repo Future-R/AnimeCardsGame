@@ -1259,7 +1259,7 @@
         "actions": [
           {
             "op": "Heal",
-            "amount": 5,
+            "amount": 10,
             "target": {
               "who": "All",
               "side": "Friendly",

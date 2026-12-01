@@ -189,6 +189,7 @@ public partial class BattleScene : Node3D
 
     // 交互与动效调度状态
     private int _selectedHandCardId;
+    private int _drawAnimIndex;
     private int _pendingMinionSlot = -1;
     private int _pendingChooseIndex;
     private int _selectedAttackerId;
@@ -1614,13 +1615,26 @@ public partial class BattleScene : Node3D
             _fusionMaterialsHint.Text = "";
         }
 
-        foreach (int id in st.Players[LocalSeat].MinionSlots.Where(id => id != 0))
+        // 素材候选：我方全场 + 超融合时对手场上被合法融合指令引用的随从
+        var materialCandidates = new List<int>();
+        foreach (int id in st.Players[LocalSeat].MinionSlots)
+            if (id != 0) materialCandidates.Add(id);
+        for (int s = 0; s < st.Players.Length; s++)
+        {
+            var ep = st.Players[s];
+            if (!ep.IsAlive || ep.Team == st.Players[LocalSeat].Team) continue;
+            foreach (int id in ep.MinionSlots)
+                if (id != 0 && cardCommands.Any(c => c.MaterialIds.Contains(id))) materialCandidates.Add(id);
+        }
+
+        foreach (int id in materialCandidates)
         {
             var entity = st.GetEntity(id);
             var card = eng.GetCardDef(entity.CardId);
             bool selected = _fusionMaterialIds.Contains(id);
             bool compatible = selected || cardCommands.Any(c => c.MaterialIds.Contains(id) && _fusionMaterialIds.All(c.MaterialIds.Contains));
-            var btn = CreateFusionPickerCard(card, $"{eng.GetAttack(st, entity)}/{eng.GetHealth(st, entity)} {card.Name}", 118f, selected);
+            string matLabel = $"{(entity.OwnerSeat == LocalSeat ? "" : "敌·")}{eng.GetAttack(st, entity)}/{eng.GetHealth(st, entity)} {card.Name}";
+            var btn = CreateFusionPickerCard(card, matLabel, 118f, selected);
             btn.Disabled = !compatible;
             btn.Modulate = compatible ? Colors.White : new Color("646E82");
             btn.Pressed += () =>
@@ -2950,10 +2964,21 @@ public partial class BattleScene : Node3D
             if (rel == null) continue;
             var chip = new Button
             {
-                Text = $"✦ {rel.Name}",
+                Text = rel.Name,
                 FocusMode = Control.FocusModeEnum.None,
                 CustomMinimumSize = new Vector2(0f, 34f),
+                ExpandIcon = true,
             };
+            var chipIcon = AcrylicActors.LoadCardArt(rel.Icon);
+            if (chipIcon != null)
+            {
+                chip.Icon = chipIcon;
+                chip.AddThemeConstantOverride("icon_max_width", 20);
+            }
+            else
+            {
+                chip.Text = $"✦ {rel.Name}";
+            }
             chip.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
             chip.AddThemeFontSizeOverride("font_size", 15);
             chip.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
@@ -4016,6 +4041,7 @@ public partial class BattleScene : Node3D
         int attackSourceId = 0;
         bool hadTrapFlip = false;
         bool playedHitSound = false;
+        _drawAnimIndex = 0;
         bool playedFreezeSound = false;
         bool playedBuffSound = false;
 
@@ -4080,9 +4106,15 @@ public partial class BattleScene : Node3D
                     break;
 
                 case WheelSpunEvt ws:
-                    AppendLog($"🎡 圣杯A：{ws.Label}");
-                    SpawnFloatingChip(_session.State.Players[ws.Seat].HeroEntityId, $"转盘·{ws.Label}", StudioMaterials.PopYellow, StudioMaterials.InkBlack, speed);
+                {
+                    string wheelName = string.IsNullOrEmpty(ws.Source) ? "轮盘" : ws.Source;
+                    AppendLog($"🎡 {wheelName}：{ws.Label}");
+                    SpawnBannerChip3D(new Vector3(0f, 2.35f, 0f), $"🎡 {wheelName} · {ws.Label}",
+                        StudioMaterials.PopYellow, StudioMaterials.InkBlack, 0.8f / speed);
+                    SpawnFloatingChip(_session.State.Players[ws.Seat].HeroEntityId, ws.Label, StudioMaterials.PopYellow, StudioMaterials.InkBlack, speed);
+                    batchDuration = Math.Max(batchDuration, 0.5f / speed);
                     break;
+                }
 
                 case SpellPlacedEvt sp:
                 {
@@ -4155,6 +4187,36 @@ public partial class BattleScene : Node3D
                 case DamagedEvt dm when dm.Amount > 0:
                     if (!playedHitSound) { SoundManager.Play(this, SfxId.AttackHit); playedHitSound = true; }
                     SpawnFloatingChip(dm.EntityId, $"-{dm.Amount}", StudioMaterials.PopRed, Colors.White, speed);
+                    break;
+
+                case DestroyPreventedEvt dp:
+                {
+                    var pDef = _session.Engine.GetCardDef(dp.CardId);
+                    AppendLog($"🛡「{pDef.Name}」只能被伤害消灭，效果消灭无效");
+                    SpawnFloatingChip(dp.EntityId, "免疫消灭", StudioMaterials.PopYellow, StudioMaterials.InkBlack, speed);
+                    if (_lastKnownEntityPos.TryGetValue(dp.EntityId, out var dpPos))
+                        SpawnShockwaveRing(dpPos + new Vector3(0f, 0.2f, 0f), StudioMaterials.PopYellow, 1.6f, 0.3f / speed);
+                    batchDuration = Math.Max(batchDuration, 0.24f / speed);
+                    break;
+                }
+
+                case EntityDiedEvt ed:
+                {
+                    // 死亡结算日志：谁死了、怎么死的（伤害致死 / 效果消灭）
+                    var diedDef = _session.Engine.GetCardDef(ed.CardId);
+                    string whoOwns = ed.OwnerSeat == LocalSeat ? "我方" : "敌方";
+                    // 保密铁律：敌方未翻开的盖伏陷阱在日志里不写卡名
+                    string diedName = diedDef.SpellKind == SpellKind.Trap && ed.OwnerSeat != LocalSeat ? "盖伏卡" : $"「{diedDef.Name}」";
+                    var diedEnt = _session.State.TryGetEntity(ed.EntityId);
+                    bool byDamage = diedEnt != null && _session.Engine.GetHealth(_session.State, diedEnt) <= 0;
+                    AppendLog($"☠ {whoOwns}{diedName}进入墓地（{(byDamage ? "伤害致死" : "效果消灭")}）");
+                    if (_lastKnownEntityPos.TryGetValue(ed.EntityId, out var deadPos))
+                        SpawnShockwaveRing(deadPos + new Vector3(0f, 0.28f, 0f), StudioMaterials.PopRed, 1.5f, 0.3f / speed);
+                    break;
+                }
+
+                case HeroEliminatedEvt he:
+                    AppendLog($"☠ {(he.Seat == LocalSeat ? "我方" : "敌方")}英雄被击败");
                     break;
 
                 case HealedEvt hl:
@@ -4239,6 +4301,20 @@ public partial class BattleScene : Node3D
                     batchDuration = Math.Max(batchDuration, 0.65f / speed);
                     break;
                 }
+
+                case JoustRevealedEvt jr:
+                {
+                    var joustLog = DescribeJoust(jr);
+                    AppendLog($"⚔ 拼点：{joustLog}");
+                    PlayJoustAnimation(jr, speed);
+                    batchDuration = Math.Max(batchDuration, 1.15f / speed);
+                    break;
+                }
+
+                case CardDrawnEvt cd when cd.FromDeck:
+                    PlayDrawAnimation(cd, speed);
+                    batchDuration = Math.Max(batchDuration, 0.34f / speed);
+                    break;
 
                 case CardAddedToCollectionEvt col:
                 {
@@ -4492,6 +4568,139 @@ public partial class BattleScene : Node3D
         tw.TweenProperty(atkNode, "position", startPos, 0.16f / speed).SetTrans(Tween.TransitionType.Spring).SetEase(Tween.EaseType.Out);
     }
 
+    // ======================== 拼点 / 抽牌动画 ========================
+
+    /// <summary>拼点日志文案（双方卡名 + 费用 + 胜负）。</summary>
+    private string DescribeJoust(JoustRevealedEvt ev)
+    {
+        bool ownerLocal = ev.Seat == LocalSeat;
+        string mine = ev.FriendlyCardId != null ? _session.Engine.GetCardDef(ev.FriendlyCardId).Name : "无";
+        string theirs = ev.EnemyCardId != null ? _session.Engine.GetCardDef(ev.EnemyCardId).Name : "无";
+        string winner = ev.Won == ownerLocal ? "我方" : "敌方";
+        return $"「{mine}」({ev.FriendlyCost}) vs 「{theirs}」({ev.EnemyCost}) → {winner}胜";
+    }
+
+    /// <summary>拼点演出：双方牌从各自牌库飞出、并排亮出费用，最后给出胜负。</summary>
+    private void PlayJoustAnimation(JoustRevealedEvt ev, float speed)
+    {
+        bool ownerLocal = ev.Seat == LocalSeat;
+        var leftDef = ResolveJoustDef(ownerLocal ? ev.FriendlyCardId : ev.EnemyCardId);
+        var rightDef = ResolveJoustDef(ownerLocal ? ev.EnemyCardId : ev.FriendlyCardId);
+        int leftCost = ownerLocal ? ev.FriendlyCost : ev.EnemyCost;
+        int rightCost = ownerLocal ? ev.EnemyCost : ev.FriendlyCost;
+        bool localWon = ev.Won == ownerLocal;
+
+        var leftPos = new Vector3(-1.95f, 2.15f, 0.30f);
+        var rightPos = new Vector3(+1.95f, 2.15f, -0.30f);
+        Vector3 leftFrom = ownerLocal ? PlayerDeckPos : EnemyDeckPos;
+        Vector3 rightFrom = ownerLocal ? EnemyDeckPos : PlayerDeckPos;
+
+        var leftActor = SpawnJoustCard(leftDef, leftFrom, leftPos, speed, 0f);
+        var rightActor = SpawnJoustCard(rightDef, rightFrom, rightPos, speed, 0.06f);
+
+        var tw = CreateTween();
+        tw.TweenInterval(0.36f / speed);
+        tw.TweenCallback(Callable.From(() =>
+        {
+            SpawnBannerChip3D(leftPos + new Vector3(0f, 1.18f, 0f), $"费用 {leftCost}", StudioMaterials.TeamACyan, StudioMaterials.InkBlack, 0.5f / speed);
+            SpawnBannerChip3D(rightPos + new Vector3(0f, 1.18f, 0f), $"费用 {rightCost}", StudioMaterials.TeamBMagenta, Colors.White, 0.5f / speed);
+            SpawnBannerChip3D(new Vector3(0f, 3.15f, 0f),
+                localWon ? "拼点胜利！" : "拼点失败",
+                localWon ? StudioMaterials.PopGreen : StudioMaterials.PopRed,
+                localWon ? StudioMaterials.InkBlack : Colors.White,
+                0.6f / speed);
+        }));
+
+        var twEnd = CreateTween();
+        twEnd.TweenInterval(0.92f / speed);
+        twEnd.TweenCallback(Callable.From(() =>
+        {
+            ShrinkAndFree(leftActor, speed);
+            ShrinkAndFree(rightActor, speed);
+        }));
+    }
+
+    private CardDef? ResolveJoustDef(string? cardId)
+    {
+        if (string.IsNullOrEmpty(cardId)) return null;
+        return _session.Engine.GetCardDef(cardId);
+    }
+
+    private Node3D SpawnJoustCard(CardDef? def, Vector3 from, Vector3 to, float speed, float delay)
+    {
+        // 拼点必然公开牌面；牌库不足时用卡背占位，避免看起来像“没发生”
+        Node3D actor = def != null ? AcrylicActors.CreateHandSlab(def, false) : CreateCardBackSlab(1.05f);
+        actor.Position = from + new Vector3(0f, 0.45f, 0f);
+        actor.Scale = Vector3.One * 0.28f;
+        actor.RotationDegrees = new Vector3(-52f, 0f, 0f);
+        _fxLayer3D.AddChild(actor);
+
+        var tw = CreateTween();
+        if (delay > 0f) tw.TweenInterval(delay);
+        tw.SetParallel(true);
+        tw.TweenProperty(actor, "position", to, 0.30f / speed).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(actor, "scale", Vector3.One * 0.98f, 0.30f / speed).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        tw.SetParallel(false);
+        return actor;
+    }
+
+    private void ShrinkAndFree(Node3D actor, float speed)
+    {
+        if (!GodotObject.IsInstanceValid(actor)) return;
+        var target = actor.Position + new Vector3(0f, 0.35f, 0.75f);
+        var tw = CreateTween();
+        tw.SetParallel(true);
+        tw.TweenProperty(actor, "scale", Vector3.One * 0.05f, 0.14f / speed);
+        tw.TweenProperty(actor, "position", target, 0.14f / speed);
+        tw.SetParallel(false);
+        tw.TweenCallback(Callable.From(() => actor.QueueFree()));
+    }
+
+    /// <summary>抽牌动画：牌从牌库飞向手牌区，敌方只显示卡背。</summary>
+    private void PlayDrawAnimation(CardDrawnEvt ev, float speed)
+    {
+        bool local = ev.Seat == LocalSeat;
+        var def = _session.Engine.GetCardDef(ev.CardId);
+        int idx = _drawAnimIndex++;
+        float delay = idx * 0.06f / speed;
+        Vector3 from = local ? PlayerDeckPos : EnemyDeckPos;
+        Vector3 to = local
+            ? new Vector3(Mathf.Clamp(-0.6f + idx * 0.35f, -2.4f, 2.4f), 0.82f, 5.60f)
+            : new Vector3(Mathf.Clamp(-3.95f + idx * 0.35f, -5.2f, -2.4f), 0.32f, -4.65f);
+
+        Node3D actor = local ? AcrylicActors.CreateHandSlab(def, false) : CreateCardBackSlab(0.72f);
+        actor.Scale = Vector3.One * (local ? 0.34f : 0.30f);
+        actor.Position = from + new Vector3(0f, 0.45f, 0f);
+        actor.RotationDegrees = new Vector3(-52f, 0f, 0f);
+        _fxLayer3D.AddChild(actor);
+
+        if (idx == 0) SoundManager.Play(this, SfxId.CardSelect, pitchScale: 1.25f);
+
+        var tw = CreateTween();
+        if (delay > 0f) tw.TweenInterval(delay);
+        tw.SetParallel(true);
+        tw.TweenProperty(actor, "position", to, 0.16f / speed).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(actor, "scale", Vector3.One * (local ? 0.74f : 0.46f), 0.16f / speed);
+        tw.SetParallel(false);
+        tw.TweenInterval(0.08f / speed);
+        tw.SetParallel(true);
+        tw.TweenProperty(actor, "scale", Vector3.One * 0.05f, 0.10f / speed);
+        tw.SetParallel(false);
+        tw.TweenCallback(Callable.From(() => actor.QueueFree()));
+    }
+
+    private static Node3D CreateCardBackSlab(float size)
+    {
+        var root = new Node3D();
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(size, size, 0.05f, cornerRadius: 0.07f, bevel: 0.01f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreatePopCardBackMaterial(StudioMaterials.TeamBMagenta, StudioMaterials.PopYellow),
+        });
+        return root;
+    }
+
     private void SpawnFloatingChip(int entityId, string text, Color bg, Color fg, float speed)
     {
         if (!_lastKnownEntityPos.TryGetValue(entityId, out var basePos)) return;
@@ -4707,11 +4916,21 @@ public partial class BattleScene : Node3D
 
     private CardPickArea3D? PickAtScreen(Vector2 screenPos)
     {
+        // 第一遍只判定后援区（陷阱/护符/装备/协同）：前场随从的判定体很高，
+        // 从斜上方看过去会把后场目标整片挡住（旋风点不到对面后场的元凶）。
+        var backrow = RayPickArea(screenPos, AcrylicActors.PickLayerBackrow);
+        if (backrow != null) return backrow;
+        return RayPickArea(screenPos, uint.MaxValue);
+    }
+
+    private CardPickArea3D? RayPickArea(Vector2 screenPos, uint mask)
+    {
         var from = _camera.ProjectRayOrigin(screenPos);
         var to = from + _camera.ProjectRayNormal(screenPos) * 45f;
         var q = PhysicsRayQueryParameters3D.Create(from, to);
         q.CollideWithAreas = true;
         q.CollideWithBodies = false;
+        q.CollisionMask = mask;
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
         return hit.Count > 0 ? hit["collider"].AsGodotObject() as CardPickArea3D : null;
     }

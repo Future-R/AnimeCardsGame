@@ -12,7 +12,7 @@ public abstract record GameEvent;
 public sealed record MulliganCompletedEvt(int Seat, int ReplacedCount) : GameEvent;
 public sealed record TurnStartedEvt(int Team, int TurnNumber) : GameEvent;
 public sealed record ManaUpdatedEvt(int Seat, int Mana, int MaxMana, int OverloadLocked, int OverloadNext) : GameEvent;
-public sealed record CardDrawnEvt(int Seat, int EntityId, string CardId) : GameEvent;
+public sealed record CardDrawnEvt(int Seat, int EntityId, string CardId, bool FromDeck = false) : GameEvent;
 public sealed record CardBurnedEvt(int Seat, int EntityId, string CardId) : GameEvent;
 public sealed record CardDiscardedEvt(int Seat, int EntityId, string CardId) : GameEvent;
 public sealed record FatigueEvt(int Seat, int Damage) : GameEvent;
@@ -26,7 +26,7 @@ public sealed record EquipmentDestroyedEvt(int EntityId, int HostId) : GameEvent
 public sealed record SupportAttachedEvt(int Seat, int EntityId, string CardId, int HostId) : GameEvent;
 public sealed record SupportDetachedEvt(int Seat, int EntityId, int SlotIndex) : GameEvent;
 public sealed record SupportSacrificedEvt(int EntityId, int HostId) : GameEvent;
-public sealed record WheelSpunEvt(int Seat, int OptionIndex, string Label) : GameEvent;
+public sealed record WheelSpunEvt(int Seat, int OptionIndex, string Label, string Source = "") : GameEvent;
 public sealed record TrapTriggeredEvt(int Seat, int EntityId, string CardId, int SlotIndex) : GameEvent;
 public sealed record AttackRedirectedEvt(int AttackerId, int OldTargetId, int NewTargetId) : GameEvent;
 public sealed record AmuletTickedEvt(int Seat, int EntityId, int RemainingDurability) : GameEvent;
@@ -50,11 +50,13 @@ public sealed record MinionEvolvedEvt(int Seat, int EntityId, int OptionIndex, s
 public sealed record StrongLuckUsedEvt(int Seat, string TargetKind) : GameEvent;
 public sealed record ControlChangedEvt(int EntityId, int NewOwnerSeat, int NewSlotIndex) : GameEvent;
 public sealed record ReturnedToHandEvt(int Seat, int EntityId, string CardId) : GameEvent;
-public sealed record JoustRevealedEvt(int Seat, string? FriendlyCardId, string? EnemyCardId, bool Won) : GameEvent;
+public sealed record JoustRevealedEvt(int Seat, string? FriendlyCardId, string? EnemyCardId, bool Won, int FriendlyCost = 0, int EnemyCost = 0) : GameEvent;
 public sealed record ChoiceRequestedEvt(int Seat, ChoiceKind Kind, IReadOnlyList<string> OptionCardIds, IReadOnlyList<int> OptionEntityIds) : GameEvent;
 public sealed record FrozenEvt(int EntityId) : GameEvent;
 public sealed record UnfrozenEvt(int EntityId) : GameEvent;
 public sealed record DestroyedEvt(int EntityId) : GameEvent;
+/// <summary>“消灭”被免疫（如千年龙：只能被伤害消灭）。</summary>
+public sealed record DestroyPreventedEvt(int EntityId, string CardId, int OwnerSeat) : GameEvent;
 public sealed record EntityDiedEvt(int EntityId, string CardId, int OwnerSeat, int SlotIndex) : GameEvent;
 public sealed record HeroEliminatedEvt(int Seat) : GameEvent;
 public sealed record TurnEndedEvt(int Seat) : GameEvent;

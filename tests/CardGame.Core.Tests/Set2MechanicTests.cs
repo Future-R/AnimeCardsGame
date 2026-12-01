@@ -72,7 +72,7 @@ public class Set2MechanicTests
     }
 
     [Fact]
-    public void FeatherDuster_DestroysEnemyBackrowAndSupports_ButKeepsEquipmentAndMinions()
+    public void FeatherDuster_DestroysEnemyBackrowAndEquipment_ButKeepsMinions()
     {
         var (engine, state) = Board();
         var enemyTrap = Put(engine, state, 1, "魔法筒", Zone.SpellZone, 0);
@@ -95,8 +95,8 @@ public class Set2MechanicTests
         Assert.Equal(Zone.Graveyard, enemyAmulet.Zone);
         Assert.Equal(Zone.Graveyard, enemySupport.Zone);
         Assert.Equal(Zone.Board, enemyMinion.Zone);
-        Assert.Equal(Zone.Attached, enemyEquip.Zone);
-        Assert.Equal(Zone.Attached, ownSupport.Zone);
+        Assert.Equal(Zone.Graveyard, enemyEquip.Zone); // 装备陈列在后援区，属于后援牌
+        Assert.Equal(Zone.Attached, ownSupport.Zone);  // 我方后援不受对面羽毛扫影响
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public class Set2MechanicTests
     }
 
     [Fact]
-    public void HarpieOracle_DiscoversHarpyCardAtZeroCost()
+    public void HarpieOracle_DiscoversHarpyCardAtDiscountedCost()
     {
         var (engine, state) = Board();
         Play(engine, state, "鹰身先知", slot: 0);
@@ -180,9 +180,11 @@ public class Set2MechanicTests
         Assert.Equal(ChoiceKind.Discover, state.PendingChoice!.Kind);
         Assert.All(state.PendingChoice.OptionCardIds, id => Assert.Contains("鹰身", Db.Value.Get(id).Name));
         int pick = 0;
+        string pickedDefId = state.PendingChoice.OptionCardIds[pick];
         engine.Apply(state, new ChooseCmd(0, pick));
         var chosenId = state.Players[0].Hand.Last();
-        Assert.Equal(0, engine.GetCost(state, state.GetEntity(chosenId)));
+        int expected = Math.Max(0, Db.Value.Get(pickedDefId).Cost - 3);
+        Assert.Equal(expected, engine.GetCost(state, state.GetEntity(chosenId)));
     }
 
     [Fact]

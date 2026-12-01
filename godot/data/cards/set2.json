@@ -254,7 +254,7 @@
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "登场：发现一张「鹰身」牌，那张牌法力消耗变为0。",
+    "text": "登场：发现一张「鹰身」牌，那张牌法力消耗-3。",
     "art": "res://assets/cards/S2-007.webp",
     "artSource": "http://www.ygotoken.com/images/webp/14166.webp",
     "collectible": true,
@@ -271,7 +271,7 @@
               "nameContains": "鹰身",
               "excludeSelf": false
             },
-            "cost": 0,
+            "costDelta": -3,
             "then": "AddToHand",
             "spell": false,
             "temporary": false,
@@ -1466,12 +1466,13 @@
       "Dragon"
     ],
     "keywords": [],
+    "onlyDiedByDamage": true,
     "fusionMaterials": [
       "时间魔术师",
       "宝贝龙"
     ],
     "fusionRules": [],
-    "text": "",
+    "text": "这张牌只能被伤害消灭。",
     "art": "res://assets/cards/S2-042.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4075.webp",
     "collectible": true,
@@ -3218,7 +3219,7 @@
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "亡语：发现墓地一个法力消耗7以上的随从，将其洗入牌库，然后抽一张牌。",
+    "text": "亡语：发现墓地一个法力消耗4以上的随从，将其保留强化洗入牌库，然后抽一张牌。",
     "art": "res://assets/cards/S2-089.png",
     "artSource": "C:\\Users\\5000PC\\OneDrive\\Rush Duel 最强混战\\16113.png",
     "collectible": true,
@@ -3233,7 +3234,7 @@
               "side": "Friendly",
               "kind": "Minion",
               "zone": "Graveyard",
-              "costGte": 7,
+              "costGte": 4,
               "excludeSelf": false
             },
             "then": "ShuffleIntoDeck",
@@ -3248,7 +3249,7 @@
             ],
             "spell": false,
             "temporary": false,
-            "keepEnchantments": false
+            "keepEnchantments": true
           }
         ]
       }

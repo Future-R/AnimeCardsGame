@@ -31,6 +31,10 @@ public enum Trigger
     TrapFriendlyHarpieLeftBoard,
     /// <summary>己方召唤机械随从时。</summary>
     TrapFriendlyMechSummoned,
+    /// <summary>任意一方随从登场时（队列携带登场随从的实体 ID）。</summary>
+    OnAnyMinionSummoned,
+    /// <summary>任意一方随从死亡时（队列携带死亡随从的实体 ID）。</summary>
+    OnAnyMinionDied,
 }
 
 public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }

@@ -314,6 +314,8 @@ public sealed class GameState
     public int TurnNumber { get; set; }
     /// <summary>null = 进行中；-1 = 平局；0/1 = 获胜队伍。</summary>
     public int? WinningTeam { get; set; }
+    /// <summary>胜负原因（正常血量击杀为空；特殊胜利写卡名，如「被封印的艾克佐迪亚」），用于战报/死因文案。</summary>
+    public string WinReason { get; set; } = "";
 
     public DeterministicRng Rng { get; internal set; }
     public int NextPlayOrder { get; set; } = 1;

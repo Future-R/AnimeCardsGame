@@ -178,7 +178,7 @@
               "nameContains": "鹰身",
               "excludeSelf": false
             },
-            "cost": 0,
+            "costDelta": -3,
             "then": "AddToHand",
             "spell": false,
             "temporary": false,
@@ -756,6 +756,7 @@
     ]
   },
   "千年龙": {
+    "onlyDiedByDamage": true,
     "fusionMaterials": [
       "时间魔术师",
       "宝贝龙"
@@ -1679,7 +1680,7 @@
               "side": "Friendly",
               "kind": "Minion",
               "zone": "Graveyard",
-              "costGte": 7,
+              "costGte": 4,
               "excludeSelf": false
             },
             "then": "ShuffleIntoDeck",
@@ -1694,7 +1695,7 @@
             ],
             "spell": false,
             "temporary": false,
-            "keepEnchantments": false
+            "keepEnchantments": true
           }
         ]
       }

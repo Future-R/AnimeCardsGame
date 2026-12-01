@@ -52,7 +52,7 @@ public class Set2CardDataTests
     [InlineData("左轮手枪龙", "Minion", 7, 6, 5, "Mech", "17486")]
     [InlineData("惠雷之精灵", "Minion", 2, 1, 2, "Elemental", "17302")]
     [InlineData("地碎", "Spell", 5, -1, -1, "", "17204")]
-    [InlineData("魔法石采掘", "Spell", 3, -1, -1, "", "17211")]
+    [InlineData("魔法石采掘", "Spell", 2, -1, -1, "", "17211")]
     [InlineData("逆转的女神", "Minion", 5, 5, 5, "Divine", "17216")]
     [InlineData("火焰操纵者", "Minion", 3, 1, 5, "Elemental", "16960")]
     [InlineData("火星", "Spell", 1, -1, -1, "", "15227")]
@@ -235,7 +235,7 @@ public class Set2CardDataTests
         Assert.Equal(SpellKind.Amulet, Db.Value.FindByName("红色药剂")!.SpellKind);
         Assert.Equal(1, Db.Value.FindByName("红色药剂")!.Durability);
         Assert.Equal(SpellKind.Amulet, Db.Value.FindByName("蓝色药剂")!.SpellKind);
-        Assert.Equal(5, Db.Value.FindByName("蓝色药剂")!.Durability);
+        Assert.Equal(6, Db.Value.FindByName("蓝色药剂")!.Durability);
         Assert.Equal("", Db.Value.FindByName("宝贝龙")!.Text);
         Assert.Equal("", Db.Value.FindByName("白骨")!.Text);
         Assert.Equal("", Db.Value.FindByName("独眼巨人")!.Text);

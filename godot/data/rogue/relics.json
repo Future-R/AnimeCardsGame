@@ -18,7 +18,7 @@
   {
     "id": "R-03",
     "name": "扩容",
-    "description": "同名卡可多放一张。",
+    "description": "同名牌可多放一张。",
     "icon": "res://assets/relics/R-03.webp",
     "effectKind": "ExtraDeckCopy",
     "shopPrice": 500

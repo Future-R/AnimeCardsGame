@@ -401,8 +401,9 @@ public sealed class RogueRunController
 
         if (initialGuard && run.PendingPackIds.Count == 0)
         {
+            // 只保证收藏里有足够可编入的牌，不再替玩家自动填卡组：
+            // 玩家必须自己进构筑界面组牌，才会意识到「开完包要组卡组」。
             EnsureMinimumUsableMainCards(run, pack, rng);
-            AutoCompleteDeck(run, 0, floorOverride: 1);
             run.ActiveDeckIndex = 0;
         }
 
@@ -523,6 +524,8 @@ public sealed class RogueRunController
         {
             HeroHealth = playerBaseHp,
             DeckSize = RunState.GetRequiredDeckSize(run.CurrentFloor),
+            // 敌人（尤其 8 关 BOSS）允许携带超过玩家上限的额外卡组
+            ExtraDeckSize = Math.Max(10, enemy.ExtraDeck.Count),
         };
 
         var seats = new[]
@@ -614,7 +617,14 @@ public sealed class RogueRunController
             : 0;
 
         string cause;
-        if (p.LastHeroDamageAmount > 0 && p.LastHeroDamageSource.Length > 0)
+        if (!string.IsNullOrEmpty(finishedState.WinReason))
+        {
+            // 特殊胜利（如被封印的艾克佐迪亚五部件）：英雄血量可能是满的，绝不能说成「生命归零」
+            cause = finishedState.WinReason == "被封印的艾克佐迪亚"
+                ? $"第 {finishedState.TurnNumber} 回合，对手集齐「被封印的艾克佐迪亚」五部件，达成特殊胜利。"
+                : $"第 {finishedState.TurnNumber} 回合，对手通过「{finishedState.WinReason}」达成特殊胜利。";
+        }
+        else if (p.LastHeroDamageAmount > 0 && p.LastHeroDamageSource.Length > 0)
             cause = $"第 {p.LastHeroDamageTurn} 回合，被「{p.LastHeroDamageSource}」的 {p.LastHeroDamageAmount} 点伤害击破。";
         else if (p.LastHeroDamageAmount > 0)
             cause = $"第 {p.LastHeroDamageTurn} 回合，英雄生命被 {p.LastHeroDamageAmount} 点效果伤害耗尽。";
@@ -784,13 +794,28 @@ public sealed class RogueRunController
         }
     }
 
-    // ======================== 中场牌店（单卡 + 3 卡包 + 3 神器 + 刷新） ========================
+    // ======================== 中场牌店（单卡 + 3 卡包（最左 5 折） + 2 神器 + 刷新） ========================
 
     public int ApplyShopDiscount(RunState run, int basePrice)
     {
         var heroCfg = Catalog.GetHeroConfig(run.HeroId);
         if (heroCfg.ShopDiscountPct <= 0) return basePrice;
         return Math.Max(1, basePrice * (100 - heroCfg.ShopDiscountPct) / 100);
+    }
+
+    /// <summary>牌店最左侧补充包的限时 5 折（与英雄折扣取更低者）。</summary>
+    public int ApplyHalfPriceDiscount(RunState run, int basePrice)
+    {
+        int half = Math.Max(1, basePrice / 2);
+        int heroDiscounted = ApplyShopDiscount(run, basePrice);
+        return Math.Min(half, heroDiscounted);
+    }
+
+    /// <summary>牌店活动折扣（开业酬宾 8 折等）。只作用于单卡与补充包，神器不参与，且不与最左 5 折包叠加。</summary>
+    public static int ApplySaleDiscount(int price, int saleOffPct)
+    {
+        if (saleOffPct <= 0) return price;
+        return Math.Max(1, price * (100 - saleOffPct) / 100);
     }
 
     public int GetShopRefreshCost(RunState run)
@@ -821,6 +846,9 @@ public sealed class RogueRunController
         shop.Packs.Clear();
         shop.Relics.Clear();
 
+        // 开业酬宾：打完第一关、前往第二关前的这家店，单卡与补充包 8 折
+        shop.SaleOffPct = run.CurrentFloor == 1 ? Catalog.Economy.OpeningSaleOffPct : 0;
+
         var shopPacks = Catalog.GetPacksByKind(BoosterPackKind.Shop);
         if (shopPacks.Count == 0) shopPacks = Catalog.Packs.ToList();
 
@@ -835,31 +863,37 @@ public sealed class RogueRunController
             {
                 CardId = cDef.Id,
                 BasePrice = baseP,
-                FinalPrice = ApplyShopDiscount(run, baseP),
+                FinalPrice = ApplySaleDiscount(ApplyShopDiscount(run, baseP), shop.SaleOffPct),
             });
         }
 
-        // 2. 货架补充包：3 包不重复的补充包
+        // 2. 货架补充包：3 包不重复的补充包，最左侧（第 0 位）限时 5 折（活动折扣不叠加）
         var packIds = shopPacks.Select(p => p.Id).ToList();
         rng.Shuffle(packIds);
+        int packIdx = 0;
         foreach (var pid in packIds.Take(3))
         {
             var pDef = Catalog.GetPack(pid);
+            bool halfOff = packIdx++ == 0;
+            int baseP = pDef.Price;
             shop.Packs.Add(new ShopPackOffer
             {
                 PackId = pid,
-                BasePrice = pDef.Price,
-                FinalPrice = ApplyShopDiscount(run, pDef.Price),
+                BasePrice = baseP,
+                FinalPrice = halfOff
+                    ? ApplyHalfPriceDiscount(run, baseP)
+                    : ApplySaleDiscount(ApplyShopDiscount(run, baseP), shop.SaleOffPct),
+                HalfPrice = halfOff,
             });
         }
 
-        // 3. 货架神器：至多 3 个不重复的未拥有神器
+        // 3. 货架神器：至多 2 个不重复的未拥有神器（神器不参与活动折扣）
         var unownedRelics = Catalog.Relics
             .Where(r => !run.OwnedRelicIds.Contains(r.Id))
             .OrderBy(r => r.Id, StringComparer.Ordinal)
             .ToList();
         rng.Shuffle(unownedRelics);
-        foreach (var rel in unownedRelics.Take(3))
+        foreach (var rel in unownedRelics.Take(2))
         {
             int baseP = rel.ShopPrice > 0 ? rel.ShopPrice : Catalog.Economy.ShopRelicPrice;
             shop.Relics.Add(new ShopRelicOffer

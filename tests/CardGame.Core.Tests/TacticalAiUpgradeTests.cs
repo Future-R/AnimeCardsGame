@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CardGame.Core.AI;
 using CardGame.Core.Commands;
 using CardGame.Core.Data;
+using CardGame.Core.Events;
 using CardGame.Core.Model;
 using CardGame.Core.Rogue;
 using CardGame.Core.Rules;
@@ -254,59 +256,56 @@ public class TacticalAiUpgradeTests
             Assert.False(eng.AreTrapsDisabled(st, 1));
         }
 
-        // 2. E-04-B 暴走护士长·莉莉：回合结束全员回 2 血，满血溢出触发被动+1攻与舞蹈妖精+3血
+        // 2. E-04-B 暴走：双方随从登场时受到 1 点伤害
         {
-            var lilyBoss = cat.GetEnemy("E-04-B");
-            var st = CreateEmptyMainBoard(db, out var eng, hero0: lilyBoss.HeroId);
-            st.Players[0].CustomHeroPower = lilyBoss.HeroPower;
-            var fairy = eng.CreateCardEntity(st, db.FindByName("舞蹈妖精")!, 0, Zone.Board);
-            fairy.SlotIndex = 0;
-            st.Players[0].MinionSlots[0] = fairy.Id;
-            int atkBefore = eng.GetAttack(st, fairy);
-            int hpBefore = eng.GetMaxHealth(st, fairy);
-            eng.Apply(st, new EndTurnCmd(0));
-            Assert.Equal(atkBefore + 1, eng.GetAttack(st, fairy));
-            Assert.Equal(hpBefore + 3, eng.GetMaxHealth(st, fairy));
-        }
-
-        // 3. E-03-B 王家守墓祭司：友方魔法使+1/+1，任意一方融合召唤时敌方英雄受 3 伤且祭司抽 1
-        {
-            var gkBoss = cat.GetEnemy("E-03-B");
+            var rampageBoss = cat.GetEnemy("E-04-B");
             var st = CreateEmptyMainBoard(db, out var eng);
-            st.Players[1].CustomHeroPower = gkBoss.HeroPower;
-            var apprentice = eng.CreateCardEntity(st, db.FindByName("见习魔术师")!, 1, Zone.Board);
-            apprentice.SlotIndex = 0;
-            st.Players[1].MinionSlots[0] = apprentice.Id;
-            Assert.Equal(apprentice.BaseAtk + 1, eng.GetAttack(st, apprentice));
-            Assert.Equal(apprentice.BaseHp + 1, eng.GetMaxHealth(st, apprentice));
-
-            var hero1 = eng.CreateCardEntity(st, db.FindByName("我方英雄")!, 0, Zone.Board);
-            var hero2 = eng.CreateCardEntity(st, db.FindByName("我方英雄")!, 0, Zone.Board);
-            hero1.SlotIndex = 0; hero2.SlotIndex = 1;
-            st.Players[0].MinionSlots[0] = hero1.Id;
-            st.Players[0].MinionSlots[1] = hero2.Id;
-            var fusion = eng.CreateCardEntity(st, db.FindByName("同胞英雄")!, 0, Zone.ExtraDeck);
-            st.Players[0].ExtraDeck.Add(fusion.Id);
-
-            int p1HandBefore = st.Players[1].Hand.Count;
-            int p0HpBefore = eng.GetHealth(st, st.GetEntity(st.Players[0].HeroEntityId));
-            eng.Apply(st, new FusionSummonCmd(0, fusion.Id, new[] { hero1.Id, hero2.Id }, 0));
-            Assert.Equal(p0HpBefore - 3, eng.GetHealth(st, st.GetEntity(st.Players[0].HeroEntityId)));
-            Assert.Equal(p1HandBefore + 1, st.Players[1].Hand.Count);
+            st.Players[1].CustomHeroPower = rampageBoss.HeroPower;
+            var summoned = eng.CreateCardEntity(st, db.FindByName("巨斧袭击者")!, 0, Zone.Board);
+            summoned.SlotIndex = 0;
+            st.Players[0].MinionSlots[0] = summoned.Id;
+            var summonEvts = new List<GameEvent>();
+            eng.Effects.OnMinionSummoned(st, summoned, summonEvts);
+            eng.Effects.RunQueue(st, summonEvts);
+            Assert.Equal(1, summoned.Damage);
         }
 
-        // 4. E-07-C 冥界死灵公爵：空墓地时主动英雄技能不满足条件，严禁空发浪费法力
+        // 3. E-03-B 长眠诅咒：对手（我方）的亡语无效，自己的亡语不受影响
         {
-            var duke = cat.GetEnemy("E-07-C");
-            var st = CreateEmptyMainBoard(db, out var eng, hero0: duke.HeroId);
-            st.Players[0].CustomHeroPower = duke.HeroPower;
-            st.Players[0].HeroPowerUsedThisTurn = false;
-            st.Players[0].Graveyard.Clear();
-            Assert.NotNull(eng.Validate(st, new HeroPowerCmd(0)));
+            var curseBoss = cat.GetEnemy("E-03-B");
+            var st = CreateEmptyMainBoard(db, out var eng);
+            st.Players[1].CustomHeroPower = curseBoss.HeroPower;
+            Assert.True(eng.IsDeathrattleSuppressed(st, 0));
+            Assert.False(eng.IsDeathrattleSuppressed(st, 1));
+        }
 
-            var dead = eng.CreateCardEntity(st, db.FindByName("骸骨天使")!, 0, Zone.Graveyard);
-            st.Players[0].Graveyard.Add(dead.Id);
-            Assert.Null(eng.Validate(st, new HeroPowerCmd(0)));
+        // 4. E-07-C 挽歌：被动技能，不能主动发动；任意一方随从死亡时触发进化
+        {
+            var elegyBoss = cat.GetEnemy("E-07-C");
+            var st = CreateEmptyMainBoard(db, out var eng, hero0: elegyBoss.HeroId);
+            st.Players[0].CustomHeroPower = elegyBoss.HeroPower;
+            st.CurrentTeam = 0;
+            st.Players[0].TurnEnded = false;
+            Assert.True(elegyBoss.HeroPower!.Passive);
+            Assert.NotNull(eng.Validate(st, new HeroPowerCmd(0)));
+        }
+
+        // 5. E-08-A 超融合：允许把对手场上的随从当融合素材
+        {
+            var fusionBoss = cat.GetEnemy("E-08-A");
+            var st = CreateEmptyMainBoard(db, out var eng);
+            st.Players[1].CustomHeroPower = fusionBoss.HeroPower;
+            st.CurrentTeam = 1;
+            st.Players[1].TurnEnded = false;
+            var mine = eng.CreateCardEntity(st, db.FindByName("时间魔术师")!, 1, Zone.Board);
+            mine.SlotIndex = 0;
+            st.Players[1].MinionSlots[0] = mine.Id;
+            var enemyMat = eng.CreateCardEntity(st, db.FindByName("宝贝龙")!, 0, Zone.Board);
+            enemyMat.SlotIndex = 0;
+            st.Players[0].MinionSlots[0] = enemyMat.Id;
+            var fusionCard = eng.CreateCardEntity(st, db.FindByName("千年龙")!, 1, Zone.ExtraDeck);
+            st.Players[1].ExtraDeck.Add(fusionCard.Id);
+            Assert.Null(eng.Validate(st, new FusionSummonCmd(1, fusionCard.Id, new[] { mine.Id, enemyMat.Id }, 0, 0, 0)));
         }
     }
 
@@ -351,16 +350,19 @@ public class TacticalAiUpgradeTests
                     HeroPowerOverride: enemy.HeroPower,
                     SpecialRules: enemy.SpecialRules,
                     RelicIds: enemy.RelicIds),
-            });
+            }, new RulesConfig { ExtraDeckSize = Math.Max(10, enemy.ExtraDeck.Count) });
 
             var pAgent = new GreedyAgent();
             var eAgent = new RogueAiAgent(enemy.AiProfile, seed ^ 0x55AA55AAUL);
             int steps = 0;
             while (st.Phase != GamePhase.GameOver && ++steps < 600)
             {
-                int seat = st.Phase == GamePhase.Mulligan
-                    ? (st.Players[0].MulliganDone ? 1 : 0)
-                    : (st.PendingChoice?.Seat ?? st.CurrentTeam);
+                if (st.PendingChoice is { } pendingPick)
+                {
+                    eng.Apply(st, new ChooseCmd(pendingPick.Seat, 0));
+                    continue;
+                }
+                int seat = st.Phase == GamePhase.Mulligan ? (st.Players[0].MulliganDone ? 1 : 0) : st.CurrentTeam;
                 var cmd = seat == 0
                     ? pAgent.Decide(eng, st, seat)
                     : eAgent.Decide(eng, st, seat);
@@ -400,16 +402,19 @@ public class TacticalAiUpgradeTests
                     HeroPowerOverride: exodiaBoss.HeroPower,
                     SpecialRules: exodiaBoss.SpecialRules,
                     RelicIds: exodiaBoss.RelicIds),
-            });
+            }, new RulesConfig { ExtraDeckSize = Math.Max(10, exodiaBoss.ExtraDeck.Count) });
 
             var pAgent = new GreedyAgent();
             var eAgent = new RogueAiAgent(exodiaBoss.AiProfile, seed * 131UL);
             int steps = 0;
             while (st.Phase != GamePhase.GameOver && ++steps < 600)
             {
-                int seat = st.Phase == GamePhase.Mulligan
-                    ? (st.Players[0].MulliganDone ? 1 : 0)
-                    : (st.PendingChoice?.Seat ?? st.CurrentTeam);
+                if (st.PendingChoice is { } pendingPick)
+                {
+                    eng.Apply(st, new ChooseCmd(pendingPick.Seat, 0));
+                    continue;
+                }
+                int seat = st.Phase == GamePhase.Mulligan ? (st.Players[0].MulliganDone ? 1 : 0) : st.CurrentTeam;
                 var cmd = seat == 0 ? pAgent.Decide(eng, st, seat) : eAgent.Decide(eng, st, seat);
                 eng.Apply(st, cmd);
             }

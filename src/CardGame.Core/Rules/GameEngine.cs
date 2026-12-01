@@ -625,10 +625,11 @@ public sealed class GameEngine
     public IReadOnlyList<EffectDef> GetEffects(GameState state, Entity entity)
     {
         var definition = GetCardDef(entity.CardId);
-        if (entity.InheritedCardIds.Count == 0 && !entity.SuppressDeathrattle) return definition.Effects;
+        bool suppressRattle = entity.SuppressDeathrattle || IsDeathrattleSuppressed(state, entity.OwnerSeat);
+        if (entity.InheritedCardIds.Count == 0 && !suppressRattle) return definition.Effects;
         var effects = new List<EffectDef>(definition.Effects);
         foreach (var cardId in entity.InheritedCardIds) effects.AddRange(GetCardDef(cardId).Effects);
-        if (entity.SuppressDeathrattle)
+        if (suppressRattle)
             effects.RemoveAll(e => e.Trigger.Contains(CardGame.Core.Effects.Trigger.Deathrattle));
         return effects;
     }
@@ -770,6 +771,29 @@ public sealed class GameEngine
         if (!p.IsAlive || p.PassiveUsedThisTurn) return false;
         var heroPower = GetHeroPower(p);
         return heroPower.Passive && heroPower.PassiveId == "StrongLuck";
+    }
+
+    /// <summary>该座位是否持有指定 PassiveId 的被动英雄技能。</summary>
+    public bool HasPassive(GameState state, int seat, string passiveId)
+    {
+        if (seat < 0 || seat >= state.Players.Length) return false;
+        var p = state.Players[seat];
+        if (!p.IsAlive) return false;
+        var hp = GetHeroPower(p);
+        return hp.Passive && hp.PassiveId == passiveId;
+    }
+
+    /// <summary>对手是否有「长眠诅咒」：亡语无效。</summary>
+    public bool IsDeathrattleSuppressed(GameState state, int ownerSeat)
+    {
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            if (s == ownerSeat) continue;
+            var other = state.Players[s];
+            if (!other.IsAlive || other.Team == state.Players[ownerSeat].Team) continue;
+            if (HasPassive(state, s, "LongSleepCurse")) return true;
+        }
+        return false;
     }
 
     public bool AreTrapsDisabled(GameState state, int trapOwnerSeat)
@@ -1105,13 +1129,18 @@ public sealed class GameEngine
         if (cmd.MaterialIds == null || cmd.MaterialIds.Length != slots.Count) return "融合素材数量不符";
         var used = new HashSet<int>();
         var materials = new List<Entity>(slots.Count);
+        bool superFusion = HasPassive(state, p.Seat, "SuperFusion");
         foreach (int id in cmd.MaterialIds)
         {
             if (!used.Add(id)) return "不能重复使用同一个融合素材";
             var material = state.TryGetEntity(id);
-            if (material == null || material.OwnerSeat != p.Seat || material.Zone != Zone.Board || material.IsDestroyed || GetHealth(state, material) <= 0)
-                return "融合素材必须是你场上存活的随从";
-            if (material.SlotIndex < 0 || material.SlotIndex >= p.MinionSlots.Length || p.MinionSlots[material.SlotIndex] != id)
+            bool ownerOk = material != null
+                && (material.OwnerSeat == p.Seat
+                    || (superFusion && state.Players[material.OwnerSeat].Team != p.Team));
+            if (material == null || !ownerOk || material.Zone != Zone.Board || material.IsDestroyed || GetHealth(state, material) <= 0)
+                return superFusion ? "融合素材必须是场上存活的随从" : "融合素材必须是你场上存活的随从";
+            var matOwner = state.Players[material.OwnerSeat];
+            if (material.SlotIndex < 0 || material.SlotIndex >= matOwner.MinionSlots.Length || matOwner.MinionSlots[material.SlotIndex] != id)
                 return "融合素材不在随从槽位中";
             materials.Add(material);
         }
@@ -1519,9 +1548,22 @@ public sealed class GameEngine
             }
             return;
         }
+        var candidateIds = new List<int>();
         for (int slot = 0; slot < player.MinionSlots.Length; slot++)
+            if (player.MinionSlots[slot] != 0) candidateIds.Add(player.MinionSlots[slot]);
+        if (HasPassive(state, player.Seat, "SuperFusion"))
         {
-            int id = player.MinionSlots[slot];
+            for (int s = 0; s < state.Players.Length; s++)
+            {
+                var other = state.Players[s];
+                if (!other.IsAlive || other.Team == player.Team) continue;
+                for (int slot = 0; slot < other.MinionSlots.Length; slot++)
+                    if (other.MinionSlots[slot] != 0) candidateIds.Add(other.MinionSlots[slot]);
+            }
+        }
+        for (int ci = 0; ci < candidateIds.Count; ci++)
+        {
+            int id = candidateIds[ci];
             if (id == 0 || materialIds.Contains(id)) continue;
             var entity = state.GetEntity(id);
             if (!MatchesFusionSlot(state, entity, requirements[index])) continue;
@@ -2022,13 +2064,15 @@ public sealed class GameEngine
         foreach (int id in cmd.MaterialIds)
         {
             var material = state.GetEntity(id);
+            var matOwner = state.Players[material.OwnerSeat];
             int slot = material.SlotIndex;
-            player.MinionSlots[slot] = 0;
+            if (slot >= 0 && slot < matOwner.MinionSlots.Length && matOwner.MinionSlots[slot] == material.Id)
+                matOwner.MinionSlots[slot] = 0;
             DestroyAttachmentsOnLeave(state, material, events);
             ApplyZoneTransitionRule(state, material, Zone.Board, Zone.Graveyard);
             material.SlotIndex = -1;
-            player.Graveyard.Add(material.Id);
-            events.Add(new FusionMaterialUsedEvt(player.Seat, material.Id, slot));
+            matOwner.Graveyard.Add(material.Id);
+            events.Add(new FusionMaterialUsedEvt(material.OwnerSeat, material.Id, slot));
             // 融合素材也算「离开战场」：鹰身离场类陷阱照常触发
             Effects.TriggerHarpieLeftBoardTraps(state, material, events);
         }
@@ -2297,7 +2341,7 @@ public sealed class GameEngine
 
         ApplyZoneTransitionRule(state, ent, Zone.Deck, Zone.Hand);
         p.Hand.Add(ent.Id);
-        events.Add(new CardDrawnEvt(p.Seat, ent.Id, ent.CardId));
+        events.Add(new CardDrawnEvt(p.Seat, ent.Id, ent.CardId, FromDeck: true));
         Effects.OnCardAddedToHand(state, p.Seat, ent.Id, events);
         return ent.Id;
     }
@@ -2389,12 +2433,32 @@ public sealed class GameEngine
         }
     }
 
+    /// <summary>死亡后仍要保留强化的卡（骷髅骑士的亡语会把它带强化移回手牌）。</summary>
+    public bool PreservesBuffsOnDeath(GameState state, Entity e)
+    {
+        var fx = GetEffects(state, e);
+        for (int i = 0; i < fx.Count; i++)
+            for (int a = 0; a < fx[i].Actions.Count; a++)
+                if (fx[i].Actions[a].Op == ActionOp.Script && fx[i].Actions[a].Name == "SkullKnight") return true;
+        return false;
+    }
+
     public bool HasFreezeOnDamage(GameState state, Entity e)
     {
         if (e.Zone == Zone.HeroZone) return false;
         if (GetCardDef(e.CardId).FreezeOnDamage) return true;
         foreach (var cardId in e.InheritedCardIds)
             if (GetCardDef(cardId).FreezeOnDamage) return true;
+        return false;
+    }
+
+    /// <summary>该角色是否只能被伤害消灭（千年龙，含融合继承）。</summary>
+    public bool IsOnlyDiedByDamage(Entity e)
+    {
+        if (e.Zone == Zone.HeroZone) return false;
+        if (GetCardDef(e.CardId).OnlyDiedByDamage) return true;
+        foreach (var cardId in e.InheritedCardIds)
+            if (GetCardDef(cardId).OnlyDiedByDamage) return true;
         return false;
     }
 
@@ -2565,6 +2629,14 @@ public sealed class GameEngine
                     var m = state.GetEntity(mid);
                     if (m.IsDestroyed || GetHealth(state, m) <= 0)
                     {
+                        // 千年龙：只能被伤害消灭。效果/牺牲标记的“消灭”在此撤销，只有生命降到 0 才真正死亡。
+                        if (m.IsDestroyed && GetHealth(state, m) > 0 && IsOnlyDiedByDamage(m))
+                        {
+                            m.IsDestroyed = false;
+                            m.LastDestroyedBySeat = -1;
+                            events.Add(new DestroyPreventedEvt(m.Id, m.CardId, m.OwnerSeat));
+                            continue;
+                        }
                         if (TrySacrificeSupport(state, m, events)) continue;
                         dyingMinions.Add(m);
                     }
@@ -2582,7 +2654,8 @@ public sealed class GameEngine
                 DestroyAttachmentsOnLeave(state, m, events);
                 if (oldSlot >= 0 && oldSlot < owner.MinionSlots.Length && owner.MinionSlots[oldSlot] == m.Id)
                     owner.MinionSlots[oldSlot] = 0;
-                ApplyZoneTransitionRule(state, m, Zone.Board, Zone.Graveyard);
+                // 骷髅骑士：拼点胜利要「保留强化」移回手牌，因此死亡转场本身不能洗掉强化
+                ApplyZoneTransitionRule(state, m, Zone.Board, Zone.Graveyard, keepEnchantments: PreservesBuffsOnDeath(state, m));
                 m.SlotIndex = -1;
                 owner.Graveyard.Add(m.Id);
                 state.DeadMinionCardIds.Add(m.CardId);

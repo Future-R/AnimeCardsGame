@@ -124,6 +124,8 @@ public class AnzuKyaruWildNatureTests
             ctrl.FinishCurrentPackReveal(run);
         }
         Assert.Equal(RunPhase.ChooseEnemy, run.Phase);
+        // 开局不再自动填卡组，测试里手动补齐
+        ctrl.AutoCompleteDeck(run, 0, floorOverride: 1);
 
         string enemyId = run.Floors[0].CandidateEnemyIds[0];
         int baseHp = RunState.GetHeroBaseHealth(run.CurrentFloor);

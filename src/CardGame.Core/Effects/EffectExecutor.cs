@@ -201,6 +201,9 @@ public sealed class EffectExecutor
                     break;
                 case TargetKind.Backrow when e.Zone == Zone.Attached && e.AttachmentKind == AttachmentKind.Support:
                     break;
+                // 装备牌会陈列在后援区槽位，视觉与后援牌一致；玩家点击即视为后援牌目标
+                case TargetKind.Backrow when e.Zone == Zone.Attached && e.AttachmentKind == AttachmentKind.Equipment:
+                    break;
                 case TargetKind.Backrow:
                     return false;
                 case TargetKind.Minion when e.Zone == Zone.Attached:
@@ -713,6 +716,7 @@ public sealed class EffectExecutor
                 if (state.Phase == GamePhase.GameOver) break;
                 state.Phase = GamePhase.GameOver;
                 state.WinningTeam = winner.Team;
+                if (string.IsNullOrEmpty(state.WinReason)) state.WinReason = "卡牌特殊胜利";
                 events.Add(new GameOverEvt(winner.Team));
                 break;
             }
@@ -844,6 +848,7 @@ public sealed class EffectExecutor
                 {
                     var copy = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Hand);
                     if (act.Cost is { } fixedCost) copy.BaseCost = fixedCost;
+                    ApplyCostDeltaEnchantment(state, copy, act.CostDelta, qa.SourceCardId);
                     owner.Hand.Add(copy.Id);
                     events.Add(new CardDrawnEvt(owner.Seat, copy.Id, def.Id));
                     OnCardAddedToHand(state, owner.Seat, copy.Id, events);
@@ -1238,7 +1243,7 @@ public sealed class EffectExecutor
 
         int result = pc.RolledOptionIndex >= 0 ? pc.RolledOptionIndex : Math.Clamp(optionIndex, 0, HolyGrailLabels.Length - 1);
         result = Math.Clamp(result, 0, HolyGrailLabels.Length - 1);
-        events.Add(new WheelSpunEvt(owner.Seat, result, HolyGrailLabels[result]));
+        events.Add(new WheelSpunEvt(owner.Seat, result, HolyGrailLabels[result], "圣杯A"));
 
         if (result <= 2)
         {
@@ -1400,6 +1405,7 @@ public sealed class EffectExecutor
                         _engine.ApplyZoneTransitionRule(state, srcEntity, prevZone, Zone.Hand, pc.DiscoverDefinition?.KeepEnchantments ?? false);
                         srcEntity.OwnerSeat = owner.Seat;
                         if (pc.DiscoverDefinition?.Cost is { } fixedCost) srcEntity.BaseCost = fixedCost;
+                        ApplyCostDeltaEnchantment(state, srcEntity, pc.DiscoverDefinition?.CostDelta, pc.SourceCardId);
                         if (buffAtk != 0 || buffHp != 0)
                         {
                             srcEntity.Enchantments.Add(new Enchantment
@@ -1421,6 +1427,7 @@ public sealed class EffectExecutor
                 {
                     var created = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Hand);
                     if (pc.DiscoverDefinition?.Cost is { } fixedCost2) created.BaseCost = fixedCost2;
+                    ApplyCostDeltaEnchantment(state, created, pc.DiscoverDefinition?.CostDelta, pc.SourceCardId);
                     if (buffAtk != 0 || buffHp != 0)
                     {
                         created.Enchantments.Add(new Enchantment
@@ -1607,6 +1614,18 @@ public sealed class EffectExecutor
             Id = state.NextEnchantmentId++,
             SourceCardId = sourceCardId,
             GrantedKeywords = flags,
+        });
+    }
+
+    /// <summary>附加费用修正附魔（如鹰身先知：发现的「鹰身」牌法力消耗 -3）。</summary>
+    private static void ApplyCostDeltaEnchantment(GameState state, Entity ent, int? costDelta, string sourceCardId)
+    {
+        if (costDelta is not { } delta || delta == 0) return;
+        ent.Enchantments.Add(new Enchantment
+        {
+            Id = state.NextEnchantmentId++,
+            SourceCardId = sourceCardId,
+            CostDelta = delta,
         });
     }
 
@@ -2101,6 +2120,7 @@ public sealed class EffectExecutor
                 if (state.Phase == GamePhase.GameOver) break;
                 state.Phase = GamePhase.GameOver;
                 state.WinningTeam = owner.Team;
+                state.WinReason = "被封印的艾克佐迪亚";
                 events.Add(new GameOverEvt(owner.Team));
                 break;
             }
@@ -2702,6 +2722,11 @@ public sealed class EffectExecutor
                 });
 
                 int roll = state.Rng.NextInt(6);
+                string[] machineLabels =
+                {
+                    "我方弃 3 张", "对手弃 3 张", "我方抽 3 张", "对手抽 3 张", "消灭对手一个随从", "自身破坏",
+                };
+                events.Add(new WheelSpunEvt(amuletOwner.Seat, roll, machineLabels[roll], "危险机器6型"));
                 switch (roll)
                 {
                     case 0:
@@ -2775,7 +2800,7 @@ public sealed class EffectExecutor
             won = myPick != null && (oppPick == null || myCost > oppCost);
             myCardId = myPick?.CardId;
             oppCardId = oppPick?.CardId;
-            events.Add(new JoustRevealedEvt(owner.Seat, myCardId, oppCardId, won));
+            events.Add(new JoustRevealedEvt(owner.Seat, myCardId, oppCardId, won, myCost, oppCost));
             return true;
         }
         else
@@ -2790,7 +2815,7 @@ public sealed class EffectExecutor
             won = myCost > oppCost;
             myCardId = myCard.CardId;
             oppCardId = enemyCard.CardId;
-            events.Add(new JoustRevealedEvt(owner.Seat, myCardId, oppCardId, won));
+            events.Add(new JoustRevealedEvt(owner.Seat, myCardId, oppCardId, won, myCost, oppCost));
             return true;
         }
     }
@@ -2841,7 +2866,7 @@ public sealed class EffectExecutor
             {
                 var self = state.TryGetEntity(sourceEntityId);
                 if (self is { Zone: Zone.Graveyard })
-                    ReturnEntityToHand(state, self, events);
+                    ReturnEntityToHand(state, self, events, keepEnchantments: true);
             }
             return;
         }
@@ -3083,6 +3108,17 @@ public sealed class EffectExecutor
             if (m.IsDestroyed || _engine.GetHealth(state, m) <= 0) continue;
             EnqueueEffectsForTrigger(state, _engine.GetEffects(state, m), Trigger.OnFriendlyMinionDied, owner.Seat, m.Id, m.CardId);
         }
+
+        // 被动：双方随从死亡时（挽歌：随机进化一个我方随从）
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var p = state.Players[s];
+            if (!p.IsAlive) continue;
+            var passives = _engine.GetPassiveHeroPowerEffects(p);
+            if (passives.Count == 0) continue;
+            EnqueueEffectsForTrigger(state, passives, Trigger.OnAnyMinionDied, p.Seat, p.HeroEntityId, p.HeroId,
+                chosenTargetId: dead.Id, events: events);
+        }
     }
 
     /// <summary>该随从受到伤害后触发自身效果（棉花糖）。</summary>
@@ -3141,9 +3177,29 @@ public sealed class EffectExecutor
 
     public void OnMinionSummoned(GameState state, Entity summoned, List<GameEvent> events)
     {
-        // 龙战士：本随从召唤时不会触发陷阱
-        if (_engine.GetCardDef(summoned.CardId).TrapProof) return;
+        // 龙战士：本随从召唤时不会触发陷阱（但被动「暴走」之类的登场效果仍然生效）
+        if (!_engine.GetCardDef(summoned.CardId).TrapProof)
+            TriggerMinionSummonedTraps(state, summoned, events);
 
+        // 被动：双方随从登场时（暴走：双方随从登场受到 1 点伤害）
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var p = state.Players[s];
+            if (!p.IsAlive) continue;
+            var passives = _engine.GetPassiveHeroPowerEffects(p);
+            if (passives.Count == 0) continue;
+            EnqueueEffectsForTrigger(state, passives, Trigger.OnAnyMinionSummoned, p.Seat, p.HeroEntityId, p.HeroId,
+                chosenTargetId: summoned.Id, events: events);
+        }
+
+        // 己方召唤机械随从：机动要塞铁堡垒
+        if (_engine.GetCardDef(summoned.CardId).HasTribe("Mech"))
+            TriggerTrapForEvent(state, summoned.OwnerSeat, Trigger.TrapFriendlyMechSummoned, summoned.Id, events);
+    }
+
+    /// <summary>随从登场触发对手盖伏的「落穴」类陷阱。</summary>
+    private void TriggerMinionSummonedTraps(GameState state, Entity summoned, List<GameEvent> events)
+    {
         var traps = new List<Entity>();
         for (int s = 0; s < state.Players.Length; s++)
         {
@@ -3186,10 +3242,6 @@ public sealed class EffectExecutor
             state.ActionQueue.RemoveRange(oldQueueCount, triggered.Count);
             state.ActionQueue.InsertRange(0, triggered);
         }
-
-        // 己方召唤机械随从：机动要塞铁堡垒
-        if (_engine.GetCardDef(summoned.CardId).HasTribe("Mech"))
-            TriggerTrapForEvent(state, summoned.OwnerSeat, Trigger.TrapFriendlyMechSummoned, summoned.Id, events);
     }
 
     // ======================== 攻击前陷阱拦截（魔法筒 / 反射镜力） ========================
@@ -3259,6 +3311,8 @@ public sealed class EffectExecutor
                     {
                         ConsumeTrap(state, trapOwner, trap, events);
                         int roll = state.Rng.NextInt(6);
+                        string[] spiderLabels = { "攻击者 +2 攻击", "攻击者 +2 生命", "攻击者 -2 攻击", "攻击者 -2 生命", "攻击转移", "攻击者被消灭" };
+                        events.Add(new WheelSpunEvt(trapOwner.Seat, roll, spiderLabels[roll], "轮盘蜘蛛"));
                         switch (roll)
                         {
                             case 0: AddRouletteBuff(state, attacker, trapDef.Id, 2, 0, events); break;

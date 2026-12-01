@@ -173,6 +173,8 @@ public sealed class RogueEconomyConfig
     public int ShopRelicPrice { get; init; } = 220;
     public int ShopRefreshBaseCost { get; init; } = 50;
     public int ShopRefreshStepCost { get; init; } = 25;
+    /// <summary>第一关打完后（前往第二关前）的牌店开业酬宾：单卡与补充包减免的百分比，8 折 = 20。神器不参与，最左 5 折包不叠加。</summary>
+    public int OpeningSaleOffPct { get; init; } = 20;
 
     // 战后 DP 结算（Tag Force 6 风格）
     public int WinBaseDp { get; init; } = 70;

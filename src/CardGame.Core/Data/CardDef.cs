@@ -40,6 +40,8 @@ public sealed class CardDef
     public bool TrapProof { get; init; }
     /// <summary>是否冻结任何受到该随从伤害的角色（如多莉雅德）。</summary>
     public bool FreezeOnDamage { get; init; }
+    /// <summary>只能被伤害消灭：效果消灭/牺牲等“消灭”会被忽略，只有生命值降到 0 才进入墓地（如千年龙）。</summary>
+    public bool OnlyDiedByDamage { get; init; }
     public List<string> FusionMaterials { get; init; } = new();
     /// <summary>条件型融合素材规则（如「3个法力消耗7以上的青眼随从融合」）。</summary>
     public List<FusionMaterialRule> FusionRules { get; init; } = new();

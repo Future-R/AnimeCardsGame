@@ -525,7 +525,7 @@ public static class AcrylicActors
         AddPopPillBadge(badgeRigR, hp.ToString(), Vector3.Zero, 0.58f, 0.38f,
             fillColor: StudioMaterials.PopRed, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 6);
 
-        AttachPickArea(root, card, new Vector3(baseW, standeeH + baseH, baseD + 0.2f), new Vector3(0f, (standeeH + baseH) * 0.5f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        AttachPickArea(root, card, new Vector3(baseW + 0.16f, standeeH + baseH, baseD + 0.34f), new Vector3(0f, (standeeH + baseH) * 0.5f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
         return root;
     }
 
@@ -624,19 +624,47 @@ public static class AcrylicActors
             MaterialOverride = StudioMaterials.CreateAnodizedMetal(usedThisTurn ? new Color("334155") : new Color("1E3A8A"), 0.12f),
         });
 
+        // 技能图标：方形贴图按内切圆裁切（四个角去掉），做成圆形徽章
+        string hpIconPath = hero.HeroPower.Icon;
+        if (!string.IsNullOrEmpty(hpIconPath) && LoadCardArt(hpIconPath) is { } hpIconTex)
+        {
+            Color iconRim = isPassive
+                ? (usedThisTurn ? new Color("475569") : new Color("10B981"))
+                : (usable ? new Color("F59E0B") : new Color("64748B"));
+
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new QuadMesh { Size = new Vector2(0.62f, 0.62f) },
+                Position = new Vector3(0f, 0.132f, 0f),
+                RotationDegrees = new Vector3(-90f, 0f, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = StudioMaterials.CreateCircularIconMaterial(hpIconTex, new Color("0B1220")),
+            });
+
+            // 金属包边，强化圆形轮廓
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = 0.292f, OuterRadius = 0.334f, Rings = 44, RingSegments = 10 },
+                Position = new Vector3(0f, 0.133f, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = StudioMaterials.CreateAnodizedMetal(iconRim, usedThisTurn ? 0.04f : 0.12f),
+            });
+        }
+
         if (!usedThisTurn)
         {
-            var rig = new Node3D { Position = new Vector3(0f, 0.16f, 0f), RotationDegrees = new Vector3(-52f, 0f, 0f) };
+            // 费用/被动章挪到前缘，别压住技能图标
+            var rig = new Node3D { Position = new Vector3(0f, 0.20f, 0.44f), RotationDegrees = new Vector3(-52f, 0f, 0f) };
             root.AddChild(rig);
             if (isPassive)
             {
                 string passiveTag = hero.HeroPower.PassiveId == "StrongLuck" ? "运" : "被";
-                AddPopDiscBadge(rig, passiveTag, Vector3.Zero, radius: 0.23f,
+                AddPopDiscBadge(rig, passiveTag, Vector3.Zero, radius: 0.17f,
                     fillColor: StudioMaterials.PopGreen, textColor: StudioMaterials.InkBlack, outlineColor: StudioMaterials.InkBlack, outlineSize: 0);
             }
             else
             {
-                AddPopDiscBadge(rig, hero.HeroPower.Cost.ToString(), Vector3.Zero, radius: 0.23f,
+                AddPopDiscBadge(rig, hero.HeroPower.Cost.ToString(), Vector3.Zero, radius: 0.17f,
                     fillColor: StudioMaterials.PopBlue, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 6);
             }
         }
@@ -950,7 +978,7 @@ public static class AcrylicActors
                 fillColor: StudioMaterials.TeamBMagenta, textColor: Colors.White, outlineColor: StudioMaterials.InkBlack, outlineSize: 5);
         }
 
-        AttachPickArea(root, trapCard, new Vector3(1.18f, 0.28f, 1.18f), new Vector3(0f, 0.10f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        AttachPickArea(root, trapCard, new Vector3(1.40f, 0.30f, 1.40f), new Vector3(0f, 0.10f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity, backrow: true);
         return root;
     }
 
@@ -1002,7 +1030,7 @@ public static class AcrylicActors
             Rarity = card.Rarity, Cost = card.Cost, Attack = card.Attack, Durability = card.Durability,
             Text = card.Text, Art = card.Art,
         };
-        AttachPickArea(root, pseudo, new Vector3(1.18f, 0.85f, 1.05f), new Vector3(0f, 0.32f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        AttachPickArea(root, pseudo, new Vector3(1.36f, 0.90f, 1.22f), new Vector3(0f, 0.32f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity, backrow: true);
         return root;
     }
 
@@ -1035,7 +1063,7 @@ public static class AcrylicActors
             fillColor: new Color("34D399"), textColor: StudioMaterials.InkBlack,
             outlineColor: StudioMaterials.InkBlack, outlineSize: 5);
 
-        AttachPickArea(root, card, new Vector3(0.78f, 0.57f, 0.66f), new Vector3(0f, 0.24f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        AttachPickArea(root, card, new Vector3(0.94f, 0.62f, 0.80f), new Vector3(0f, 0.24f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity, backrow: true);
         return root;
     }
 
@@ -1090,7 +1118,7 @@ public static class AcrylicActors
             });
         }
 
-        AttachPickArea(root, amuletCard, new Vector3(baseW + 0.12f, sq + baseH, baseD + 0.12f), new Vector3(0f, (sq + baseH) * 0.5f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
+        AttachPickArea(root, amuletCard, new Vector3(baseW + 0.34f, sq + baseH + 0.10f, baseD + 0.34f), new Vector3(0f, (sq + baseH) * 0.5f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity, backrow: true);
         return root;
     }
 
@@ -1629,6 +1657,14 @@ public static class AcrylicActors
         });
     }
 
+    /// <summary>判定层：前场（随从/英雄/按钮等）。</summary>
+    public const uint PickLayerFront = 1u << 0;
+    /// <summary>
+    /// 判定层：后援区（陷阱/护符/装备/协同）。拾取时这一层优先，
+    /// 否则前场随从高耸的判定体会把后场目标完全挡住。
+    /// </summary>
+    public const uint PickLayerBackrow = 1u << 1;
+
     private static void AttachPickArea(
         Node3D parent,
         CardDef? card,
@@ -1636,7 +1672,8 @@ public static class AcrylicActors
         Vector3 offset,
         int entityId = 0,
         PickTargetKind pickKind = PickTargetKind.BoardEntity,
-        int slotIndex = -1)
+        int slotIndex = -1,
+        bool backrow = false)
     {
         var area = new CardPickArea3D
         {
@@ -1645,6 +1682,8 @@ public static class AcrylicActors
             Kind = pickKind,
             SlotIndex = slotIndex,
             InputRayPickable = true,
+            CollisionLayer = backrow ? PickLayerBackrow : PickLayerFront,
+            CollisionMask = 0,
         };
         area.AddChild(new CollisionShape3D
         {

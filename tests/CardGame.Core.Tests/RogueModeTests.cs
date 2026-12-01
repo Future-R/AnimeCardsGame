@@ -490,7 +490,7 @@ public class RogueModeTests
         for (int f = 1; f <= 6; f++)
             Assert.Equal(2, kaibaRun.Floors[f].CandidateEnemyIds.Count);
 
-        // 开完开局角色包（由经济配置决定，当前为 5 包）→ 自动填好第 1 关合法 10 张卡组并进入 ChooseEnemy
+        // 开完开局角色包（由经济配置决定，当前为 5 包）→ 进入 ChooseEnemy，但不再自动填卡组
         for (int i = 0; i < Catalog.Value.Economy.InitialHeroPacks; i++)
         {
             var opened = ctrl.OpenNextPendingPack(joeyRun);
@@ -498,6 +498,10 @@ public class RogueModeTests
             ctrl.FinishCurrentPackReveal(joeyRun);
         }
         Assert.Equal(RunPhase.ChooseEnemy, joeyRun.Phase);
+        Assert.Empty(joeyRun.Decks[0].CardIds);
+        Assert.NotEmpty(ctrl.ValidateRogueDeck(joeyRun, joeyRun.Decks[0]));
+        // 玩家自己组牌（这里用一键补齐模拟玩家操作）
+        ctrl.AutoCompleteDeck(joeyRun, 0, floorOverride: 1);
         Assert.Empty(ctrl.ValidateRogueDeck(joeyRun, joeyRun.Decks[0]));
 
         // 3. 实战模拟第 1 关：用 RogueAiAgent 完整打一局，验证确定性与零异常
@@ -538,12 +542,12 @@ public class RogueModeTests
             ctrl.FinishCurrentPackReveal(joeyRun);
         }
 
-        // 进入中场牌店：5 单卡 + 3 卡包 + 3 神器
+        // 进入中场牌店：5 单卡 + 3 卡包（最左 5 折） + 2 神器
         Assert.Equal(RunPhase.Shop, joeyRun.Phase);
         Assert.NotNull(joeyRun.CurrentShop);
         Assert.Equal(5, joeyRun.CurrentShop!.Cards.Count);
         Assert.Equal(3, joeyRun.CurrentShop.Packs.Count);
-        Assert.Equal(3, joeyRun.CurrentShop.Relics.Count);
+        Assert.Equal(2, joeyRun.CurrentShop.Relics.Count);
 
         // 存档序列化/反序列化后完全保留状态
         string savedJson = RogueRunController.SerializeRun(joeyRun);

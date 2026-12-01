@@ -366,6 +366,8 @@ public sealed partial class CardInspectOverlay : CanvasLayer
                     {
                         onShortClick();
                         target.AcceptEvent();
+                        // 吞掉这次抬手会让所在 ScrollContainer 卡在拖拽滚动状态，补一发虚拟抬手收尾
+                        FlushStuckScrollDrag();
                     }
                 }
             }
@@ -389,6 +391,22 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             _backdrop.Visible = false;
             _backdrop.MouseFilter = MouseFilterEnum.Stop;
         }
+        FlushStuckScrollDrag();
+    }
+
+    /// <summary>
+    /// 打开/关闭遮罩往往伴随一次被吞掉的抬手，底层 ScrollContainer 会卡在拖拽滚动状态
+    /// （表现为锁定、回弹、跟着鼠标自己滚）。这里补发一次虚拟抬手让容器收尾。
+    /// </summary>
+    private void FlushStuckScrollDrag()
+    {
+        Callable.From(() =>
+        {
+            if (!IsInsideTree()) return;
+            var vp = GetViewport();
+            if (vp == null) return;
+            vp.PushInput(new InputEventScreenTouch { Index = 0, Position = vp.GetMousePosition(), Pressed = false });
+        }).CallDeferred();
     }
 
     public void ShowCard(CardDef card, GameState? state = null, GameEngine? engine = null, Entity? entity = null)
@@ -443,6 +461,7 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             _backdrop.MouseFilter = MouseFilterEnum.Stop;
             _cardSlot.MouseFilter = MouseFilterEnum.Stop;
         }
+        _backdropPressedToClose = false;
         _backdrop.Visible = true;
         LayoutInspection();
     }
@@ -480,14 +499,16 @@ public sealed partial class CardInspectOverlay : CanvasLayer
                 if (mb.Pressed)
                 {
                     _backdropPressedToClose = true;
+                    _backdrop.AcceptEvent();
                 }
                 else if (_backdropPressedToClose)
                 {
                     _backdropPressedToClose = false;
                     SoundManager.Play(this, SfxId.UiClick);
                     HideOverlay();
+                    _backdrop.AcceptEvent();
                 }
-                _backdrop.AcceptEvent();
+                // 没有配对的松手不要拦：它可能属于下方列表正在进行的拖拽滚动
             }
             else if (ev is InputEventScreenTouch or InputEventScreenDrag)
             {
@@ -565,7 +586,7 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         bool HasTrig(CardGame.Core.Effects.Trigger tr) => card.Effects.Any(e => e.Trigger.Contains(tr));
 
         if (card.IsFusion)
-            Add("Fusion", "融合", "存放在额外卡组；消耗法力与场上指定友方随从融合召唤，完整继承全部素材的攻击力、生命值、关键词与效果。", StudioMaterials.TeamACyan);
+            Add("Fusion", "融合", "场上的随从满足条件时，可以从额外牌组召唤，完整继承融合素材的攻击、生命、强化、效果。", StudioMaterials.TeamACyan);
         if (card.SpellKind == SpellKind.Trap)
             Add("Trap", "陷阱", "盖放到后援区，满足条件时自动触发。", StudioMaterials.TeamBMagenta);
         if (card.SpellKind == SpellKind.Amulet)
@@ -582,7 +603,9 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         if (HasTrig(CardGame.Core.Effects.Trigger.Battlecry) || allText.Contains("登场", StringComparison.Ordinal))
             Add("Battlecry", "登场", "从手牌或额外卡组进入战场时触发。", new Color("FBBF24"));
         if (HasTrig(CardGame.Core.Effects.Trigger.Deathrattle) || allText.Contains("亡语", StringComparison.Ordinal))
-            Add("Deathrattle", "亡语", "该随从从战场进入墓地时触发。", new Color("C084FC"));
+            Add("Deathrattle", "亡语", "该牌从战场进入墓地时触发。", new Color("C084FC"));
+        if (card.OnlyDiedByDamage || allText.Contains("只能被伤害消灭", StringComparison.Ordinal))
+            Add("OnlyDiedByDamage", "只能被伤害消灭", "效果消灭、牺牲等“消灭”对它无效，只有生命值降到 0 才会进入墓地。", new Color("FCA5A5"));
 
         if (HasKw(Keyword.Taunt) || allText.Contains("守护", StringComparison.Ordinal))
             Add("Taunt", "守护", "角色必须优先攻击具有守护的敌人。", StudioMaterials.PopYellow);

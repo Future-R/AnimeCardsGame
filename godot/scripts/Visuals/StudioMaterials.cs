@@ -592,6 +592,46 @@ void light() {{
         };
     }
 
+    private static Shader? _circularIconShader;
+
+    /// <summary>圆形裁切的图标材质：方形贴图四个角被裁掉，只保留内切圆（英雄技能徽章用）。</summary>
+    public static Material CreateCircularIconMaterial(Texture2D? art, Color background)
+    {
+        if (art == null) return CreateMatteResin(background, 0.4f);
+
+        _circularIconShader ??= new Shader
+        {
+            Code = @"
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_opaque;
+
+uniform sampler2D art_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec2 uv_scale = vec2(1.0, 1.0);
+uniform vec4 bg_color : source_color = vec4(0.04, 0.07, 0.12, 1.0);
+
+void fragment() {
+    vec2 c = UV - vec2(0.5);
+    if (length(c) > 0.5) discard;
+    ALBEDO = texture(art_tex, vec2(0.5) + c * uv_scale).rgb * 0.94;
+}
+",
+        };
+
+        float sx = 1f, sy = 1f;
+        if (art.GetHeight() > 0 && art.GetWidth() != art.GetHeight())
+        {
+            float aspect = (float)art.GetWidth() / art.GetHeight();
+            if (aspect > 1f) sx = 1f / aspect;
+            else sy = aspect;
+        }
+
+        var mat = new ShaderMaterial { Shader = _circularIconShader };
+        mat.SetShaderParameter("art_tex", art);
+        mat.SetShaderParameter("uv_scale", new Vector2(sx, sy));
+        mat.SetShaderParameter("bg_color", background);
+        return mat;
+    }
+
     public static Material CreateSquareArtMaterial(
         Texture2D? art,
         Color fallbackColor,

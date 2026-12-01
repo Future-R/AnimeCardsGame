@@ -73,6 +73,8 @@ public sealed class ShopPackOffer
     public int BasePrice { get; set; }
     public int FinalPrice { get; set; }
     public bool Sold { get; set; }
+    /// <summary>是否为限时 5 折的特价包（牌店最左侧那包）。</summary>
+    public bool HalfPrice { get; set; }
 }
 
 public sealed class ShopRelicOffer
@@ -88,6 +90,8 @@ public sealed class ShopState
     public int FloorAfter { get; set; }
     public int RefreshCount { get; set; }
     public int FreeRefreshesRemaining { get; set; }
+    /// <summary>本次牌店的活动折扣（减免百分比）：第一关打完后的牌店开业酬宾 8 折 = 20，仅作用于单卡与补充包，神器不打折。</summary>
+    public int SaleOffPct { get; set; }
     public List<ShopCardOffer> Cards { get; set; } = new();
     public List<ShopPackOffer> Packs { get; set; } = new();
     public List<ShopRelicOffer> Relics { get; set; } = new();
@@ -190,12 +194,8 @@ public sealed class RunState
         _ => 30,
     };
 
-    public static int GetHeroBaseHealth(int floor) => floor switch
-    {
-        <= 3 => 10,
-        <= 6 => 20,
-        _ => 30,
-    };
+    /// <summary>英雄基础生命：第 1 关 15 点，每关 +5（第 8 关 50）。牌组张数仍按 10/20/30 三档。</summary>
+    public static int GetHeroBaseHealth(int floor) => 15 + Math.Clamp(floor - 1, 0, 7) * 5;
 }
 
 /// <summary>元进度（跨局持久化到 user://meta.json）：解锁英雄、战绩统计与图鉴记录。</summary>

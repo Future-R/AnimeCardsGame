@@ -57,6 +57,7 @@ public partial class RogueScene : Control
     private string? _capturePath;
     private int _captureFrames = -1;
 
+
     private RogueRunController Ctrl => GameApp.Rogue;
     private RogueCatalog Cat => GameApp.RogueCatalog;
     private RunState? Run => GameApp.ActiveRogueRun;
@@ -85,6 +86,7 @@ public partial class RogueScene : Control
             _capturePath = envCap;
             _captureFrames = 12;
         }
+
     }
 
     public override void _Notification(int what)
@@ -238,11 +240,22 @@ public partial class RogueScene : Control
             if (rel == null) continue;
             var chip = new Button
             {
-                Text = $"✦ {rel.Name}",
+                Text = rel.Name,
                 TooltipText = $"{rel.Name}\n{rel.Description}",
                 FocusMode = FocusModeEnum.None,
                 CustomMinimumSize = new Vector2(0f, 38f),
+                ExpandIcon = true,
             };
+            var relIcon = AcrylicActors.LoadCardArt(rel.Icon);
+            if (relIcon != null)
+            {
+                chip.Icon = relIcon;
+                chip.AddThemeConstantOverride("icon_max_width", 22);
+            }
+            else
+            {
+                chip.Text = $"✦ {rel.Name}";
+            }
             chip.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
             chip.AddThemeFontSizeOverride("font_size", 16);
             chip.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
@@ -633,6 +646,10 @@ public partial class RogueScene : Control
         vbox.AddChild(row);
         _packCardsRevealHost = row;
 
+        // 一张一张揭示：彼此只隔 0.1s 起步（不等上一张翻完），单张翻开 0.2s；
+        // 史诗抖 0.4s 后翻，传说抖 0.9s 后翻（前 0.4s 与史诗同节奏）
+        float revealCursor = 0.12f;
+        float revealEnd = 0.12f;
         for (int i = 0; i < res.Pulls.Count; i++)
         {
             var pull = res.Pulls[i];
@@ -642,19 +659,70 @@ public partial class RogueScene : Control
             cardCol.AddThemeConstantOverride("separation", 8);
             row.AddChild(cardCol);
 
-            string? stamp = pull.ConvertedToDp ? $"+{pull.DustDp} DP"
-                : pull.WasGuaranteedRare ? "★ 保底稀有" : null;
+            var shakeHost = new Control { CustomMinimumSize = new Vector2(262f, 392f) };
+            cardCol.AddChild(shakeHost);
+            var fx = new Control { Size = new Vector2(262f, 392f) };
+            shakeHost.AddChild(fx);
+
+            // 稀有度光效：稀有淡蓝 / 史诗紫 / 传说橙（多层阴影叠加成辉光）
+            Color rarityCol = StudioMaterials.GetRarityColor(card.Rarity);
+            var glows = new List<Panel>();
+            if (card.Rarity != Rarity.Common)
+            {
+                bool topTier = card.Rarity is Rarity.Legendary or Rarity.Mythic;
+                bool epic = card.Rarity == Rarity.Epic;
+                int[] spreads = topTier ? new[] { 12, 26, 44 } : epic ? new[] { 10, 22 } : new[] { 8, 16 };
+                float[] alphas = topTier ? new[] { 0.58f, 0.36f, 0.20f }
+                    : epic ? new[] { 0.50f, 0.28f }
+                    : new[] { 0.34f, 0.18f };
+                for (int g = 0; g < spreads.Length; g++)
+                    glows.Add(MakePackGlow(rarityCol, spreads[g], spreads[g] + 4f, alphas[Math.Min(g, alphas.Length - 1)]));
+                for (int g = glows.Count - 1; g >= 0; g--)
+                {
+                    glows[g].Visible = false;
+                    fx.AddChild(glows[g]);
+                }
+            }
+
+            // 卡背保持中性色，避免翻开前就泄露稀有度
+            var back = new Panel { Position = Vector2.Zero, Size = new Vector2(262f, 392f) };
+            back.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(new Color("0C1424"), new Color("3B4A66"), 18, 0, 0));
+            var qMark = MakeHeavyLabel("?", 104, new Color("3B4A66"), HorizontalAlignment.Center);
+            qMark.SetAnchorsPreset(LayoutPreset.FullRect);
+            qMark.VerticalAlignment = VerticalAlignment.Center;
+            qMark.MouseFilter = MouseFilterEnum.Ignore;
+            back.AddChild(qMark);
+            fx.AddChild(back);
+
+            string? stamp = pull.ConvertedToDp ? $"+{pull.DustDp} DP" : null;
             var cardView = new StyledCard2D(card, Card2DPreset.PopupChoice, stampText: stamp, isSelectedHighlight: card.Rarity is Rarity.Legendary or Rarity.Epic or Rarity.Mythic)
             {
                 CustomMinimumSize = new Vector2(262f, 392f),
+                Position = Vector2.Zero,
+                Size = new Vector2(262f, 392f),
+                PivotOffset = new Vector2(131f, 196f),
+                Visible = false,
             };
             CardDef capCard = card;
             _inspectOverlay.BindCardControl(cardView, () => capCard, onShortClick: () => _inspectOverlay.ShowCard(capCard));
-            cardCol.AddChild(cardView);
+            fx.AddChild(cardView);
 
             int owned = Ctrl.GetOwnedCount(run, card.Id);
             string tag = pull.ConvertedToDp ? $"满编折算 +{pull.DustDp} DP" : $"收藏持有 ×{owned}";
-            cardCol.AddChild(MakeBadgeLabel(tag, new Color("161E31"), StudioMaterials.GetRarityColor(card.Rarity)));
+            var tagBadge = MakeBadgeLabel(tag, new Color("161E31"), StudioMaterials.GetRarityColor(card.Rarity));
+            tagBadge.Visible = false;
+            cardCol.AddChild(tagBadge);
+
+            float shakeDur = card.Rarity switch
+            {
+                Rarity.Legendary or Rarity.Mythic => 0.9f,
+                Rarity.Epic => 0.4f,
+                _ => 0f,
+            };
+
+            SchedulePackCardReveal(fx, glows, back, cardView, tagBadge, revealCursor, shakeDur, card.Rarity);
+            revealEnd = Math.Max(revealEnd, revealCursor + shakeDur + 0.20f);
+            revealCursor += 0.10f;
         }
 
         string btnTxt = run.PendingPackIds.Count > 0
@@ -668,6 +736,8 @@ public partial class RogueScene : Control
         var contBtn = MainMenu.MakePopActionBtn(btnTxt, StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 62f, fontSize: 25);
         contBtn.CustomMinimumSize = new Vector2(420f, 62f);
         contBtn.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        contBtn.Modulate = new Color(1f, 1f, 1f, 0f);
+        contBtn.MouseFilter = MouseFilterEnum.Ignore;
         contBtn.Pressed += () =>
         {
             SoundManager.Play(this, SfxId.UiClick);
@@ -686,6 +756,101 @@ public partial class RogueScene : Control
             RenderCurrentPhase();
         };
         vbox.AddChild(contBtn);
+
+        // 全部揭示完再放行「收下」按钮
+        var btnTw = contBtn.CreateTween();
+        btnTw.TweenInterval(revealEnd + 0.15f);
+        btnTw.TweenCallback(Callable.From(() =>
+        {
+            contBtn.MouseFilter = MouseFilterEnum.Stop;
+            var fade = contBtn.CreateTween();
+            fade.TweenProperty(contBtn, "modulate:a", 1f, 0.18f);
+        }));
+    }
+
+    /// <summary>开包稀有度辉光层：用 StyleBoxFlat 的外阴影模拟 bloom，越外层越大越淡。</summary>
+    private static Panel MakePackGlow(Color color, int shadowSize, float pad, float alpha)
+    {
+        var glow = new Panel
+        {
+            MouseFilter = MouseFilterEnum.Ignore,
+            Position = new Vector2(-pad, -pad),
+            Size = new Vector2(262f + pad * 2f, 392f + pad * 2f),
+            Modulate = new Color(1f, 1f, 1f, alpha),
+        };
+        glow.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(color.R, color.G, color.B, 0.04f),
+            ShadowColor = new Color(color.R, color.G, color.B, 0.65f),
+            ShadowSize = shadowSize,
+            CornerRadiusTopLeft = 26,
+            CornerRadiusTopRight = 26,
+            CornerRadiusBottomLeft = 26,
+            CornerRadiusBottomRight = 26,
+        });
+        return glow;
+    }
+
+    /// <summary>单张卡的揭示：抖动蓄势 → 翻开 → 光效脉动。startAt 为相对现在的延迟。</summary>
+    private void SchedulePackCardReveal(Control fx, List<Panel> glows, Panel back, StyledCard2D view, Control badge, float startAt, float shakeDur, Rarity rarity)
+    {
+        // 绑定到 fx：页面 ClearContent 释放节点时 tween 自动销毁，绝不留下孤儿 tween
+        var tw = fx.CreateTween();
+        tw.TweenInterval(startAt);
+
+        if (glows.Count > 0)
+        {
+            tw.TweenCallback(Callable.From(() =>
+            {
+                foreach (var g in glows) g.Visible = true;
+            }));
+        }
+
+        int steps = (int)(shakeDur / 0.03f);
+        for (int i = 0; i < steps; i++)
+        {
+            float t = (i + 1f) / steps;
+            float amp = 1.4f + 10f * t * t; // 振幅随时间平方增长，越抖越狠
+            var off = new Vector2(Mathf.Sin(i * 2.3f) * amp, Mathf.Cos(i * 3.1f) * amp * 0.55f);
+            tw.SetParallel(true);
+            tw.TweenProperty(fx, "position", off, 0.028f);
+            if (glows.Count > 0)
+                tw.TweenProperty(glows[0], "modulate:a", 0.25f + 0.75f * t, 0.05f);
+            tw.SetParallel(false);
+        }
+        if (steps > 0)
+            tw.TweenProperty(fx, "position", Vector2.Zero, 0.04f);
+
+        tw.TweenCallback(Callable.From(() =>
+        {
+            back.Visible = false;
+            view.Visible = true;
+            view.Scale = new Vector2(0.06f, 1f);
+            SoundManager.Play(this, rarity switch
+            {
+                Rarity.Legendary or Rarity.Mythic => SfxId.Victory,
+                Rarity.Epic => SfxId.SpellCast,
+                Rarity.Rare => SfxId.CardSelect,
+                _ => SfxId.CardSelect,
+            }, pitchScale: rarity switch
+            {
+                Rarity.Rare => 1.3f,
+                _ => 1f,
+            });
+        }));
+        tw.TweenProperty(view, "scale", Vector2.One, 0.20f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tw.TweenCallback(Callable.From(() =>
+        {
+            badge.Visible = true;
+            if (glows.Count > 0)
+            {
+                // 无限循环 tween 必须绑定在光效节点自身：否则节点被释放后 tween 仍在跑，
+                // 目标失效会让时长坍缩为 0，Godot 会在单帧内判定「Infinite loop」并卡死主线程。
+                var pulse = glows[0].CreateTween().SetLoops();
+                pulse.TweenProperty(glows[0], "modulate:a", 1f, 0.6f);
+                pulse.TweenProperty(glows[0], "modulate:a", 0.5f, 0.6f);
+            }
+        }));
     }
 
     // ======================== 3. 8 关地图与选敌页 ========================
@@ -912,6 +1077,7 @@ public partial class RogueScene : Control
         var editBtn = MainMenu.MakePopActionBtn("✏ 编辑卡组", StudioMaterials.TeamACyan, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 44f, fontSize: 18);
         editBtn.Pressed += OpenRogueDeckOverlay;
         dbRow.AddChild(editBtn);
+
     }
 
     // ======================== 4. 肉鸽 4 套共享收藏卡组构筑器 ========================
@@ -1254,6 +1420,15 @@ public partial class RogueScene : Control
             lv.AddChild(MakeBadgeLabel($"★ 神·强夺收入收藏：{stolenNames}", new Color("311026"), StudioMaterials.RarityMythic));
         }
 
+        // 选奖励前先摸清家底：直接从结算页进构筑（关闭后回到本页，奖励还没选定）
+        var deckPeekBtn = MainMenu.MakePopActionBtn("📚 查看 / 调整卡组", new Color("1E293B"), Colors.White, StudioMaterials.TeamACyan, height: 50f, fontSize: 20);
+        deckPeekBtn.Pressed += () =>
+        {
+            SoundManager.Play(this, SfxId.UiClick);
+            OpenRogueDeckOverlay();
+        };
+        lv.AddChild(deckPeekBtn);
+
         lv.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
 
         // 右侧：发现神话牌 / 发现神器
@@ -1320,7 +1495,7 @@ public partial class RogueScene : Control
 
                 var rc = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
                 rc.AddThemeConstantOverride("separation", 14);
-                rc.AddChild(MakeHeavyLabel("✦", 56, StudioMaterials.PopYellow, HorizontalAlignment.Center));
+                rc.AddChild(MakeRelicIcon(rel.Icon, 110f));
                 rc.AddChild(MakeHeavyLabel(rel.Name, 26, Colors.White, HorizontalAlignment.Center));
                 var desc = MakeBodyLabel(rel.Description, 18, new Color("E2E8F0"), HorizontalAlignment.Center, wrap: true);
                 desc.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -1366,6 +1541,8 @@ public partial class RogueScene : Control
         bannerRow.AddChild(MakeHeavyLabel("决斗者牌店", 28, StudioMaterials.PopYellow));
         if (hCfg.ShopDiscountPct > 0)
             bannerRow.AddChild(MakeBadgeLabel($"{(100 - hCfg.ShopDiscountPct) / 10} 折", new Color("2B2108"), StudioMaterials.PopYellow));
+        if (shop.SaleOffPct > 0)
+            bannerRow.AddChild(MakeBadgeLabel($"开业酬宾 {(100 - shop.SaleOffPct) / 10} 折", new Color("3B1020"), StudioMaterials.PopRed));
         bannerRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
 
         int refreshCost = Ctrl.GetShopRefreshCost(run);
@@ -1450,12 +1627,12 @@ public partial class RogueScene : Control
             cardShelf.AddChild(col);
         }
 
-        // 下方双栏：3 包补充包 + 至多 3 件未拥有神器
+        // 下方双栏：3 包补充包 + 至多 2 件未拥有神器
         var lowerRow = new HBoxContainer();
         lowerRow.AddThemeConstantOverride("separation", 16);
         bodyV.AddChild(lowerRow);
 
-        // 分区 2：3 包不重复补充包
+        // 分区 2：3 包不重复补充包（最左侧限时 5 折）
         var packsPanel = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         packsPanel.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(new Color("131A2B"), StudioMaterials.TeamACyan, 16, 16, 12));
         lowerRow.AddChild(packsPanel);
@@ -1499,14 +1676,28 @@ public partial class RogueScene : Control
             info.AddThemeConstantOverride("separation", 6);
             prow.AddChild(info);
             info.AddChild(MakeHeavyLabel(pDef.Name, 21, Colors.White, HorizontalAlignment.Left, wrap: true));
+            // 牌店售卖的包不再重复标注“牌店包”；只有角色包/敌人包这类区分信息才展示
             string kindZh = pDef.Kind switch
             {
-                BoosterPackKind.Character => "角色包",
-                BoosterPackKind.Enemy => "敌人包",
-                _ => "牌店包",
+                BoosterPackKind.Character => " · 角色包",
+                BoosterPackKind.Enemy => " · 敌人包",
+                _ => "",
             };
-            info.AddChild(MakeBodyLabel($"{pDef.CardsPerPack} 张 / 包 · {kindZh}", 15, new Color("94A3B8")));
-            info.AddChild(MakeBodyLabel("点击卡包查看卡池", 13, StudioMaterials.TeamACyan));
+            info.AddChild(MakeBodyLabel($"{pDef.CardsPerPack} 张 / 包{kindZh}", 15, new Color("94A3B8")));
+            if (offer.HalfPrice && !offer.Sold)
+            {
+                var halfBadge = MakeBadgeLabel("限时 5 折", new Color("3B1020"), StudioMaterials.PopRed);
+                var badgeRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
+                badgeRow.AddChild(halfBadge);
+                info.AddChild(badgeRow);
+            }
+            else if (shop.SaleOffPct > 0 && !offer.Sold && offer.FinalPrice < offer.BasePrice)
+            {
+                var saleBadge = MakeBadgeLabel($"{(100 - shop.SaleOffPct) / 10} 折", new Color("3B1020"), StudioMaterials.PopRed);
+                var badgeRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
+                badgeRow.AddChild(saleBadge);
+                info.AddChild(badgeRow);
+            }
             info.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
 
             bool afford = !offer.Sold && run.DuelPoints >= offer.FinalPrice;
@@ -1548,7 +1739,7 @@ public partial class RogueScene : Control
 
         if (shop.Relics.Count == 0)
         {
-            rv.AddChild(MakeBodyLabel("你已集齐全部 12 件神器！", 18, StudioMaterials.PopGreen, HorizontalAlignment.Center));
+            rv.AddChild(MakeBodyLabel("你已集齐全部神器！", 18, StudioMaterials.PopGreen, HorizontalAlignment.Center));
         }
         else
         {
@@ -1563,7 +1754,7 @@ public partial class RogueScene : Control
                 var rc = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
                 rc.AddThemeConstantOverride("separation", 8);
 
-                rc.AddChild(MakeHeavyLabel("✦", 36, StudioMaterials.PopYellow, HorizontalAlignment.Center));
+                rc.AddChild(MakeRelicIcon(rDef.Icon, 96f));
                 rc.AddChild(MakeHeavyLabel(rDef.Name, 19, Colors.White, HorizontalAlignment.Center));
                 var rDesc = MakeBodyLabel(rDef.Description, 15, new Color("CBD5E1"), HorizontalAlignment.Center, wrap: true);
                 rDesc.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -2217,5 +2408,22 @@ public partial class RogueScene : Control
         l.AddThemeColorOverride("font_color", fg);
         l.AddThemeStyleboxOverride("normal", MakeDarkPanelStyle(bg, fg with { A = 0.65f }, 10, 12, 5));
         return l;
+    }
+
+    /// <summary>神器图标：优先用 relics.json 里的 icon（res://assets/relics/*.webp），缺图时退回 ✦ 字符。</summary>
+    private static Control MakeRelicIcon(string iconPath, float size)
+    {
+        var tex = AcrylicActors.LoadCardArt(iconPath);
+        if (tex == null)
+            return MakeHeavyLabel("✦", (int)(size * 0.55f), StudioMaterials.PopYellow, HorizontalAlignment.Center);
+
+        return new TextureRect
+        {
+            Texture = tex,
+            CustomMinimumSize = new Vector2(size, size),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+        };
     }
 }

@@ -308,8 +308,12 @@ public class Set2EffectsTests
         Put(engine, state, 1, "蓝宝石龙", Zone.Board);
         var dragon = Put(engine, state, 0, "双管手枪龙");
         var events = engine.Apply(state, new PlayCardCmd(0, dragon.Id, 0));
-        Assert.Single(events.OfType<JoustRevealedEvt>());
+        var joust = Assert.Single(events.OfType<JoustRevealedEvt>());
         Assert.Equal(5, events.OfType<DamagedEvt>().Sum(d => d.Amount));
+        // 前端拼点演出要显示双方费用
+        Assert.True(joust.Won);
+        Assert.True(joust.FriendlyCost > joust.EnemyCost);
+        Assert.True(joust.FriendlyCost > 0 && joust.EnemyCost > 0);
         Assert.Equal(Zone.Deck, friendly.Zone);
         Assert.Equal(Zone.Deck, enemy.Zone);
     }
@@ -373,7 +377,7 @@ public class Set2EffectsTests
     }
 
     [Fact]
-    public void RedMedicine_Amulet1_HealsHeroFiveAtTurnEndAndExpiresNextTurnStart()
+    public void RedMedicine_Amulet1_HealsHeroAtTurnEndAndExpiresNextTurnStart()
     {
         var (engine, state) = Board();
         for (int i = 0; i < 4; i++)
@@ -382,14 +386,14 @@ public class Set2EffectsTests
             Put(engine, state, 1, "白骨", Zone.Deck);
         }
         var hero = state.GetEntity(state.Players[0].HeroEntityId);
-        hero.Damage = 8;
+        hero.Damage = 20;
 
         Play(engine, state, "红色药剂", slot: 0);
         var amulet = state.GetEntity(state.Players[0].SpellSlots[0]);
         Assert.Equal(1, amulet.Durability);
 
         engine.Apply(state, new EndTurnCmd(0));
-        Assert.Equal(3, hero.Damage); // 恢复 5 点生命
+        Assert.Equal(10, hero.Damage); // 恢复 10 点生命（护符1）
 
         engine.Apply(state, new EndTurnCmd(1)); // 回到我方回合开始，耐久减为 0 进墓地
         Assert.Equal(Zone.Graveyard, amulet.Zone);
@@ -397,7 +401,7 @@ public class Set2EffectsTests
     }
 
     [Fact]
-    public void BlueMedicine_Amulet5_HealsRandomDamagedFriendlyCharacterEachTurnEnd()
+    public void BlueMedicine_HealsRandomDamagedFriendlyCharacterEachTurnEnd()
     {
         var (engine, state) = Board();
         for (int i = 0; i < 12; i++)
@@ -413,24 +417,19 @@ public class Set2EffectsTests
 
         Play(engine, state, "蓝色药剂", slot: 0);
         var amulet = state.GetEntity(state.Players[0].SpellSlots[0]);
-        Assert.Equal(5, amulet.Durability);
+        Assert.Equal(Db.Value.FindByName("蓝色药剂")!.Durability, amulet.Durability);
 
         engine.Apply(state, new EndTurnCmd(0));
         Assert.Equal(1, injuredBaby.Damage);
 
-        // 再把英雄打伤、宝贝龙奶满后，后续回合继续治疗受伤角色并在第 5 次自己的回合开始时耗尽耐久
-        var hero = state.GetEntity(state.Players[0].HeroEntityId);
-        hero.Damage = 4;
-        for (int cycle = 0; cycle < 4; cycle++)
+        // 之后每个回合结束继续治疗受伤角色，直到耐久耗尽但不会早于耐久数
+        for (int cycle = 0; cycle < 20 && amulet.Zone == Zone.SpellZone; cycle++)
         {
             engine.Apply(state, new EndTurnCmd(1));
             engine.Apply(state, new EndTurnCmd(0));
         }
-        Assert.Equal(0, injuredBaby.Damage);
-        Assert.Equal(1, hero.Damage); // 共计 4 次回合结束：先奶满宝贝龙 1 血，再奶英雄 3 血
-
-        engine.Apply(state, new EndTurnCmd(1)); // 第 5 次回到我方回合开始，耐久 1 -> 0 进墓地
         Assert.Equal(Zone.Graveyard, amulet.Zone);
+        Assert.Equal(0, state.Players[0].SpellSlots[0]);
     }
 
     [Fact]

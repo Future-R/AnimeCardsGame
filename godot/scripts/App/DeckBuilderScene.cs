@@ -32,6 +32,8 @@ public partial class DeckBuilderScene : Control
     private Label _detailTitle = null!;
     private Label _detailText = null!;
     private CardInspectOverlay _inspectOverlay = null!;
+    private ScrollContainer? _collectionScroll;
+    private ScrollContainer? _deckScroll;
 
     private readonly List<(string Key, Button Btn)> _filterBtns = new();
     private string? _capturePath;
@@ -201,6 +203,7 @@ public partial class DeckBuilderScene : Control
 
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         leftCol.AddChild(scroll);
+        _collectionScroll = scroll;
 
         _cardGrid = new GridContainer { Columns = 5, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _cardGrid.AddThemeConstantOverride("h_separation", 14);
@@ -269,6 +272,7 @@ public partial class DeckBuilderScene : Control
 
         var deckScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         rightCol.AddChild(deckScroll);
+        _deckScroll = deckScroll;
 
         _deckListBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _deckListBox.AddThemeConstantOverride("separation", 6);
@@ -330,6 +334,8 @@ public partial class DeckBuilderScene : Control
 
     private void RefreshCollectionGrid()
     {
+        int keepScroll = _collectionScroll?.ScrollVertical ?? 0;
+
         foreach (var (key, btn) in _filterBtns)
         {
             bool active = key == _activeFilter;
@@ -346,7 +352,7 @@ public partial class DeckBuilderScene : Control
             btn.AddThemeStyleboxOverride("hover", st);
             btn.AddThemeStyleboxOverride("pressed", st);
         }
-        foreach (var child in _cardGrid.GetChildren()) child.QueueFree();
+        ClearNodesImmediate(_cardGrid);
 
         var counts = _working.CardIds.Concat(_working.ExtraCardIds).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         var cards = GameApp.Db.All
@@ -358,6 +364,28 @@ public partial class DeckBuilderScene : Control
         {
             counts.TryGetValue(card.Id, out int inDeck);
             _cardGrid.AddChild(CreatePopCardTile(card, inDeck));
+        }
+
+        RestoreScrollLater(_collectionScroll, keepScroll);
+    }
+
+    /// <summary>延后一帧还原滚动位置：重建列表后 ScrollContainer 会按新内容重排并夹取滚动值。</summary>
+    private static void RestoreScrollLater(ScrollContainer? sc, int value)
+    {
+        if (sc == null) return;
+        Callable.From(() =>
+        {
+            if (GodotObject.IsInstanceValid(sc)) sc.ScrollVertical = value;
+        }).CallDeferred();
+    }
+
+    /// <summary>立即摘除并释放子节点，避免延迟删除造成新旧内容共存一帧。</summary>
+    private static void ClearNodesImmediate(Node parent)
+    {
+        foreach (var child in parent.GetChildren())
+        {
+            parent.RemoveChild(child);
+            child.QueueFree();
         }
     }
 
@@ -378,7 +406,8 @@ public partial class DeckBuilderScene : Control
 
     private void RefreshDeckList()
     {
-        foreach (var child in _deckListBox.GetChildren()) child.QueueFree();
+        int keepScroll = _deckScroll?.ScrollVertical ?? 0;
+        ClearNodesImmediate(_deckListBox);
 
         var hero = GameApp.Db.GetHero(_working.HeroId);
         _deckSlotBtn.Text = $"{_working.Name}  ▸";
@@ -425,6 +454,8 @@ public partial class DeckBuilderScene : Control
             });
             _deckListBox.AddChild(rowBtn);
         }
+
+        RestoreScrollLater(_deckScroll, keepScroll);
     }
 
     private void TryAddCard(CardDef card)

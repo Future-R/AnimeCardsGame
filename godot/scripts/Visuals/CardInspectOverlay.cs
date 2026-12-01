@@ -365,8 +365,8 @@ public sealed partial class CardInspectOverlay : CanvasLayer
                     if (stationary && onShortClick != null && new Rect2(Vector2.Zero, target.Size).HasPoint(mb.Position))
                     {
                         onShortClick();
-                        target.AcceptEvent();
-                        // 吞掉这次抬手会让所在 ScrollContainer 卡在拖拽滚动状态，补一发虚拟抬手收尾
+                        // 故意不 AcceptEvent：绑定的卡砖/行按钮都没有自己的 Pressed，
+                        // 让抬手继续冒泡给外层 ScrollContainer，它才能正常结束拖拽滚动。
                         FlushStuckScrollDrag();
                     }
                 }
@@ -405,7 +405,9 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             if (!IsInsideTree()) return;
             var vp = GetViewport();
             if (vp == null) return;
-            vp.PushInput(new InputEventScreenTouch { Index = 0, Position = vp.GetMousePosition(), Pressed = false });
+            var pos = vp.GetMousePosition();
+            vp.PushInput(new InputEventScreenTouch { Index = 0, Position = pos, Pressed = false });
+            vp.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = pos, GlobalPosition = pos });
         }).CallDeferred();
     }
 

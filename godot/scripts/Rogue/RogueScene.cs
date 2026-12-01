@@ -40,6 +40,7 @@ public partial class RogueScene : Control
     private Label? _packTitleLbl;
     private Label? _packSubLbl;
     private bool _packDragActive;
+
     private Vector2 _packDragStart;
 
     // 肉鸽 4 卡组编辑器内部状态
@@ -49,6 +50,8 @@ public partial class RogueScene : Control
     private string _editSearch = "";
     private VBoxContainer? _editDeckListBox;
     private GridContainer? _editPoolGrid;
+    private ScrollContainer? _editPoolScroll;
+    private ScrollContainer? _editDeckScroll;
     private Label? _editDeckStatusLbl;
     private HBoxContainer? _editSlotTabsRow;
     private ManaCurveChart2D? _editManaCurve;
@@ -1188,6 +1191,7 @@ public partial class RogueScene : Control
 
         var poolScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         leftCol.AddChild(poolScroll);
+        _editPoolScroll = poolScroll;
 
         _editPoolGrid = new GridContainer { Columns = 5, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _editPoolGrid.AddThemeConstantOverride("h_separation", 12);
@@ -1224,6 +1228,7 @@ public partial class RogueScene : Control
 
         var deckScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         rightV.AddChild(deckScroll);
+        _editDeckScroll = deckScroll;
         _editDeckListBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _editDeckListBox.AddThemeConstantOverride("separation", 6);
         deckScroll.AddChild(_editDeckListBox);
@@ -1233,12 +1238,16 @@ public partial class RogueScene : Control
 
     private void RefreshRogueDeckOverlayData()
     {
+        // 重建列表会重置 ScrollContainer，先记下当前滚动位置，重建完再还原（否则加减一张牌就跳回顶部/旧位置）
+        int keepPoolScroll = _editPoolScroll?.ScrollVertical ?? 0;
+        int keepDeckScroll = _editDeckScroll?.ScrollVertical ?? 0;
+
         var run = Run!;
         var deck = run.Decks[_editDeckIdx];
         int reqSz = RunState.GetRequiredDeckSize(run.CurrentFloor);
 
         // 更新顶部 4 套槽位标签
-        foreach (var ch in _editSlotTabsRow!.GetChildren()) ch.QueueFree();
+        ClearNodesImmediate(_editSlotTabsRow!);
         for (int i = 0; i < run.Decks.Count; i++)
         {
             int idx = i;
@@ -1251,7 +1260,7 @@ public partial class RogueScene : Control
                 active ? StudioMaterials.InkBlack : new Color("475569"),
                 height: 46f, fontSize: 18);
             btn.Pressed += () => { _editDeckIdx = idx; RefreshRogueDeckOverlayData(); };
-            _editSlotTabsRow.AddChild(btn);
+            _editSlotTabsRow!.AddChild(btn);
         }
 
         // 状态与扩容提示
@@ -1264,7 +1273,7 @@ public partial class RogueScene : Control
         _editManaCurve?.SetCosts(deck.CardIds.Select(id => GameApp.Db.Get(id).Cost));
 
         // 刷新收藏网格
-        foreach (var ch in _editPoolGrid!.GetChildren()) ch.QueueFree();
+        ClearNodesImmediate(_editPoolGrid!);
         var inDeckCounts = deck.CardIds.Concat(deck.ExtraCardIds).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
 
         var ownedCards = run.Collection
@@ -1307,11 +1316,11 @@ public partial class RogueScene : Control
 
             var subLbl = MakeBodyLabel($"持有 {owned} · 已放 {used}/{maxAllowed}", 13, used > 0 ? StudioMaterials.PopYellow : new Color("94A3B8"), HorizontalAlignment.Center);
             tileWrap.AddChild(subLbl);
-            _editPoolGrid.AddChild(tileWrap);
+            _editPoolGrid!.AddChild(tileWrap);
         }
 
         // 刷新右侧当前卡组清单
-        foreach (var ch in _editDeckListBox!.GetChildren()) ch.QueueFree();
+        ClearNodesImmediate(_editDeckListBox!);
         var listIds = _editExtraTab ? deck.ExtraCardIds : deck.CardIds;
         var grouped = listIds.GroupBy(id => id, StringComparer.Ordinal)
             .Select(g => (Card: GameApp.Db.Get(g.Key), Count: g.Count()))
@@ -1341,7 +1350,26 @@ public partial class RogueScene : Control
                 if (idx >= 0) targetList.RemoveAt(idx);
                 RefreshRogueDeckOverlayData();
             });
-            _editDeckListBox.AddChild(rowBtn);
+            _editDeckListBox!.AddChild(rowBtn);
+        }
+
+        // 重建后还原滚动位置（延后一帧，等容器按新内容重排完成）
+        Callable.From(() =>
+        {
+            if (_editPoolScroll != null && GodotObject.IsInstanceValid(_editPoolScroll))
+                _editPoolScroll.ScrollVertical = keepPoolScroll;
+            if (_editDeckScroll != null && GodotObject.IsInstanceValid(_editDeckScroll))
+                _editDeckScroll.ScrollVertical = keepDeckScroll;
+        }).CallDeferred();
+    }
+
+    /// <summary>立即摘除并释放子节点：避免 QueueFree 延迟删除造成的「新旧内容同时存在」一帧抖动。</summary>
+    private static void ClearNodesImmediate(Node parent)
+    {
+        foreach (var child in parent.GetChildren())
+        {
+            parent.RemoveChild(child);
+            child.QueueFree();
         }
     }
 

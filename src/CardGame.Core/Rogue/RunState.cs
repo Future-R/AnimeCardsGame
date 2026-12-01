@@ -157,6 +157,12 @@ public sealed class RunState
     public int TotalDpEarned { get; set; }
     public int BattlesWon { get; set; }
 
+    /// <summary>冒险技能带来的永久生命上限加成（如杏子「神圣庇护」），每场决斗开始时叠加。</summary>
+    public int HeroHealthBonus { get; set; }
+
+    /// <summary>「神圣庇护」最近一次已结算的场次序号（防止同一场重复进入战斗时重复加成）。</summary>
+    public int HolySanctuaryAppliedIndex { get; set; }
+
     /// <summary>玩家当前拥有的卡牌收藏（CardId → 持有张数）。</summary>
     public Dictionary<string, int> Collection { get; set; } = new(StringComparer.Ordinal);
     public List<string> OwnedRelicIds { get; set; } = new();
@@ -199,7 +205,7 @@ public sealed class RogueMetaProgress
     public int TotalVictories { get; set; }
     public int HighestFloorReached { get; set; }
     public int TotalDpLifetime { get; set; }
-    public List<string> UnlockedHeroIds { get; set; } = new() { "H-KAIBA", "H-YUGI", "H-JOEY" };
+    public List<string> UnlockedHeroIds { get; set; } = new() { "H-KAIBA", "H-YUGI", "H-JOEY", "H-ANZU" };
     public List<string> DiscoveredRelicIds { get; set; } = new();
     public List<string> DiscoveredMythicIds { get; set; } = new();
     public List<string> ClearedHeroIds { get; set; } = new();

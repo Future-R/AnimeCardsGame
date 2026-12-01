@@ -702,6 +702,7 @@ function rgUpdateArtPreview(imgId, path) {
 function rgEnsureHeroConfigs() {
   rgHeroConfigs = rgHeroConfigs || [];
   for (const h of wbHeroes) {
+    if (h.selectable === false) continue; // 衍生物英雄（如凯露）不作为出战英雄，无需冒险技能
     if (!rgHeroConfigs.some(c => c.heroId === h.id)) {
       const starter = rgPacks.find(p => p.kind === 'Character') || rgPacks[0];
       rgHeroConfigs.push({
@@ -733,7 +734,7 @@ function rgRenderHeroList() {
       <img class="card-thumb" src="${rgArtUrl(h.art)}" onerror="this.style.opacity=0.2" />
       <div class="card-meta">
         <div class="card-meta-top"><span>${h.name}</span></div>
-        <div class="card-meta-sub">${h.id} · ${cfg.adventureSkillName || '无冒险技能'}</div>
+        <div class="card-meta-sub">${h.id} · ${cfg.adventureSkillName || '无冒险技能'}${h.selectable === false ? ' · 衍生物英雄' : ''}</div>
       </div>`;
     box.appendChild(item);
   });
@@ -748,6 +749,7 @@ function rgLoadHeroForm() {
   document.getElementById('rgHeroId').value = h.id;
   document.getElementById('rgHeroName').value = h.name || '';
   document.getElementById('rgHeroHealth').value = h.health ?? 30;
+  document.getElementById('rgHeroSelectable').checked = h.selectable !== false;
   rgFillArtSelect('rgHeroArtSelect', h.art || '');
   rgUpdateArtPreview('rgHeroArtPreview', h.art || '');
   document.getElementById('rgHeroPowerName').value = h.heroPower.name || '';
@@ -778,6 +780,7 @@ function rgSyncHeroForm() {
   const cfg = rgHeroConfigs.find(c => c.heroId === h.id);
   h.name = document.getElementById('rgHeroName').value.trim();
   h.health = parseInt(document.getElementById('rgHeroHealth').value || '30', 10);
+  h.selectable = document.getElementById('rgHeroSelectable').checked;
   h.art = document.getElementById('rgHeroArtSelect').value;
   h.heroPower = h.heroPower || {};
   h.heroPower.name = document.getElementById('rgHeroPowerName').value.trim();

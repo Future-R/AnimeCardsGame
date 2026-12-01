@@ -198,6 +198,46 @@ public sealed class GameEngine
                 engine.DrawOneCard(state, players[i], initEvts);
         }
 
+        // 神器「陷阱大师」：决斗开始时（决定先后手后、起手换牌前）发现一个陷阱并设置
+        bool trapDiscoverTaken = false;
+        for (int i = 0; i < players.Length; i++)
+        {
+            var p = players[i];
+            if (!engine.HasRelic(state, p.Seat, RelicEffectKind.TrapMaster)) continue;
+
+            var trapIds = new List<string>();
+            for (int ci = 0; ci < db.All.Count; ci++)
+            {
+                var c = db.All[ci];
+                if (c.Collectible && c.Type == CardType.Spell && c.SpellKind == SpellKind.Trap) trapIds.Add(c.Id);
+            }
+            if (trapIds.Count == 0) continue;
+            state.Rng.Shuffle(trapIds);
+
+            if (!trapDiscoverTaken)
+            {
+                trapDiscoverTaken = true;
+                if (trapIds.Count > 3) trapIds.RemoveRange(3, trapIds.Count - 3);
+                state.PendingChoice = new PendingChoice
+                {
+                    Kind = ChoiceKind.Discover,
+                    Seat = p.Seat,
+                    SourceEntityId = p.HeroEntityId,
+                    SourceCardId = "R-14",
+                    DiscoverAction = DiscoverThen.SetTrap,
+                    DiscoverDefinition = new ActionDef { Op = ActionOp.Discover, Then = DiscoverThen.SetTrap },
+                    OptionCardIds = trapIds,
+                };
+            }
+            else
+            {
+                // 多人同持「陷阱大师」时，其余座位直接随机设置一张陷阱（开局只保留一个待选槽）
+                var autoTrap = engine.CreateCardEntity(state, engine.GetCardDef(trapIds[0]), p.Seat, Zone.SpellZone);
+                if (engine.Effects.PlaceTrapIntoSlot(state, p, autoTrap, initEvts))
+                    autoTrap.PlacedTurnNumber = -1;
+            }
+        }
+
         state.Phase = GamePhase.Mulligan;
         state.CurrentTeam = state.FirstTeam;
         return state;
@@ -774,6 +814,15 @@ public sealed class GameEngine
 
         if (cmd is ConcedeCmd) return null;
 
+        // 待处理选择优先于起手换牌（如「陷阱大师」在换牌前发现陷阱）
+        if (state.PendingChoice != null)
+        {
+            if (cmd is not ChooseCmd ch) return "当前有待处理的选择";
+            if (ch.Seat != state.PendingChoice.Seat) return "不是需要做出选择的玩家";
+            if (ch.OptionIndex < 0 || ch.OptionIndex >= state.PendingChoice.OptionCount) return "无效选项索引";
+            return null;
+        }
+
         if (state.Phase == GamePhase.Mulligan)
         {
             if (cmd is not MulliganCmd m) return "当前处于起手换牌阶段";
@@ -784,14 +833,6 @@ public sealed class GameEngine
                 if (!seen.Add(id)) return "重复选择同一张手牌";
                 if (!p.Hand.Contains(id)) return "换牌目标不在手牌中";
             }
-            return null;
-        }
-
-        if (state.PendingChoice != null)
-        {
-            if (cmd is not ChooseCmd ch) return "当前有待处理的选择";
-            if (ch.Seat != state.PendingChoice.Seat) return "不是需要做出选择的玩家";
-            if (ch.OptionIndex < 0 || ch.OptionIndex >= state.PendingChoice.OptionCount) return "无效选项索引";
             return null;
         }
 
@@ -952,6 +993,7 @@ public sealed class GameEngine
         if (isHero && attacker.Id != p.HeroEntityId) return "无效的英雄攻击者";
 
         if (attacker.IsFrozen) return "被冻结的角色不能攻击";
+        if (HasKeyword(state, attacker, KeywordFlags.CannotAttack)) return "该角色无法攻击";
         if (GetAttack(state, attacker) <= 0)
             return isHero ? "英雄没有可攻击的装备" : "攻击力为 0 不能攻击";
 
@@ -1113,9 +1155,9 @@ public sealed class GameEngine
     {
         if (!p.Hand.Contains(cmd.EntityId)) return "该牌不在手牌中";
         var ent = state.GetEntity(cmd.EntityId);
-        if (!HasKeyword(state, ent, KeywordFlags.Tradeable)) return "该牌不可交易";
-        if (p.Mana < state.Config.TradeCost) return "法力不足以交易";
-        if (p.Deck.Count == 0) return "牌库为空时不能交易";
+        if (!HasKeyword(state, ent, KeywordFlags.Tradeable)) return "该牌无法重铸";
+        if (p.Mana < state.Config.TradeCost) return "法力不足以重铸";
+        if (p.Deck.Count == 0) return "牌库为空时不能重铸";
         return null;
     }
 
@@ -1243,12 +1285,7 @@ public sealed class GameEngine
         var p = state.Players[seat];
         if (!p.IsAlive) return list;
 
-        if (state.Phase == GamePhase.Mulligan)
-        {
-            if (!p.MulliganDone) list.Add(new MulliganCmd(seat));
-            return list;
-        }
-
+        // 待处理选择优先于起手换牌（如「陷阱大师」在换牌前发现陷阱）
         if (state.PendingChoice != null)
         {
             if (state.PendingChoice.Seat == seat)
@@ -1256,6 +1293,12 @@ public sealed class GameEngine
                 int optCount = state.PendingChoice.OptionCount;
                 for (int i = 0; i < optCount; i++) list.Add(new ChooseCmd(seat, i));
             }
+            return list;
+        }
+
+        if (state.Phase == GamePhase.Mulligan)
+        {
+            if (!p.MulliganDone) list.Add(new MulliganCmd(seat));
             return list;
         }
 
@@ -1762,6 +1805,27 @@ public sealed class GameEngine
             ApplyZoneTransitionRule(state, ent, Zone.Hand, Zone.Board);
             EffectExecutor.PlaceMinionIntoSlot(state, p, ent, cmd.SlotIndex, events);
             Effects.OnMinionSummoned(state, ent, events);
+
+            // 神器「狂野凶猛的大自然」：使用野兽牌时抽一张牌，若抽到野兽，那张牌获得 +2/+2
+            if (def.HasTribe("Beast") && HasRelic(state, p.Seat, RelicEffectKind.WildNature))
+            {
+                events.Add(new RelicTriggeredEvt(p.Seat, "R-15"));
+                if (DrawOneCard(state, p, events) is { } drawnId)
+                {
+                    var drawnEnt = state.GetEntity(drawnId);
+                    if (GetCardDef(drawnEnt.CardId).HasTribe("Beast"))
+                    {
+                        drawnEnt.Enchantments.Add(new Enchantment
+                        {
+                            Id = state.NextEnchantmentId++,
+                            SourceCardId = "R-15",
+                            AtkDelta = 2,
+                            HpDelta = 2,
+                        });
+                        events.Add(new BuffedEvt(drawnEnt.Id, 2, 2));
+                    }
+                }
+            }
 
             // 登场 / 抉择 / 爆裂依次入队
             var minionEffects = GetEffects(state, ent);

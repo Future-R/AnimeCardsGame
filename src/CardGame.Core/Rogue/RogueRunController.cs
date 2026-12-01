@@ -504,7 +504,21 @@ public sealed class RogueRunController
         run.Phase = RunPhase.InBattle;
         SaveRng(run, rng);
 
-        int playerBaseHp = RunState.GetHeroBaseHealth(run.CurrentFloor);
+        // 冒险技能「神圣庇护」：奇数场次决斗开始前，生命上限永久 +N
+        var sanctuarySkill = Catalog.TryGetHeroConfig(run.HeroId);
+        if (sanctuarySkill is { SkillKind: AdventureSkillKind.HolySanctuary }
+            && run.BattleIndexCounter % 2 == 1
+            && run.HolySanctuaryAppliedIndex != run.BattleIndexCounter)
+        {
+            int step = Math.Max(0, sanctuarySkill.HolySanctuaryHp);
+            if (step > 0)
+            {
+                run.HeroHealthBonus += step;
+                run.HolySanctuaryAppliedIndex = run.BattleIndexCounter;
+            }
+        }
+
+        int playerBaseHp = RunState.GetHeroBaseHealth(run.CurrentFloor) + Math.Max(0, run.HeroHealthBonus);
         var cfg = new RulesConfig
         {
             HeroHealth = playerBaseHp,

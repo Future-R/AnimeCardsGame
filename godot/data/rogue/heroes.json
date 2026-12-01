@@ -1,5 +1,20 @@
 [
   {
+    "heroId": "H-ANZU",
+    "adventureSkillName": "神圣庇护",
+    "adventureSkillDesc": "奇数场次决斗开始前，生命上限永久 +5。",
+    "skillKind": "HolySanctuary",
+    "starterPackId": "PACK-HERO-ANZU",
+    "startingDpBonus": 0,
+    "extraStartingPacks": 0,
+    "shopDiscountPct": 0,
+    "freeShopRefreshes": 0,
+    "rewardDiscoverBonus": 0,
+    "extraEnemyPacksOnWin": 0,
+    "holySanctuaryHp": 5,
+    "unlockedByDefault": true
+  },
+  {
     "heroId": "H-JOEY",
     "adventureSkillName": "决斗者战利品",
     "adventureSkillDesc": "打败敌人后，多开一包敌人包。",
@@ -11,6 +26,7 @@
     "freeShopRefreshes": 0,
     "rewardDiscoverBonus": 0,
     "extraEnemyPacksOnWin": 1,
+    "holySanctuaryHp": 5,
     "unlockedByDefault": true
   },
   {
@@ -25,6 +41,7 @@
     "freeShopRefreshes": 0,
     "rewardDiscoverBonus": 0,
     "extraEnemyPacksOnWin": 0,
+    "holySanctuaryHp": 5,
     "unlockedByDefault": true
   },
   {
@@ -39,6 +56,7 @@
     "freeShopRefreshes": 1,
     "rewardDiscoverBonus": 1,
     "extraEnemyPacksOnWin": 0,
+    "holySanctuaryHp": 5,
     "unlockedByDefault": true
   }
 ]

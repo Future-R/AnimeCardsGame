@@ -15,6 +15,8 @@ public enum Trigger
     TrapFriendlyMinionDestroyedByEnemy, OnHealedSelf, OnCardAddedToHand,
     /// <summary>任意随从（双方）获得治疗时。</summary>
     OnAnyMinionHealed,
+    /// <summary>己方随从受到溢出的治疗时（治疗量超过缺失生命；满血被治疗也算全额溢出）。</summary>
+    OnFriendlyMinionOverhealed,
     /// <summary>任意一方进行融合召唤时。</summary>
     OnFusionSummon,
     /// <summary>任意一方回合结束时（护符类，例如危险机器6型）。</summary>
@@ -38,7 +40,7 @@ public enum ZoneFilter { Board, Hand, Deck, Graveyard, SpellZone, Anywhere, Atta
 public enum Pool { SpellsCastThisGame, DeadMinionsThisGame, AllCards }
 public enum Pick { Random, LowestCost, Chosen, HandOrder }
 public enum Scope { Friendly, Enemy, Both }
-public enum DiscoverThen { AddCopyToHand, AddToHand, Summon, SummonCopy, ShuffleCopiesIntoDeck }
+public enum DiscoverThen { AddCopyToHand, AddToHand, Summon, SummonCopy, ShuffleCopiesIntoDeck, SetTrap, ShuffleIntoDeck }
 
 public enum ActionOp
 {
@@ -83,6 +85,9 @@ public sealed class SelectorDef
     public string? TextContains { get; init; }
     public int? CostGte { get; init; }
     public int? CostLte { get; init; }
+    /// <summary>当前攻击力不小于 / 不大于（按引擎实时攻击力，含强化与光环）。</summary>
+    public int? AtkGte { get; init; }
+    public int? AtkLte { get; init; }
     public CardType? Type { get; init; }
     public bool ExcludeSelf { get; init; }
     public bool? DamagedOnly { get; init; }

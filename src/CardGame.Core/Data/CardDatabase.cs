@@ -28,6 +28,8 @@ public sealed class CardDatabase
     /// <summary>按 Id 排序的全部卡牌（确定性顺序）。</summary>
     public IReadOnlyList<CardDef> All { get; private set; } = Array.Empty<CardDef>();
     public IReadOnlyList<HeroDef> Heroes { get; private set; } = Array.Empty<HeroDef>();
+    /// <summary>可作为出战英雄选择的英雄（排除只能变身获得的衍生物英雄）。</summary>
+    public IReadOnlyList<HeroDef> SelectableHeroes { get; private set; } = Array.Empty<HeroDef>();
 
     public static CardDatabase Load(IEnumerable<string> cardJsonArrays, string? heroesJson = null)
     {
@@ -46,6 +48,7 @@ public sealed class CardDatabase
             foreach (var h in heroes)
                 if (!db._heroes.TryAdd(h.Id, h)) throw new InvalidDataException($"重复的英雄 ID：{h.Id}");
             db.Heroes = db._heroes.Values.OrderBy(h => h.Id, StringComparer.Ordinal).ToList();
+            db.SelectableHeroes = db.Heroes.Where(h => h.Selectable).ToList();
         }
         return db;
     }

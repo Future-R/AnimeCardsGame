@@ -26,8 +26,11 @@ public static class DeckCodec
     {
         cfg ??= new RulesConfig();
         var errors = new List<string>();
-        if (!db.Heroes.Any(h => h.Id == deck.HeroId))
+        var heroDef = db.Heroes.FirstOrDefault(h => h.Id == deck.HeroId);
+        if (heroDef == null)
             errors.Add($"未知英雄：{deck.HeroId}");
+        else if (!heroDef.Selectable)
+            errors.Add($"「{heroDef.Name}」是衍生物英雄，只能由卡牌效果变身获得，不能作为出战英雄");
 
         if (deck.CardIds.Count != cfg.DeckSize)
             errors.Add($"卡组需要 {cfg.DeckSize} 张牌（当前 {deck.CardIds.Count} 张）");

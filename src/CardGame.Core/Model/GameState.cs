@@ -29,6 +29,7 @@ public enum KeywordFlags
     Lifesteal    = 1 << 10,
     Spellproof   = 1 << 11,
     Synergy      = 1 << 12,
+    CannotAttack = 1 << 13,
 }
 
 public static class KeywordFlagsExt
@@ -48,6 +49,7 @@ public static class KeywordFlagsExt
         Keyword.Lifesteal => KeywordFlags.Lifesteal,
         Keyword.Spellproof => KeywordFlags.Spellproof,
         Keyword.Synergy => KeywordFlags.Synergy,
+        Keyword.CannotAttack => KeywordFlags.CannotAttack,
         _ => KeywordFlags.None,
     };
 
@@ -77,7 +79,7 @@ public sealed class Enchantment
 public sealed class Entity
 {
     public int Id { get; init; }
-    public required string CardId { get; init; }
+    public required string CardId { get; set; }
     public int OwnerSeat { get; set; }
     public Zone Zone { get; set; }
     public int SlotIndex { get; set; } = -1;
@@ -155,7 +157,7 @@ public sealed class PlayerState
 {
     public int Seat { get; init; }
     public int Team { get; init; }
-    public required string HeroId { get; init; }
+    public required string HeroId { get; set; }
     public int HeroEntityId { get; set; }
 
     public bool IsAlive { get; set; } = true;
@@ -261,6 +263,8 @@ public sealed class PendingChoice
     public bool JoustWon { get; init; }
     public DiscoverThen DiscoverAction { get; init; }
     public ActionDef? DiscoverDefinition { get; init; }
+    /// <summary>发现并获取的牌同时记入肉鸽收藏（如「神·强夺」）。</summary>
+    public bool DiscoverAddsToCollection { get; init; }
     public KeywordFlags GiveKeywords { get; init; }
     public int PreferredSlot { get; init; } = -1;
     public List<string> OptionLabels { get; init; } = new();
@@ -286,6 +290,7 @@ public sealed class PendingChoice
         JoustWon = JoustWon,
         DiscoverAction = DiscoverAction,
         DiscoverDefinition = DiscoverDefinition,
+        DiscoverAddsToCollection = DiscoverAddsToCollection,
         GiveKeywords = GiveKeywords,
         PreferredSlot = PreferredSlot,
         OptionLabels = new List<string>(OptionLabels),

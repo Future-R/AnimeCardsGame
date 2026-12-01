@@ -20,9 +20,10 @@ public partial class LookDevScene : Node3D
         [Keyword.Rush] = "突袭：召唤当回合可攻击随从",
         [Keyword.Charge] = "冲锋：召唤当回合可攻击任意目标",
         [Keyword.Windfury] = "风怒：每回合可攻击两次",
-        [Keyword.Tradeable] = "可交易：花 1 费洗回牌库并抽一张牌",
+        [Keyword.Tradeable] = "重铸：从手牌拖到牌库，花 1 费洗回牌库并抽一张牌",
         [Keyword.Echo] = "回响：本回合可重复打出临时复制",
         [Keyword.Immune] = "免疫：不会受到伤害",
+        [Keyword.CannotAttack] = "无法攻击：该随从不能发起攻击",
     };
 
     private CardDatabase _db = null!;

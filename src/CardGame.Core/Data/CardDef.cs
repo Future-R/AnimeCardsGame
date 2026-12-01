@@ -8,7 +8,7 @@ public enum SpellKind { Normal, Trap, Amulet, Equipment }
 public enum Rarity { Common, Rare, Epic, Legendary, Mythic }
 
 /// <summary>引擎内建的静态关键词（不走 DSL）。</summary>
-public enum Keyword { Taunt, DivineShield, Rush, Charge, Windfury, Tradeable, Echo, Immune, Stealth, Deathtouch, Lifesteal, Spellproof, Synergy }
+public enum Keyword { Taunt, DivineShield, Rush, Charge, Windfury, Tradeable, Echo, Immune, Stealth, Deathtouch, Lifesteal, Spellproof, Synergy, CannotAttack }
 
 /// <summary>卡牌静态定义，对应 godot/data/cards/setN.json 中的一项。只读数据，运行时不修改。</summary>
 public sealed class CardDef
@@ -153,5 +153,8 @@ public sealed class HeroDef
     public required string Name { get; init; }
     public int Health { get; init; } = 30;
     public string Art { get; init; } = "";
+    /// <summary>是否可作为出战英雄选择（false = 只能通过卡牌效果变身获得，如「猫耳魔法使 凯露」）。</summary>
+    /// <remarks>序列化时保留该字段以便编辑器可视化编辑；默认 true 的历史数据缺省即视为可选。</remarks>
+    public bool Selectable { get; init; } = true;
     public required HeroPowerDef HeroPower { get; init; }
 }

@@ -3,15 +3,15 @@
     "id": "R-01",
     "name": "华丽登场",
     "description": "登场额外触发一次。",
-    "icon": "",
+    "icon": "res://assets/relics/R-01.webp",
     "effectKind": "DoubleBattlecry",
-    "shopPrice": 500
+    "shopPrice": 600
   },
   {
     "id": "R-02",
     "name": "华丽谢幕",
     "description": "亡语额外触发一次。",
-    "icon": "",
+    "icon": "res://assets/relics/R-02.webp",
     "effectKind": "DoubleDeathrattle",
     "shopPrice": 500
   },
@@ -19,7 +19,7 @@
     "id": "R-03",
     "name": "扩容",
     "description": "同名卡可多放一张。",
-    "icon": "",
+    "icon": "res://assets/relics/R-03.webp",
     "effectKind": "ExtraDeckCopy",
     "shopPrice": 500
   },
@@ -27,7 +27,7 @@
     "id": "R-04",
     "name": "绯红之王",
     "description": "跳过对方的第一个回合。",
-    "icon": "",
+    "icon": "res://assets/relics/R-04.webp",
     "effectKind": "SkipEnemyFirstTurn",
     "shopPrice": 500
   },
@@ -35,7 +35,7 @@
     "id": "R-05",
     "name": "超载",
     "description": "选择目标的效果改为对所有目标使用。",
-    "icon": "",
+    "icon": "res://assets/relics/R-05.webp",
     "effectKind": "OverloadAllTargets",
     "shopPrice": 500
   },
@@ -43,15 +43,15 @@
     "id": "R-06",
     "name": "健壮",
     "description": "决斗开始时，生命和上限变为两倍。",
-    "icon": "",
+    "icon": "res://assets/relics/R-06.webp",
     "effectKind": "DoubleHeroHealth",
-    "shopPrice": 500
+    "shopPrice": 600
   },
   {
     "id": "R-07",
     "name": "凡人的意志",
     "description": "通常随从获得+3/+3。",
-    "icon": "",
+    "icon": "res://assets/relics/R-07.webp",
     "effectKind": "NormalMinionsPlus3",
     "shopPrice": 500
   },
@@ -59,23 +59,23 @@
     "id": "R-08",
     "name": "龙之镜",
     "description": "每回合第一次打出龙随从时，将一张法力消耗0的复制置入手牌。",
-    "icon": "",
+    "icon": "res://assets/relics/R-08.webp",
     "effectKind": "DragonMirror",
-    "shopPrice": 500
+    "shopPrice": 600
   },
   {
     "id": "R-09",
     "name": "黑魔导",
     "description": "法术法力消耗-1，法术伤害+1。",
-    "icon": "",
+    "icon": "res://assets/relics/R-09.webp",
     "effectKind": "DarkMagicianRelic",
-    "shopPrice": 500
+    "shopPrice": 600
   },
   {
     "id": "R-10",
     "name": "千年眼",
     "description": "对方的手牌和陷阱始终对你展示。",
-    "icon": "",
+    "icon": "res://assets/relics/R-10.webp",
     "effectKind": "MillenniumEye",
     "shopPrice": 500
   },
@@ -83,24 +83,40 @@
     "id": "R-11",
     "name": "千年天平",
     "description": "回合开始时，发现一张可作为你额外牌库中融合素材的随从，其法力消耗-1。",
-    "icon": "",
+    "icon": "res://assets/relics/R-11.webp",
     "effectKind": "MillenniumScale",
-    "shopPrice": 500
+    "shopPrice": 600
   },
   {
     "id": "R-12",
     "name": "活死人的呼声",
     "description": "从手牌打出随从后，触发亡语。",
-    "icon": "",
+    "icon": "res://assets/relics/R-12.webp",
     "effectKind": "CallOfTheHaunted",
-    "shopPrice": 500
+    "shopPrice": 600
   },
   {
     "id": "R-13",
     "name": "千年锡杖",
     "description": "法力消耗大于5的随从进入手牌时，法力消耗变为5。",
-    "icon": "",
+    "icon": "res://assets/relics/R-13.webp",
     "effectKind": "MillenniumRod",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-14",
+    "name": "陷阱大师",
+    "description": "决斗开始时，发现一个陷阱并设置。你的陷阱触发时，对随机敌人造成3点法术伤害。",
+    "icon": "res://assets/relics/R-14.webp",
+    "effectKind": "TrapMaster",
+    "shopPrice": 500
+  },
+  {
+    "id": "R-15",
+    "name": "狂野凶猛的大自然",
+    "description": "每当你使用野兽牌时，抽一张牌，如果是野兽，获得+2/+2。",
+    "icon": "res://assets/relics/R-15.webp",
+    "effectKind": "WildNature",
     "shopPrice": 500
   }
 ]

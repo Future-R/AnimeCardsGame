@@ -97,14 +97,14 @@ public class RogueModeTests
     {
         Assert.Empty(Db.Value.Validate());
         Assert.Empty(Catalog.Value.Validate(Db.Value));
-        Assert.Equal(13, Catalog.Value.Relics.Count);
+        Assert.Equal(15, Catalog.Value.Relics.Count);
         Assert.Equal(24, Catalog.Value.Enemies.Count);
         for (int f = 1; f <= 8; f++)
             Assert.Equal(3, Catalog.Value.GetEnemiesForFloor(f).Count);
 
         var mythics = Db.Value.All.Where(c => c.Rarity == Rarity.Mythic).ToList();
-        Assert.Equal(10, mythics.Count); // 9 可收集神话牌 + 1 衍生圣剑湖中剑
-        Assert.Equal(9, mythics.Count(c => c.Collectible));
+        Assert.Equal(11, mythics.Count); // 10 可收集神话牌 + 1 衍生圣剑湖中剑
+        Assert.Equal(10, mythics.Count(c => c.Collectible));
         Assert.Single(mythics, c => !c.Collectible && c.Name == "圣剑 湖中剑");
     }
 
@@ -249,16 +249,94 @@ public class RogueModeTests
     }
 
     [Fact]
+    public void TrapMasterRelic_DiscoversAndSetsTrap_BeforeMulligan()
+    {
+        var (eng, st) = SetupBoard(relics0: new[] { "R-14" }, startInMain: false);
+
+        // 决斗开始时（决定先后手后、起手换牌前）弹出发现
+        Assert.NotNull(st.PendingChoice);
+        Assert.Equal(ChoiceKind.Discover, st.PendingChoice!.Kind);
+        Assert.Equal(0, st.PendingChoice.Seat);
+        Assert.Equal(3, st.PendingChoice.OptionCount);
+        Assert.All(st.PendingChoice.OptionCardIds, cid => Assert.Equal(SpellKind.Trap, Db.Value.Get(cid).SpellKind));
+
+        // 发现未完成前不能换牌
+        Assert.NotNull(eng.Validate(st, new MulliganCmd(0)));
+
+        string chosenId = st.PendingChoice.OptionCardIds[0];
+        eng.Apply(st, new ChooseCmd(0, 0));
+
+        int trapEntId = st.Players[0].SpellSlots.First(id => id != 0);
+        var trapEnt = st.GetEntity(trapEntId);
+        Assert.Equal(chosenId, trapEnt.CardId);
+        Assert.Equal(Zone.SpellZone, trapEnt.Zone);
+        Assert.Equal(-1, trapEnt.PlacedTurnNumber); // 开局设置，不受"同回合不能发动"限制
+
+        // 之后正常进入起手换牌
+        eng.Apply(st, new MulliganCmd(0));
+        eng.Apply(st, new MulliganCmd(1));
+        Assert.Equal(GamePhase.Main, st.Phase);
+    }
+
+    [Fact]
+    public void TrapMasterRelic_DealsThreeSpellDamageToRandomEnemy_WhenOwnTrapTriggers()
+    {
+        var (eng, st) = SetupBoard(relics0: new[] { "R-14" }, startInMain: false);
+        eng.Apply(st, new ChooseCmd(0, 0));
+
+        // 清掉开局随机设置的陷阱，避免干扰本次断言
+        var p0 = st.Players[0];
+        for (int s = 0; s < p0.SpellSlots.Length; s++)
+        {
+            if (p0.SpellSlots[s] == 0) continue;
+            st.GetEntity(p0.SpellSlots[s]).Zone = Zone.Graveyard;
+            p0.Graveyard.Add(p0.SpellSlots[s]);
+            p0.SpellSlots[s] = 0;
+        }
+
+        eng.Apply(st, new MulliganCmd(0));
+        eng.Apply(st, new MulliganCmd(1));
+        st.Players[0].Mana = st.Players[0].MaxMana = 10;
+        st.Players[1].Mana = st.Players[1].MaxMana = 10;
+
+        var torrential = GiveHand(eng, st, 0, "激流葬");
+        eng.Apply(st, new PlayCardCmd(0, torrential.Id, SlotIndex: 0));
+        eng.Apply(st, new EndTurnCmd(0));
+        eng.Apply(st, new EndTurnCmd(1));
+
+        var enemyHero = st.GetEntity(st.Players[1].HeroEntityId);
+        int hpBefore = eng.GetHealth(st, enemyHero);
+
+        // 我方召唤随从触发激流葬 → 陷阱大师对随机敌人（此时敌方只有英雄）造成 3 点法术伤害
+        var fodder = GiveHand(eng, st, 0, "白骨");
+        var evts = eng.Apply(st, new PlayCardCmd(0, fodder.Id, SlotIndex: 0));
+
+        Assert.Contains(evts, e => e is TrapTriggeredEvt t && t.EntityId == torrential.Id);
+        Assert.Contains(evts, e => e is RelicTriggeredEvt r && r.Seat == 0 && r.RelicId == "R-14");
+        Assert.Equal(hpBefore - 3, eng.GetHealth(st, enemyHero));
+    }
+
+    [Fact]
     public void AllNineMythicCards_And_Derivative_WorkAsDesigned()
     {
         var (eng, st) = SetupBoard();
 
-        // MY-001 神·强夺：偷敌方牌库顶并记录到 StolenToCollectionCardIds
-        string enemyTopId = st.GetEntity(st.Players[1].Deck[0]).CardId;
+        // MY-001 神·强夺：从对手牌库发现一张牌，这张牌加入你的收藏
         var snatch = GiveHand(eng, st, 0, "神·强夺");
         eng.Apply(st, new PlayCardCmd(0, snatch.Id));
-        Assert.Contains(enemyTopId, st.Players[0].StolenToCollectionCardIds);
-        Assert.Equal(enemyTopId, st.GetEntity(st.Players[0].Hand[^1]).CardId);
+        Assert.NotNull(st.PendingChoice);
+        Assert.Equal(ChoiceKind.Discover, st.PendingChoice!.Kind);
+        Assert.Equal(3, st.PendingChoice.OptionCount);
+        Assert.All(st.PendingChoice.OptionEntityIds, eid => Assert.Equal(Zone.Deck, st.GetEntity(eid).Zone));
+
+        string snatchCardId = st.PendingChoice.OptionCardIds[0];
+        int snatchEntityId = st.PendingChoice.OptionEntityIds[0];
+        int enemyDeckBefore = st.Players[1].Deck.Count;
+        eng.Apply(st, new ChooseCmd(0, 0));
+        Assert.Contains(snatchCardId, st.Players[0].StolenToCollectionCardIds);
+        Assert.Equal(snatchEntityId, st.Players[0].Hand[^1]);
+        Assert.DoesNotContain(snatchEntityId, st.Players[1].Deck);
+        Assert.Equal(enemyDeckBefore - 1, st.Players[1].Deck.Count);
 
         // MY-005 圣剑 石中剑 → 亡语给 MY-010 圣剑 湖中剑（装备者魔免）
         var excal = GiveHand(eng, st, 0, "圣剑 石中剑");
@@ -482,8 +560,8 @@ public class RogueModeTests
         Assert.True(ctrl.TryRefreshShop(yugiRun, out _));
         Assert.Equal(Catalog.Value.Economy.ShopRefreshBaseCost, ctrl.GetShopRefreshCost(yugiRun));
 
-        // 全部神器基础价格应统一为 500 DP
-        Assert.All(Catalog.Value.Relics, r => Assert.Equal(500, r.ShopPrice));
+        // 神器基础价格档位：常规 500 DP，强力档 600 DP（价格在 relic 编辑器里手工调，此处只守下限）
+        Assert.All(Catalog.Value.Relics, r => Assert.True(r.ShopPrice >= 500, $"{r.Name} 价格 {r.ShopPrice} 低于基础档位"));
     }
 
     [Fact]

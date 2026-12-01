@@ -98,7 +98,7 @@ public class Set2SecondBatchTests
     public void OpeningPacks_AreFive_AndMillenniumRodIsRegistered()
     {
         Assert.Equal(5, Catalog.Value.Economy.InitialHeroPacks);
-        Assert.Equal(13, Catalog.Value.Relics.Count);
+        Assert.Equal(15, Catalog.Value.Relics.Count);
         Assert.Contains(Catalog.Value.Relics, r => r.Name == "千年锡杖" && r.EffectKind == RelicEffectKind.MillenniumRod);
 
         var ctrl = new RogueRunController(Db.Value, Catalog.Value);

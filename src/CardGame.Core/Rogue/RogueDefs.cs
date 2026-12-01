@@ -24,6 +24,8 @@ public enum RelicEffectKind
     MillenniumScale,       // 千年天平：回合开始时，发现一张可作为你额外牌库中融合素材的随从，其法力消耗-1
     CallOfTheHaunted,      // 活死人的呼声：从手牌打出随从后，触发亡语
     MillenniumRod,         // 千年锡杖：法力消耗大于5的随从进入手牌时，法力消耗变为5
+    TrapMaster,            // 陷阱大师：决斗开始时发现一个陷阱并设置；你的陷阱触发时，对随机敌人造成3点法术伤害
+    WildNature,            // 狂野凶猛的大自然：使用野兽牌时抽一张牌，抽到野兽则使其获得+2/+2
 }
 
 public sealed class RelicDef
@@ -81,6 +83,7 @@ public enum AdventureSkillKind
     WealthyMerchant,         // 旧海马：初始 +150 DP，牌店买牌/卡包 8 折（保留兼容）
     DestinyDraws,            // 游戏：进入牌店免费刷新 1 次，战后奖励发现候选 +1（4 选 1）
     OpeningPacks,            // 海马：开局额外开 N 包角色包，并获得额外 DP
+    HolySanctuary,           // 杏子：奇数场次决斗开始前，生命上限永久 +N
 }
 
 public sealed class AdventureHeroConfig
@@ -97,6 +100,8 @@ public sealed class AdventureHeroConfig
     public int FreeShopRefreshes { get; init; }
     public int RewardDiscoverBonus { get; init; }
     public int ExtraEnemyPacksOnWin { get; init; }
+    /// <summary>冒险技能「神圣庇护」：每个奇数场次决斗开始前，永久增加的生命上限。</summary>
+    public int HolySanctuaryHp { get; init; } = 5;
     public bool UnlockedByDefault { get; init; } = true;
 }
 
@@ -334,6 +339,8 @@ public sealed class RogueCatalog
             case "R-11": kind = RelicEffectKind.MillenniumScale; return true;
             case "R-12": kind = RelicEffectKind.CallOfTheHaunted; return true;
             case "R-13": kind = RelicEffectKind.MillenniumRod; return true;
+            case "R-14": kind = RelicEffectKind.TrapMaster; return true;
+            case "R-15": kind = RelicEffectKind.WildNature; return true;
             default: kind = default; return false;
         }
     }

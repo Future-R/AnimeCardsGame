@@ -2597,7 +2597,7 @@ public partial class BattleScene : Node3D
                 Id = "DECK_0",
                 Name = $"我方牌库（剩余 {p0.Deck.Count} 张）",
                 Type = CardType.Spell,
-                Text = p0.Deck.Count > 0 ? "每回合开始抽一张牌；可将带「可交易」的手牌拖至此处洗回并抽牌。" : "牌库已空！每次抽牌将受到递增的疲劳伤害。",
+                Text = p0.Deck.Count > 0 ? "每回合开始抽一张牌。" : "牌库已空！每次抽牌将受到递增的疲劳伤害。",
             };
         }
 
@@ -2708,6 +2708,8 @@ public partial class BattleScene : Node3D
             "H-KAIBA" => "青眼白龙",
             "H-YUGI" => "黑魔术师",
             "H-JOEY" => "真红眼黑龙",
+            "H-ANZU" => "圣精灵",
+            "H-KYARU" => "黑魔术师",
             _ => "青眼白龙",
         };
         return _db.FindByName(sigName)?.Art ?? _db.All[0].Art;
@@ -3188,8 +3190,11 @@ public partial class BattleScene : Node3D
             }
             else if (st.PendingChoice is { } pc && pc.Seat == LocalSeat)
             {
-                _choiceOverlay.Visible = true;
-                _choiceTitle.Text = pc.Kind == ChoiceKind.DiscardFromHand ? "选择一张手牌弃置" : "发现一张卡牌";
+                // 先后手演出期间先不弹出（如「陷阱大师」在换牌前的开局发现），演出结束后再显示
+                _choiceOverlay.Visible = !_turnOrderOverlay.Visible;
+                _choiceTitle.Text = pc.Kind == ChoiceKind.DiscardFromHand
+                    ? "选择一张手牌弃置"
+                    : pc.DiscoverAction == DiscoverThen.SetTrap ? "发现一张陷阱并设置" : "发现一张卡牌";
                 ClearChildrenImmediate(_choiceCardsRow);
 
                 int count = pc.OptionCount;
@@ -4118,6 +4123,15 @@ public partial class BattleScene : Node3D
                     SoundManager.Play(this, SfxId.CardSelect, pitchScale: 1.2f);
                     break;
 
+                case HeroSwappedEvt hs:
+                {
+                    var swappedHero = _db.GetHero(hs.NewHeroId);
+                    AppendLog($"✦ {(hs.Seat == LocalSeat ? "我方" : "敌方")}英雄变为「{swappedHero.Name}」！");
+                    SoundManager.Play(this, SfxId.CardSelect, pitchScale: 0.8f);
+                    batchDuration = Math.Max(batchDuration, 0.42f / speed);
+                    break;
+                }
+
                 case AttackDeclaredEvt ad:
                     attackSourceId = ad.AttackerId;
                     finalAttackTargetId = ad.TargetId;
@@ -4572,7 +4586,7 @@ public partial class BattleScene : Node3D
                 break;
             case TradeCmd tr:
                 var te = _session.State.TryGetEntity(tr.EntityId);
-                if (te != null) AppendLog($"{who}交易了「{_session.Engine.GetCardDef(te.CardId).Name}」");
+                if (te != null) AppendLog($"{who}重铸了「{_session.Engine.GetCardDef(te.CardId).Name}」");
                 break;
         }
     }

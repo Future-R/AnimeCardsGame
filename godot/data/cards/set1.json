@@ -706,7 +706,7 @@
     ],
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "可交易。登场：消灭一个具有守护的随从。",
+    "text": "重铸。登场：消灭一个具有守护的随从。",
     "art": "res://assets/cards/S1-016.webp",
     "artSource": "rush-duel/15328.png",
     "collectible": true,

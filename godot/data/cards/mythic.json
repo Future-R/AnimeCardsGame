@@ -11,7 +11,7 @@
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "从对手牌库抽一张牌，这张牌加入你的收藏。",
+    "text": "从对手牌库发现一张牌，这张牌加入你的收藏。",
     "art": "res://assets/cards/MY-001.webp",
     "artSource": "",
     "collectible": true,
@@ -68,7 +68,7 @@
     "type": "Spell",
     "spellKind": "Normal",
     "rarity": "Mythic",
-    "cost": 1,
+    "cost": 2,
     "tribes": [],
     "keywords": [],
     "fusionMaterials": [],
@@ -275,6 +275,53 @@
     "artSource": "",
     "collectible": true,
     "effects": []
+  },
+  {
+    "id": "MY-011",
+    "name": "猫耳魔法使 凯露",
+    "set": "MYTHIC",
+    "type": "Minion",
+    "rarity": "Mythic",
+    "cost": 6,
+    "attack": 4,
+    "health": 6,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：本局决斗中将你的英雄替换为凯露，然后消灭攻击不大于4的所有随从。",
+    "art": "res://assets/cards/MY-011.webp",
+    "artSource": "凯露英雄.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "KyaruHeroSwap"
+          },
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "All",
+              "side": "Any",
+              "kind": "Minion",
+              "atkLte": 4,
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "MY-010",

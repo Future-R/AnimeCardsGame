@@ -609,12 +609,14 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         else if (allText.Contains("连击", StringComparison.Ordinal))
             Add("MultiStrike", "X连击", "每回合可以攻击X次。", new Color("FB923C"));
 
-        if (HasKw(Keyword.Tradeable) || allText.Contains("可交易", StringComparison.Ordinal))
-            Add("Tradeable", "可交易", "可消耗 1 点法力将此牌洗入牌库，并抽 1 张牌。", StudioMaterials.TeamACyan);
+        if (HasKw(Keyword.Tradeable) || allText.Contains("重铸", StringComparison.Ordinal) || allText.Contains("可交易", StringComparison.Ordinal))
+            Add("Tradeable", "重铸", "可以从手牌拖动到牌库，消耗1法力将本牌洗入牌库，再抽一张牌。", StudioMaterials.TeamACyan);
         if (HasKw(Keyword.Echo) || allText.Contains("回响", StringComparison.Ordinal))
             Add("Echo", "回响", "打出后将1张复制置入手牌，该复制的法力消耗无法低于1，回合结束时消失。", StudioMaterials.TeamACyan);
         if (HasKw(Keyword.Immune) || allText.Contains("免疫伤害", StringComparison.Ordinal))
             Add("Immune", "免疫", "不会受到任何伤害。", StudioMaterials.PopYellow);
+        if (HasKw(Keyword.CannotAttack) || allText.Contains("无法攻击", StringComparison.Ordinal))
+            Add("CannotAttack", "无法攻击", "该随从不能发起攻击。", new Color("94A3B8"));
 
         if (card.Burst is { } b)
             Add("Burst", $"爆裂 {b}", $"当你剩余法力达到 {b} 点时，可改为消耗 {b} 点法力打出并触发额外爆裂效果。", StudioMaterials.PopYellow);

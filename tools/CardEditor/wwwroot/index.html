@@ -1288,6 +1288,10 @@
               </div>
             </div>
           </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
+            <input id="rgHeroSelectable" type="checkbox" style="width:18px;height:18px;" onchange="rgSyncHeroForm()" />
+            <label style="margin:0;color:var(--text);">可作为出战英雄（取消勾选＝衍生物英雄，只能由卡牌效果变身获得，如「凯露」）</label>
+          </div>
           <div class="grid-4" style="margin-top:10px;">
             <div><label>技能名称</label><input id="rgHeroPowerName" oninput="rgSyncHeroForm()" /></div>
             <div><label>技能费用</label><input id="rgHeroPowerCost" type="number" min="0" max="20" oninput="rgSyncHeroForm()" /></div>

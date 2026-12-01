@@ -3077,6 +3077,226 @@
     ]
   },
   {
+    "id": "S2-086",
+    "name": "舞蹈妖精",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Legendary",
+    "cost": 1,
+    "attack": 1,
+    "health": 3,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "你的随从受到溢出的治疗时，获得+3生命。",
+    "art": "res://assets/cards/S2-086.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5201.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnFriendlyMinionOverhealed",
+        "target": {
+          "who": "Chosen",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Buff",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "atk": 0,
+            "hp": 3,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-087",
+    "name": "火山弹",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 1,
+    "attack": 2,
+    "health": 1,
+    "tribes": [
+      "Elemental"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "亡语：抽一张「火山弹」。",
+    "art": "res://assets/cards/S2-087.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/7082.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "cardName": "火山弹",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-088",
+    "name": "火山利刃",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 3,
+    "attack": 5,
+    "health": 2,
+    "tribes": [
+      "Elemental"
+    ],
+    "keywords": [
+      "CannotAttack"
+    ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "无法攻击。回合开始时，对随机敌人造成攻击数值的伤害。",
+    "art": "res://assets/cards/S2-088.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/7103.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TurnStartSelf",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": {
+              "base": 0,
+              "bonus": 0,
+              "var": "SelfAttack"
+            },
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Enemy",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-089",
+    "name": "死灵女仆 娜娜",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 3,
+    "attack": 3,
+    "health": 3,
+    "tribes": [
+      "Undead"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "亡语：发现墓地一个法力消耗7以上的随从，将其洗入牌库，然后抽一张牌。",
+    "art": "res://assets/cards/S2-089.png",
+    "artSource": "C:\\Users\\5000PC\\OneDrive\\Rush Duel 最强混战\\16113.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Graveyard",
+              "costGte": 7,
+              "excludeSelf": false
+            },
+            "then": "ShuffleIntoDeck",
+            "thenActions": [
+              {
+                "op": "Draw",
+                "count": 1,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ],
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S2-090",
+    "name": "真红眼飞龙",
+    "set": "S2",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 4,
+    "attack": 4,
+    "health": 4,
+    "tribes": [
+      "Dragon"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "亡语：从墓地召唤「真红眼黑龙」。",
+    "art": "res://assets/cards/S2-090.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/7982.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Summon",
+            "from": {
+              "who": "All",
+              "count": 1,
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Graveyard",
+              "cardName": "真红眼黑龙",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "S2-T01",
     "name": "机动要塞铁堡垒",
     "set": "S2",

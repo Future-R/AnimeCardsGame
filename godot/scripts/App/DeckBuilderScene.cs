@@ -484,7 +484,9 @@ public partial class DeckBuilderScene : Control
 
     private void CycleHero()
     {
-        var heroes = GameApp.Db.Heroes;
+        // 只轮换可出战英雄：像「凯露」这类衍生物英雄只能由卡牌效果变身获得
+        var heroes = GameApp.Db.SelectableHeroes;
+        if (heroes.Count == 0) return;
         int cur = 0;
         for (int i = 0; i < heroes.Count; i++)
             if (heroes[i].Id == _working.HeroId) cur = i;

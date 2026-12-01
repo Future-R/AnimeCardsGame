@@ -21,14 +21,23 @@ string effectsPath = Path.Combine(cardsDir, $"{fileStem}.effects.json");
 var warnings = new List<string>();
 
 // 1. 沿用旧 ID，保证稳定
+//    同名的情况：设计稿里的可收集牌与 $tokens 里的衍生物可能重名（如「机动要塞铁堡垒」S2-074 / S2-T01），
+//    此时必须优先沿用可收集牌那条 ID，否则设计稿条目会被改成 token 的 ID 造成重复。
 var idByName = new Dictionary<string, string>(StringComparer.Ordinal);
+var collectibleNames = new HashSet<string>(StringComparer.Ordinal);
 int maxNum = 0;
 if (File.Exists(outPath))
 {
     foreach (var n in JsonNode.Parse(File.ReadAllText(outPath))!.AsArray())
     {
         string id = n!["id"]!.GetValue<string>();
-        idByName[n["name"]!.GetValue<string>()] = id;
+        string name = n["name"]!.GetValue<string>();
+        bool collectible = n["collectible"]?.GetValue<bool>() ?? true;
+        if (!idByName.TryGetValue(name, out _) || (collectible && !collectibleNames.Contains(name)))
+        {
+            idByName[name] = id;
+            if (collectible) collectibleNames.Add(name);
+        }
         if (int.TryParse(id[(id.LastIndexOf('-') + 1)..], out int num)) maxNum = Math.Max(maxNum, num);
     }
 }
@@ -270,8 +279,8 @@ partial class Program
     static readonly Dictionary<string, string> KeywordMap = new()
     {
         ["守护"] = "Taunt", ["嘲讽"] = "Taunt", ["圣盾"] = "DivineShield", ["屏障"] = "DivineShield", ["突袭"] = "Rush", ["冲锋"] = "Charge",
-        ["风怒"] = "Windfury", ["可交易"] = "Tradeable", ["回响"] = "Echo", ["免疫"] = "Immune",
+        ["风怒"] = "Windfury", ["重铸"] = "Tradeable", ["可交易"] = "Tradeable", ["回响"] = "Echo", ["免疫"] = "Immune",
         ["潜行"] = "Stealth", ["死触"] = "Deathtouch", ["汲取"] = "Lifesteal", ["系命"] = "Lifesteal", ["吸血"] = "Lifesteal", ["魔免"] = "Spellproof",
-        ["协同"] = "Synergy",
+        ["协同"] = "Synergy", ["无法攻击"] = "CannotAttack",
     };
 }

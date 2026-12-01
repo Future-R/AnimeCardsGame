@@ -1593,5 +1593,135 @@
         ]
       }
     ]
+  },
+  "舞蹈妖精": {
+    "effects": [
+      {
+        "trigger": "OnFriendlyMinionOverhealed",
+        "target": {
+          "who": "Chosen",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Buff",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "atk": 0,
+            "hp": 3,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "火山弹": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "cardName": "火山弹",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "火山利刃": {
+    "effects": [
+      {
+        "trigger": "TurnStartSelf",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": {
+              "base": 0,
+              "bonus": 0,
+              "var": "SelfAttack"
+            },
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Enemy",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "死灵女仆 娜娜": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Graveyard",
+              "costGte": 7,
+              "excludeSelf": false
+            },
+            "then": "ShuffleIntoDeck",
+            "thenActions": [
+              {
+                "op": "Draw",
+                "count": 1,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ],
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "真红眼飞龙": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Summon",
+            "from": {
+              "who": "All",
+              "count": 1,
+              "side": "Friendly",
+              "kind": "Minion",
+              "zone": "Graveyard",
+              "cardName": "真红眼黑龙",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
   }
 }

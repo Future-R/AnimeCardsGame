@@ -1,16 +1,55 @@
 [
   {
+    "id": "H-ANZU",
+    "name": "真崎杏子",
+    "health": 30,
+    "art": "res://assets/heroes/H-ANZU.webp",
+    "selectable": true,
+    "heroPower": {
+      "name": "治愈之光",
+      "cost": 2,
+      "passive": false,
+      "text": "恢复2点生命。",
+      "icon": "res://assets/cards/MY-003.webp",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "target": {
+            "who": "Chosen",
+            "side": "Friendly",
+            "kind": "Character",
+            "excludeSelf": false
+          },
+          "actions": [
+            {
+              "op": "Heal",
+              "amount": 2,
+              "target": {
+                "who": "Chosen",
+                "excludeSelf": false
+              },
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
     "id": "H-JOEY",
     "name": "城之内克也",
     "health": 30,
     "art": "res://assets/heroes/H-JOEY.webp",
+    "selectable": true,
     "heroPower": {
       "name": "强运",
       "cost": 0,
       "passive": true,
       "passiveId": "StrongLuck",
       "text": "被动。每回合一次，你可以重掷你发起的不满意的拼点或转盘。",
-      "icon": "",
+      "icon": "res://assets/relics/R-07.webp",
       "effects": []
     }
   },
@@ -19,12 +58,13 @@
     "name": "海马濑人",
     "health": 30,
     "art": "res://assets/heroes/H-KAIBA.webp",
+    "selectable": true,
     "heroPower": {
       "name": "压倒性力量",
       "cost": 2,
       "passive": false,
       "text": "直到回合结束，所有友方随从+1攻击。",
-      "icon": "",
+      "icon": "res://assets/cards/S1-013.webp",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -49,16 +89,55 @@
     }
   },
   {
+    "id": "H-KYARU",
+    "name": "凯露",
+    "health": 30,
+    "art": "res://assets/heroes/H-KYARU.webp",
+    "selectable": false,
+    "heroPower": {
+      "name": "闪电球",
+      "cost": 1,
+      "passive": false,
+      "text": "对一个敌方角色造成5点法术伤害。",
+      "icon": "res://assets/cards/S1-017.webp",
+      "effects": [
+        {
+          "trigger": "HeroPower",
+          "target": {
+            "who": "Chosen",
+            "side": "Enemy",
+            "kind": "Character",
+            "excludeSelf": false
+          },
+          "actions": [
+            {
+              "op": "Damage",
+              "amount": 5,
+              "target": {
+                "who": "Chosen",
+                "excludeSelf": false
+              },
+              "spell": true,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
     "id": "H-YUGI",
     "name": "武藤游戏",
     "health": 30,
     "art": "res://assets/heroes/H-YUGI.webp",
+    "selectable": true,
     "heroPower": {
       "name": "魔导冲击",
       "cost": 2,
       "passive": false,
       "text": "造成1点法术伤害。",
-      "icon": "",
+      "icon": "res://assets/cards/S2-022.webp",
       "effects": [
         {
           "trigger": "HeroPower",

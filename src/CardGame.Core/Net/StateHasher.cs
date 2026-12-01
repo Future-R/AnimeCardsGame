@@ -148,6 +148,7 @@ public static class StateHasher
             MixBool(ref h, s.PendingChoice.JoustWon);
             Mix(ref h, (int)s.PendingChoice.DiscoverAction);
             MixStr(ref h, JsonSerializer.Serialize(s.PendingChoice.DiscoverDefinition, CardDatabase.JsonOptions));
+            MixBool(ref h, s.PendingChoice.DiscoverAddsToCollection);
             Mix(ref h, (int)s.PendingChoice.GiveKeywords);
             Mix(ref h, s.PendingChoice.PreferredSlot);
             MixList(ref h, s.PendingChoice.OptionEntityIds);

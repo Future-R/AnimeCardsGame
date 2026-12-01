@@ -225,7 +225,7 @@ public partial class RogueScene : Control
 
         var hero = GameApp.Db.GetHero(run.HeroId);
 
-        _topHeroLbl.Text = $"{hero.Name}";
+        _topHeroLbl.Text = run.HeroHealthBonus > 0 ? $"{hero.Name}（生命上限 +{run.HeroHealthBonus}）" : hero.Name;
         _topFloorLbl.Visible = true;
         _topFloorLbl.Text = $"第 {run.CurrentFloor}/8 关";
         _topDpLbl.Visible = true;
@@ -304,17 +304,34 @@ public partial class RogueScene : Control
         var title = MakeHeavyLabel("选择出战决斗者", 36, Colors.White, HorizontalAlignment.Center);
         vbox.AddChild(title);
 
-        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        row.AddThemeConstantOverride("separation", 24);
-        vbox.AddChild(row);
+        // 只允许「可作为出战英雄」的角色进入冒险；衍生物英雄（如凯露）只能靠卡牌效果变身获得
+        var heroCfgs = Cat.HeroConfigs.Where(c => GameApp.Db.Heroes.Any(h => h.Id == c.HeroId && h.Selectable)).ToList();
 
-        foreach (var hCfg in Cat.HeroConfigs)
+        // 英雄卡横向排布：4 名及以上时缩窄单卡宽度，并用横向滚动兜底，避免超出 1920 画布被裁掉
+        bool compact = heroCfgs.Count >= 4;
+        float cardW = compact ? 420f : 540f;
+        float cardH = compact ? 600f : 570f;
+
+        var scroll = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0f, cardH + 24f),
+        };
+        vbox.AddChild(scroll);
+
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        row.AddThemeConstantOverride("separation", compact ? 16 : 24);
+        scroll.AddChild(row);
+
+        foreach (var hCfg in heroCfgs)
         {
             var hero = GameApp.Db.GetHero(hCfg.HeroId);
             var pack = Cat.GetPack(hCfg.StarterPackId);
             Color accent = Color.FromHtml(pack.AccentColor);
 
-            var panel = new PanelContainer { CustomMinimumSize = new Vector2(540f, 570f) };
+            var panel = new PanelContainer { CustomMinimumSize = new Vector2(cardW, cardH) };
             panel.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(new Color("151C2E"), accent, 20, 22, 22));
             row.AddChild(panel);
 
@@ -2153,6 +2170,8 @@ public partial class RogueScene : Control
             "H-KAIBA" => "青眼白龙",
             "H-YUGI" => "黑魔术师",
             "H-JOEY" => "真红眼黑龙",
+            "H-ANZU" => "圣精灵",
+            "H-KYARU" => "黑魔术师",
             _ => "青眼白龙",
         };
         var sig = GameApp.Db.FindByName(sigName);

@@ -35,6 +35,8 @@ public sealed record EchoCreatedEvt(int Seat, int CopyEntityId, string CardId) :
 public sealed record EchoExpiredEvt(int Seat, int EntityId) : GameEvent;
 public sealed record CardTradedEvt(int Seat, int TradedEntityId, int? DrawnEntityId) : GameEvent;
 public sealed record HeroPowerUsedEvt(int Seat, int TargetId) : GameEvent;
+/// <summary>英雄被替换（如「猫耳魔法使 凯露」）：实体卡牌与英雄技能一同更换，生命与护甲保留。</summary>
+public sealed record HeroSwappedEvt(int Seat, int EntityId, string NewHeroId) : GameEvent;
 public sealed record AttackDeclaredEvt(int AttackerId, int TargetId) : GameEvent;
 public sealed record DivineShieldPoppedEvt(int EntityId) : GameEvent;
 public sealed record DamagedEvt(int EntityId, int Amount, int ArmorAbsorbed, int HealthDamage) : GameEvent;

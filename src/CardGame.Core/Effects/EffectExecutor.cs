@@ -242,6 +242,13 @@ public sealed class EffectExecutor
             if (sel.CostLte is { } lte && c > lte) return false;
         }
 
+        if (sel.AtkGte != null || sel.AtkLte != null)
+        {
+            int a = _engine.GetAttack(state, e);
+            if (sel.AtkGte is { } ag && a < ag) return false;
+            if (sel.AtkLte is { } al && a > al) return false;
+        }
+
         return true;
     }
 
@@ -309,6 +316,22 @@ public sealed class EffectExecutor
                 EnqueueEffectsForTrigger(state, _engine.GetEffects(state, m), Trigger.OnAnyMinionHealed,
                     m.OwnerSeat, m.Id, m.CardId, chosenTargetId: healed.Id, events: events);
             }
+        }
+    }
+
+    /// <summary>己方随从被溢出治疗时：扫描该随从所属玩家的战场（对其自身也生效）。</summary>
+    public void TriggerFriendlyMinionOverhealed(GameState state, Entity healed, List<GameEvent> events)
+    {
+        var owner = state.Players[healed.OwnerSeat];
+        if (!owner.IsAlive) return;
+        for (int slot = 0; slot < owner.MinionSlots.Length; slot++)
+        {
+            int mid = owner.MinionSlots[slot];
+            if (mid == 0) continue;
+            var m = state.GetEntity(mid);
+            if (m.IsDestroyed || _engine.GetHealth(state, m) <= 0) continue;
+            EnqueueEffectsForTrigger(state, _engine.GetEffects(state, m), Trigger.OnFriendlyMinionOverhealed,
+                owner.Seat, m.Id, m.CardId, chosenTargetId: healed.Id, events: events);
         }
     }
 
@@ -600,6 +623,7 @@ public sealed class EffectExecutor
                 for (int i = 0; i < targets.Count; i++)
                 {
                     int healed = Math.Min(targets[i].Damage, amt);
+                    int overflow = amt - healed;
                     if (healed > 0)
                     {
                         targets[i].Damage -= healed;
@@ -612,6 +636,9 @@ public sealed class EffectExecutor
                             TriggerAnyMinionHealed(state, targets[i], events);
                         }
                     }
+                    // 溢出治疗：满血被治疗也算全额溢出（用户口径）
+                    if (overflow > 0 && targets[i].Zone == Zone.Board && !targets[i].IsDestroyed)
+                        TriggerFriendlyMinionOverhealed(state, targets[i], events);
                 }
                 break;
             }
@@ -1401,6 +1428,11 @@ public sealed class EffectExecutor
                     events.Add(new CardDrawnEvt(owner.Seat, created.Id, def.Id));
                     OnCardAddedToHand(state, owner.Seat, created.Id, events);
                 }
+                if (pc.DiscoverAddsToCollection && def.Collectible)
+                {
+                    owner.StolenToCollectionCardIds.Add(def.Id);
+                    events.Add(new CardAddedToCollectionEvt(owner.Seat, def.Id));
+                }
                 break;
             }
 
@@ -1467,7 +1499,95 @@ public sealed class EffectExecutor
                 }
                 state.Rng.Shuffle(owner.Deck);
                 break;
+
+            case DiscoverThen.SetTrap:
+            {
+                // 神器「陷阱大师」：发现一个陷阱并直接设置到空魔法槽（无空槽则置入手牌）
+                var trapEnt = _engine.CreateCardEntity(state, def, owner.Seat, Zone.SpellZone);
+                if (PlaceTrapIntoSlot(state, owner, trapEnt, events))
+                {
+                    trapEnt.PlacedTurnNumber = -1; // 决斗开始时设置，第一个回合即可发动
+                }
+                else
+                {
+                    if (owner.Hand.Count >= state.Config.MaxHandSize)
+                    {
+                        trapEnt.Zone = Zone.Graveyard;
+                        owner.Graveyard.Add(trapEnt.Id);
+                        events.Add(new CardBurnedEvt(owner.Seat, trapEnt.Id, def.Id));
+                    }
+                    else
+                    {
+                        trapEnt.Zone = Zone.Hand;
+                        owner.Hand.Add(trapEnt.Id);
+                        events.Add(new CardDrawnEvt(owner.Seat, trapEnt.Id, def.Id));
+                        OnCardAddedToHand(state, owner.Seat, trapEnt.Id, events);
+                    }
+                }
+                break;
+            }
+
+            case DiscoverThen.ShuffleIntoDeck:
+            {
+                // 把选中的那张实体牌本身洗回牌库（墓地的牌回到牌库，而非生成复制）
+                if (srcEntity == null) break;
+                var srcOwner = state.Players[srcEntity.OwnerSeat];
+                var prevZone = srcEntity.Zone;
+                if (prevZone == Zone.Graveyard) srcOwner.Graveyard.Remove(srcEntity.Id);
+                else if (prevZone == Zone.Hand) srcOwner.Hand.Remove(srcEntity.Id);
+                else if (prevZone == Zone.Deck) srcOwner.Deck.Remove(srcEntity.Id);
+                else if (prevZone == Zone.Board && srcEntity.SlotIndex >= 0 && srcOwner.MinionSlots[srcEntity.SlotIndex] == srcEntity.Id)
+                {
+                    srcOwner.MinionSlots[srcEntity.SlotIndex] = 0;
+                    srcEntity.SlotIndex = -1;
+                    _engine.DestroyAttachmentsOnLeave(state, srcEntity, events);
+                }
+
+                _engine.ApplyZoneTransitionRule(state, srcEntity, prevZone, Zone.Deck, pc.DiscoverDefinition?.KeepEnchantments ?? false);
+                srcEntity.OwnerSeat = owner.Seat;
+                owner.Deck.Add(srcEntity.Id);
+                state.Rng.Shuffle(owner.Deck);
+                break;
+            }
         }
+
+        // 发现结算后的后续动作（如「洗入牌库，然后抽一张牌」）
+        if (pc.DiscoverDefinition?.ThenActions is { Count: > 0 } thenActions)
+        {
+            var followUps = new List<QueuedAction>(thenActions.Count);
+            for (int ti = 0; ti < thenActions.Count; ti++)
+            {
+                followUps.Add(new QueuedAction
+                {
+                    Action = thenActions[ti],
+                    OwnerSeat = owner.Seat,
+                    SourceEntityId = pc.SourceEntityId,
+                    SourceCardId = pc.SourceCardId,
+                    ChosenTargetId = srcEntity?.Id ?? 0,
+                    PreferredSlot = pc.PreferredSlot,
+                });
+            }
+            state.ActionQueue.AddRange(followUps);
+        }
+    }
+
+    /// <summary>把一张陷阱/护符实体放入第一个空魔法槽；无空槽返回 false。</summary>
+    public bool PlaceTrapIntoSlot(GameState state, PlayerState owner, Entity ent, List<GameEvent> events)
+    {
+        int slot = -1;
+        for (int i = 0; i < owner.SpellSlots.Length; i++)
+        {
+            if (owner.SpellSlots[i] == 0) { slot = i; break; }
+        }
+        if (slot < 0) return false;
+
+        owner.SpellSlots[slot] = ent.Id;
+        ent.Zone = Zone.SpellZone;
+        ent.SlotIndex = slot;
+        ent.PlayOrder = state.NextPlayOrder++;
+        var kind = _engine.GetCardDef(ent.CardId).SpellKind ?? SpellKind.Trap;
+        events.Add(new SpellPlacedEvt(owner.Seat, ent.Id, ent.CardId, kind, slot));
+        return true;
     }
 
     private static void GrantExtraKeywordsEnchantment(GameState state, Entity ent, KeywordFlags flags, string sourceCardId)
@@ -2184,7 +2304,7 @@ public sealed class EffectExecutor
 
             case "MythicSnatchSteal":
             {
-                // 神·强夺：从对手牌库抽一张牌，这张牌加入你的收藏。
+                // 神·强夺：从对手牌库发现一张牌，这张牌加入你的收藏。
                 PlayerState? enemy = null;
                 for (int s = 0; s < state.Players.Length; s++)
                 {
@@ -2197,30 +2317,38 @@ public sealed class EffectExecutor
                 }
                 if (enemy == null) break;
 
-                int topId = enemy.Deck[0];
-                enemy.Deck.RemoveAt(0);
-                var stolen = state.GetEntity(topId);
-                var stolenDef = _engine.GetCardDef(stolen.CardId);
-                if (stolenDef.Collectible)
-                {
-                    owner.StolenToCollectionCardIds.Add(stolen.CardId);
-                    events.Add(new CardAddedToCollectionEvt(owner.Seat, stolen.CardId));
-                }
+                var optionEntityIds = new List<int>(enemy.Deck);
+                state.Rng.Shuffle(optionEntityIds);
+                if (optionEntityIds.Count > 3) optionEntityIds.RemoveRange(3, optionEntityIds.Count - 3);
+                var optionCardIds = new List<string>(optionEntityIds.Count);
+                for (int oi = 0; oi < optionEntityIds.Count; oi++)
+                    optionCardIds.Add(state.GetEntity(optionEntityIds[oi]).CardId);
 
-                stolen.OwnerSeat = owner.Seat;
-                if (owner.Hand.Count >= state.Config.MaxHandSize)
+                state.PendingChoice = new PendingChoice
                 {
-                    _engine.ApplyZoneTransitionRule(state, stolen, Zone.Deck, Zone.Graveyard);
-                    owner.Graveyard.Add(stolen.Id);
-                    events.Add(new CardBurnedEvt(owner.Seat, stolen.Id, stolen.CardId));
-                }
-                else
-                {
-                    _engine.ApplyZoneTransitionRule(state, stolen, Zone.Deck, Zone.Hand);
-                    owner.Hand.Add(stolen.Id);
-                    events.Add(new CardDrawnEvt(owner.Seat, stolen.Id, stolen.CardId));
-                    OnCardAddedToHand(state, owner.Seat, stolen.Id, events);
-                }
+                    Kind = ChoiceKind.Discover,
+                    Seat = owner.Seat,
+                    SourceEntityId = qa.SourceEntityId,
+                    SourceCardId = qa.SourceCardId,
+                    DiscoverAction = DiscoverThen.AddToHand,
+                    DiscoverDefinition = new ActionDef { Op = ActionOp.Discover, Then = DiscoverThen.AddToHand },
+                    DiscoverAddsToCollection = true,
+                    OptionCardIds = optionCardIds,
+                    OptionEntityIds = optionEntityIds,
+                };
+                events.Add(new ChoiceRequestedEvt(owner.Seat, ChoiceKind.Discover, optionCardIds, optionEntityIds));
+                break;
+            }
+
+            case "KyaruHeroSwap":
+            {
+                // 猫耳魔法使 凯露：本局决斗中将你的英雄替换为「凯露」（保留当前生命/护甲，换成新英雄技能）
+                var kyaruHero = state.TryGetEntity(owner.HeroEntityId);
+                if (kyaruHero == null || kyaruHero.Zone != Zone.HeroZone) break;
+                if (owner.HeroId == "H-KYARU") break;
+                owner.HeroId = "H-KYARU";
+                kyaruHero.CardId = "H-KYARU";
+                events.Add(new HeroSwappedEvt(owner.Seat, kyaruHero.Id, "H-KYARU"));
                 break;
             }
 
@@ -3289,5 +3417,42 @@ public sealed class EffectExecutor
         trapOwner.Graveyard.Add(trap.Id);
         trapOwner.Metrics.TrapsTriggered++;
         events.Add(new TrapTriggeredEvt(trapOwner.Seat, trap.Id, trap.CardId, oldSlot));
+
+        // 神器「陷阱大师」：你的陷阱触发时，对随机敌人造成 3 点法术伤害
+        if (_engine.HasRelic(state, trapOwner.Seat, RelicEffectKind.TrapMaster))
+        {
+            var victim = PickRandomEnemyCharacter(state, trapOwner.Seat);
+            if (victim != null)
+            {
+                events.Add(new RelicTriggeredEvt(trapOwner.Seat, "R-14"));
+                int dmg = 3 + _engine.GetSpellDamage(state, trapOwner.Seat);
+                _engine.DealDamage(state, victim, dmg, events, trap, trapOwner.Seat);
+            }
+        }
+    }
+
+    /// <summary>在敌方阵营（英雄 + 场上随从）中随机取一个仍存活的目标。</summary>
+    private Entity? PickRandomEnemyCharacter(GameState state, int seat)
+    {
+        int myTeam = state.Players[seat].Team;
+        var candidates = new List<Entity>();
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var ep = state.Players[s];
+            if (!ep.IsAlive || ep.Team == myTeam) continue;
+            var hero = state.TryGetEntity(ep.HeroEntityId);
+            if (hero != null && !hero.IsDestroyed) candidates.Add(hero);
+            for (int slot = 0; slot < ep.MinionSlots.Length; slot++)
+            {
+                int mid = ep.MinionSlots[slot];
+                if (mid == 0) continue;
+                var m = state.TryGetEntity(mid);
+                if (m == null || m.IsDestroyed) continue;
+                if (_engine.GetHealth(state, m) <= 0) continue;
+                candidates.Add(m);
+            }
+        }
+        if (candidates.Count == 0) return null;
+        return candidates[state.Rng.NextInt(candidates.Count)];
     }
 }

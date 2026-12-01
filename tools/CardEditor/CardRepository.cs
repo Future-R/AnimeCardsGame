@@ -67,9 +67,10 @@ public sealed class CardRepository
     public static readonly Dictionary<Keyword, string> KeywordToZh = new()
     {
         [Keyword.Taunt] = "守护", [Keyword.DivineShield] = "屏障", [Keyword.Rush] = "突袭",
-        [Keyword.Charge] = "冲锋", [Keyword.Windfury] = "风怒", [Keyword.Tradeable] = "可交易",
+        [Keyword.Charge] = "冲锋", [Keyword.Windfury] = "风怒", [Keyword.Tradeable] = "重铸",
         [Keyword.Echo] = "回响", [Keyword.Immune] = "免疫", [Keyword.Stealth] = "潜行",
         [Keyword.Deathtouch] = "死触", [Keyword.Lifesteal] = "汲取", [Keyword.Spellproof] = "魔免",
+        [Keyword.CannotAttack] = "无法攻击",
     };
 
     public static readonly JsonSerializerOptions PrettyJson = new()

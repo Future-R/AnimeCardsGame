@@ -242,7 +242,7 @@ public class Set2MechanicTests
     public void DarkWorldSnow_OnDiscard_DrawsOne()
     {
         var (engine, state) = Board();
-        var snow = Put(engine, state, 0, "暗黑界的师 丝诺");
+        var snow = Put(engine, state, 0, "暗黑界的术师 丝诺");
         Put(engine, state, 0, "白骨", Zone.Deck);
         var events = new List<GameEvent>();
         engine.Effects.DiscardSpecificCard(state, state.Players[0], snow.Id, events);
@@ -271,7 +271,7 @@ public class Set2MechanicTests
         Put(engine, state, 0, "巨斧袭击者");
         Put(engine, state, 0, "蓝宝石龙");
         Put(engine, state, 0, "白骨", Zone.Deck);
-        var dark = Put(engine, state, 0, "暗黑界的师 丝诺", Zone.Graveyard);
+        var dark = Put(engine, state, 0, "暗黑界的术师 丝诺", Zone.Graveyard);
         Play(engine, state, "暗黑界的援军");
 
         Assert.Equal(2, state.Players[0].Hand.Count); // 弃1抽1，法术本身离手

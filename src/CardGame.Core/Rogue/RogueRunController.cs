@@ -66,8 +66,10 @@ public sealed class RogueRunController
             });
         }
 
-        // 开局队列：5 包对应英雄的角色包
+        // 开局队列：5 包对应英雄的角色包，冒险技能可额外追加
         for (int i = 0; i < Catalog.Economy.InitialHeroPacks; i++)
+            run.PendingPackIds.Add(heroCfg.StarterPackId);
+        for (int i = 0; i < heroCfg.ExtraStartingPacks; i++)
             run.PendingPackIds.Add(heroCfg.StarterPackId);
 
         SaveRng(run, rng);
@@ -587,6 +589,56 @@ public sealed class RogueRunController
         };
     }
 
+    private DefeatReport BuildDefeatReport(RunState run, GameEngine engine, GameState finishedState, EnemyDef enemy)
+    {
+        var p = finishedState.Players[0];
+        var hero = finishedState.GetEntity(p.HeroEntityId);
+        var hpDef = enemy.HeroPower ?? Db.GetHero(enemy.HeroId).HeroPower;
+        int playerHp = Math.Max(0, engine.GetHealth(finishedState, hero));
+        int enemyHp = finishedState.Players.Length > 1
+            ? Math.Max(0, engine.GetHealth(finishedState, finishedState.GetEntity(finishedState.Players[1].HeroEntityId)))
+            : 0;
+
+        string cause;
+        if (p.LastHeroDamageAmount > 0 && p.LastHeroDamageSource.Length > 0)
+            cause = $"第 {p.LastHeroDamageTurn} 回合，被「{p.LastHeroDamageSource}」的 {p.LastHeroDamageAmount} 点伤害击破。";
+        else if (p.LastHeroDamageAmount > 0)
+            cause = $"第 {p.LastHeroDamageTurn} 回合，英雄生命被 {p.LastHeroDamageAmount} 点效果伤害耗尽。";
+        else
+            cause = "英雄生命归零。";
+
+        var m = p.Metrics;
+        return new DefeatReport
+        {
+            Floor = run.CurrentFloor,
+            EnemyId = enemy.Id,
+            EnemyName = enemy.Name,
+            EnemyTitle = enemy.Title,
+            EnemyHeroId = enemy.HeroId,
+            EnemyAvatarArt = enemy.AvatarArt,
+            EnemyHeroPowerName = hpDef.Name,
+            EnemyHeroPowerText = hpDef.Text,
+            EnemyHeroPowerPassive = hpDef.Passive,
+            EnemyHeroPowerCost = hpDef.Cost,
+            EnemyHpLeft = enemyHp,
+            PlayerHp = playerHp,
+            PlayerMaxHp = engine.GetMaxHealth(finishedState, hero),
+            Cause = cause,
+            TurnNumber = finishedState.TurnNumber,
+            TurnsTaken = m.TurnsTaken,
+            MinionsPlayed = m.MinionsPlayed,
+            SpellsPlayed = m.SpellsPlayed,
+            TrapsTriggered = m.TrapsTriggered,
+            FusionsSummoned = m.FusionsSummoned,
+            DamageDealt = m.DamageDealt,
+            DamageTaken = m.DamageTaken,
+            OverkillDamage = m.OverkillDamage,
+            DeckCardCount = run.Decks.Count > 0 && run.ActiveDeckIndex < run.Decks.Count
+                ? run.Decks[run.ActiveDeckIndex].CardIds.Count
+                : 0,
+        };
+    }
+
     /// <summary>结算肉鸽战斗结果：胜利则发 DP、收「神·强夺」战利品、生成奇偶发现奖励与奖励卡包；失败则进入结算。</summary>
     public void CompleteBattle(RunState run, GameEngine engine, GameState finishedState, RogueMetaProgress? meta = null)
     {
@@ -600,6 +652,7 @@ public sealed class RogueRunController
 
         if (!playerWon)
         {
+            run.Defeat = BuildDefeatReport(run, engine, finishedState, enemy);
             run.Phase = RunPhase.Defeat;
             if (meta != null) RecordRunToMeta(run, meta, victory: false);
             return;

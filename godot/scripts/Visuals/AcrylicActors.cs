@@ -62,7 +62,8 @@ public static class AcrylicActors
         int? overrideHp = null,
         bool isPlayable = false,
         bool isSelected = false,
-        bool isEchoCopy = false)
+        bool isEchoCopy = false,
+        bool forceTaunt = false)
     {
         // 拍立得收藏级亚克力卡砖比例：上方严格无遮挡 1:1 正方形插画视窗 + 下方独立精雕属性铭牌舱
         const float w = 1.52f, h = 2.02f, t = 0.086f;
@@ -195,6 +196,20 @@ public static class AcrylicActors
             outlineSize: 5,
             rimColor: rarityFrameCol);
 
+        // 手牌上的动态关键词（如太古的白石给青眼牌贴的守护）没有卡面文字，用角标提示
+        if (forceTaunt)
+        {
+            AddPopPillBadge(
+                root,
+                "守",
+                new Vector3(+0.47f, +0.74f, badgeZ),
+                width: 0.34f, height: 0.28f,
+                fillColor: StudioMaterials.PopYellow,
+                textColor: StudioMaterials.InkBlack,
+                outlineColor: StudioMaterials.InkBlack,
+                outlineSize: 0);
+        }
+
         if (card.Type == CardType.Minion || card.IsEquipment)
         {
             int shownAtk = overrideAtk ?? card.Attack ?? 0;
@@ -262,6 +277,7 @@ public static class AcrylicActors
         bool? hasTauntOverride = null,
         bool isFrozen = false,
         bool canAct = false,
+        bool canActRush = false,
         bool isHighlightedTarget = false,
         bool isStealth = false,
         bool isSpellproof = false,
@@ -298,6 +314,10 @@ public static class AcrylicActors
             ? StudioMaterials.CreateTranslucentPopFill(rimCol, 0.62f)
             : StudioMaterials.CreatePopBadgeFill(rimCol));
         root.AddChild(pedestal);
+
+        // 可攻击状态：普通可攻击为弱绿光圈，突袭当回合可攻击为弱黄光圈
+        if (canAct || canActRush)
+            AddReadyGlowRing(root, canActRush ? StudioMaterials.PopYellow : StudioMaterials.PopGreen);
 
         const float sq = 1.38f, slabT = 0.096f;
         const float shieldW = 1.48f, shieldH = 1.62f;
@@ -1077,6 +1097,18 @@ public static class AcrylicActors
 
         AttachPickArea(root, amuletCard, new Vector3(baseW + 0.12f, sq + baseH, baseD + 0.12f), new Vector3(0f, (sq + baseH) * 0.5f, 0f), entityId: entityId, pickKind: PickTargetKind.BoardEntity);
         return root;
+    }
+
+    /// <summary>可行动/可召唤提示：围绕底座的一圈较弱光环。</summary>
+    public static void AddReadyGlowRing(Node3D parent, Color color, float radius = 0.93f, float y = 0.045f)
+    {
+        parent.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = radius - 0.055f, OuterRadius = radius + 0.035f, Rings = 36, RingSegments = 8 },
+            Position = new Vector3(0f, y, -0.02f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = StudioMaterials.CreateTranslucentPopFill(color, 0.34f, renderPriority: 4),
+        });
     }
 
     public static Node3D CreateCardStack(int cardCount, int seat = 0, bool attachPickArea = false)

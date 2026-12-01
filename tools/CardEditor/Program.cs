@@ -69,6 +69,8 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 });
 
 int port = 5189;
+for (int i = 0; i < args.Length - 1; i++)
+    if (args[i] == "--port" && int.TryParse(args[i + 1], out int p)) port = p;
 string url = $"http://127.0.0.1:{port}";
 builder.WebHost.UseUrls(url);
 
@@ -232,7 +234,94 @@ app.MapGet("/api/rogue/all", () =>
         heroes = cat.HeroConfigs,
         economy = cat.Economy,
         packCovers = rogueRepo.ListPackCoverFiles(),
+        relicIcons = rogueRepo.ListRelicIconFiles(),
+        enemyAvatars = rogueRepo.ListEnemyAvatarFiles(),
+        heroArts = rogueRepo.ListHeroArtFiles(),
+        relicEffectKinds = Enum.GetNames<RelicEffectKind>(),
+        artOptions = BuildArtOptions(),
     });
+
+    List<object> BuildArtOptions()
+    {
+        var db = repo.LoadDatabase();
+        var list = new List<object>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        void Add(string path, string label)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !seen.Add(path)) return;
+            list.Add(new { path, label });
+        }
+        foreach (var c in db.All)
+            Add(c.Art, $"卡图 · {c.Name} ({c.Id})");
+        foreach (var h in db.Heroes)
+            Add(h.Art, $"英雄 · {h.Name} ({h.Id})");
+        foreach (var p in rogueRepo.ListPackCoverFiles())
+            Add(p, $"卡包封面 · {Path.GetFileName(p)}");
+        foreach (var p in rogueRepo.ListRelicIconFiles())
+            Add(p, $"神器图标 · {Path.GetFileName(p)}");
+        foreach (var p in rogueRepo.ListEnemyAvatarFiles())
+            Add(p, $"敌人头像 · {Path.GetFileName(p)}");
+        return list;
+    }
+});
+
+app.MapPost("/api/rogue/relics", (List<RelicDef> relics) =>
+{
+    var (ok, errors) = rogueRepo.SaveRelics(relics);
+    return ok ? Results.Ok(new { ok = true, count = relics.Count }) : Results.BadRequest(new { ok = false, errors });
+});
+
+app.MapPost("/api/rogue/heroes", (List<AdventureHeroConfig> configs) =>
+{
+    var (ok, errors) = rogueRepo.SaveHeroConfigs(configs);
+    return ok ? Results.Ok(new { ok = true, count = configs.Count }) : Results.BadRequest(new { ok = false, errors });
+});
+
+app.MapPost("/api/heroes", (List<HeroDef> heroes) =>
+{
+    var (ok, errors) = repo.SaveHeroes(heroes);
+    return ok ? Results.Ok(new { ok = true, count = heroes.Count }) : Results.BadRequest(new { ok = false, errors });
+});
+
+app.MapGet("/api/rogue/art/{kind}/{fileName}", (string kind, string fileName) =>
+{
+    string? dir = kind switch
+    {
+        "relics" => rogueRepo.RelicArtDir,
+        "enemies" => rogueRepo.EnemyArtDir,
+        "heroes" => repo.HeroesArtDir,
+        "packs" => rogueRepo.PacksArtDir,
+        _ => null,
+    };
+    if (dir == null) return Results.NotFound();
+    string safe = Path.GetFileName(fileName);
+    string p = Path.Combine(dir, safe);
+    if (!File.Exists(p)) return Results.NotFound();
+    string ct = safe.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp"
+        : safe.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ? "image/jpeg" : "image/png";
+    return Results.File(File.ReadAllBytes(p), ct);
+});
+
+app.MapPost("/api/rogue/art/{kind}/{id}/upload", async (string kind, string id, HttpRequest req) =>
+{
+    string? dir = kind switch
+    {
+        "relics" => rogueRepo.RelicArtDir,
+        "enemies" => rogueRepo.EnemyArtDir,
+        "heroes" => repo.HeroesArtDir,
+        _ => null,
+    };
+    if (dir == null) return Results.BadRequest(new { error = "无效图片类型" });
+    string safe = Path.GetFileName(id).Replace(" ", "_");
+    if (string.IsNullOrWhiteSpace(safe)) return Results.BadRequest(new { error = "无效 ID" });
+    Directory.CreateDirectory(dir);
+    using var ms = new MemoryStream();
+    await req.Body.CopyToAsync(ms);
+    if (ms.Length < 16) return Results.BadRequest(new { error = "图片为空" });
+    string ext = req.ContentType?.Contains("webp", StringComparison.OrdinalIgnoreCase) == true ? ".webp" : ".png";
+    string fileName = $"{safe}{ext}";
+    await File.WriteAllBytesAsync(Path.Combine(dir, fileName), ms.ToArray());
+    return Results.Ok(new { art = $"res://assets/{kind}/{fileName}", fileName });
 });
 
 app.MapGet("/api/pack-cover/{fileName}", (string fileName) =>

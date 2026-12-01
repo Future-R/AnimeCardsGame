@@ -88,6 +88,7 @@ public sealed class CardRepository
     public string HeroesPath => Path.Combine(RepoRoot, "godot", "data", "heroes.json");
     public string StarterDecksPath => Path.Combine(RepoRoot, "godot", "data", "starter_decks.json");
     public string ArtDir => Path.Combine(RepoRoot, "godot", "assets", "cards");
+    public string HeroesArtDir => Path.Combine(RepoRoot, "godot", "assets", "heroes");
     public string DefaultRushDuelDir { get; }
 
     public CardRepository(string repoRoot)
@@ -113,6 +114,36 @@ public sealed class CardRepository
         {
             string? heroesJson = File.Exists(HeroesPath) ? File.ReadAllText(HeroesPath) : null;
             return CardDatabase.Load(GetSetJsonFiles().Select(File.ReadAllText), heroesJson);
+        }
+    }
+
+    /// <summary>保存基础英雄数据（godot/data/heroes.json）：名称、生命、头像与决斗技能。</summary>
+    public (bool Ok, List<string> Errors) SaveHeroes(List<HeroDef> heroes)
+    {
+        lock (_sync)
+        {
+            if (heroes == null || heroes.Count == 0)
+                return (false, new List<string> { "至少保留 1 名英雄" });
+            foreach (var h in heroes)
+            {
+                if (string.IsNullOrWhiteSpace(h.Id)) return (false, new List<string> { "英雄 ID 不能为空" });
+                if (string.IsNullOrWhiteSpace(h.Name)) return (false, new List<string> { $"{h.Id}：英雄名称不能为空" });
+            }
+
+            string json = JsonSerializer.Serialize(heroes.OrderBy(h => h.Id, StringComparer.Ordinal).ToList(), PrettyJson) + "\n";
+            try
+            {
+                var db = CardDatabase.Load(GetSetJsonFiles().Select(File.ReadAllText), json);
+                var errs = db.Validate();
+                if (errs.Count > 0) return (false, errs);
+            }
+            catch (Exception ex)
+            {
+                return (false, new List<string> { $"英雄数据格式或技能 DSL 非法：{ex.Message}" });
+            }
+
+            File.WriteAllText(HeroesPath, json, new UTF8Encoding(false));
+            return (true, new List<string>());
         }
     }
 
@@ -184,10 +215,16 @@ public sealed class CardRepository
     public string NextCardId(string setCode)
     {
         string normSet = NormalizeSet(setCode);
-        var all = LoadAllCards().Where(c => string.Equals(c.Set, normSet, StringComparison.OrdinalIgnoreCase) && c.Collectible).ToList();
+        // 神话牌沿用 MY-xxx 编号（卡图/既有数据均为 MY 前缀），其余系列用 Sx-xxx
+        string prefix = string.Equals(normSet, "MYTHIC", StringComparison.OrdinalIgnoreCase) ? "MY" : normSet;
         int max = 0;
-        foreach (var c in all) max = Math.Max(max, ParseTrailingNum(c.Id));
-        return $"{normSet}-{max + 1:D3}";
+        // 统计该前缀下所有数字编号（含 collectible=false 的衍生物，如 MY-010 湖中剑），避免新 ID 撞号
+        foreach (var c in LoadAllCards())
+        {
+            if (!c.Id.StartsWith(prefix + "-", StringComparison.Ordinal)) continue;
+            if (int.TryParse(c.Id[(prefix.Length + 1)..], out int n)) max = Math.Max(max, n);
+        }
+        return $"{prefix}-{max + 1:D3}";
     }
 
     public (bool Ok, List<string> Errors, EditableCardDto? Saved) UpsertCard(EditableCardDto incoming)
@@ -204,7 +241,10 @@ public sealed class CardRepository
             if (string.IsNullOrWhiteSpace(incoming.Art))
                 incoming.Art = $"res://assets/cards/{incoming.Id}.webp";
 
-            var dupName = all.FirstOrDefault(c => c.Name == incoming.Name && c.Id != incoming.Id);
+            // 仅正式卡之间要求唯一卡名；衍生物允许与本体同名（如「机动要塞铁堡垒」衍生物）。
+            var dupName = incoming.Collectible
+                ? all.FirstOrDefault(c => c.Collectible && c.Name == incoming.Name && c.Id != incoming.Id)
+                : null;
             if (dupName != null)
                 return (false, new List<string> { $"已存在同名卡牌：{dupName.Name}（{dupName.Id}）" }, null);
 
@@ -413,7 +453,8 @@ public sealed class CardRepository
         c.Text = (c.Text ?? "").Trim()
             .Replace("圣盾", "屏障", StringComparison.Ordinal)
             .Replace("嘲讽", "守护", StringComparison.Ordinal)
-            .Replace("系命", "汲取", StringComparison.Ordinal);
+            .Replace("系命", "吸血", StringComparison.Ordinal)
+            .Replace("汲取", "吸血", StringComparison.Ordinal);
         c.ArtSource = (c.ArtSource ?? "").Trim();
         c.FusionMaterials = (c.FusionMaterials ?? new()).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToList();
         c.FusionRules = (c.FusionRules ?? new()).Where(r => r != null && r.Count > 0).ToList();

@@ -158,6 +158,8 @@
         <button class="nav-tab" id="tabBtnStress" onclick="switchWorkbenchTab('stress')">📊 压测与平衡</button>
         <button class="nav-tab" id="tabBtnPacks" onclick="switchWorkbenchTab('packs')">📦 肉鸽补充包</button>
         <button class="nav-tab" id="tabBtnStages" onclick="switchWorkbenchTab('stages')">🗺️ 肉鸽关卡</button>
+        <button class="nav-tab" id="tabBtnHeroes" onclick="switchWorkbenchTab('heroes')">🦸 英雄</button>
+        <button class="nav-tab" id="tabBtnRelics" onclick="switchWorkbenchTab('relics')">🏺 神器</button>
       </div>
     </div>
     <div class="top-actions" id="cardTopActions">
@@ -200,6 +202,7 @@
             <option value="ALL">全部卡包</option>
             <option value="S1">第一批 (S1)</option>
             <option value="S2">第二批 (S2)</option>
+            <option value="MYTHIC">神话牌 (MYTHIC)</option>
             <option value="TOKEN">衍生物</option>
           </select>
           <select id="typeFilter" onchange="renderList()">
@@ -231,6 +234,7 @@
               <option value="S1">S1 (第一批)</option>
               <option value="S2">S2 (第二批)</option>
               <option value="S3">S3 (第三批)</option>
+              <option value="MYTHIC">MYTHIC (神话牌)</option>
             </select>
           </div>
           <div>
@@ -248,6 +252,7 @@
               <option value="Rare">稀有 (Rare)</option>
               <option value="Epic">史诗 (Epic)</option>
               <option value="Legendary">传说 (Legendary)</option>
+              <option value="Mythic">神话 (Mythic)</option>
             </select>
           </div>
         </div>
@@ -261,6 +266,7 @@
               <option value="Normal">普通法术</option>
               <option value="Trap">陷阱法术</option>
               <option value="Amulet">护符法术</option>
+              <option value="Equipment">装备法术</option>
             </select>
           </div>
           <div>
@@ -691,10 +697,11 @@
 
     function onKindChanged() {
       const k = document.getElementById('fKind').value;
-      document.getElementById('wrapAtk').style.display = k === 'Minion' ? '' : 'none';
+      const needsAtk = k === 'Minion' || k === 'Equipment';
+      document.getElementById('wrapAtk').style.display = needsAtk ? '' : 'none';
       document.getElementById('wrapHp').style.display = k === 'Minion' ? '' : 'none';
       document.getElementById('wrapFusion').style.display = k === 'Fusion' ? '' : 'none';
-      document.getElementById('wrapDur').style.display = k === 'Amulet' ? '' : 'none';
+      document.getElementById('wrapDur').style.display = (k === 'Amulet' || k === 'Equipment') ? '' : 'none';
       syncPreview();
     }
 
@@ -777,10 +784,10 @@
         set: document.getElementById('fSet').value,
         type: (kind === 'Minion' || kind === 'Fusion') ? 'Minion' : 'Spell',
         spellKind: (kind === 'Minion' || kind === 'Fusion') ? null : kind,
-        durability: kind === 'Amulet' ? (optInt('fDur') || 1) : null,
+        durability: (kind === 'Amulet' || kind === 'Equipment') ? (optInt('fDur') || 1) : null,
         rarity: document.getElementById('fRarity').value,
         cost: parseInt(document.getElementById('fCost').value || '0', 10),
-        attack: kind === 'Minion' ? (optInt('fAtk') ?? 0) : null,
+        attack: (kind === 'Minion' || kind === 'Equipment') ? (optInt('fAtk') ?? 0) : null,
         health: kind === 'Minion' ? (optInt('fHp') ?? 1) : null,
         tribes: Array.from(selectedTribes),
         keywords: Array.from(selectedKeywords),
@@ -804,8 +811,11 @@
     async function saveCurrentCard() {
       const dto = collectDto();
       if (!dto) return;
+      // 表单未覆盖的字段（synergy / equipRequireTribe / canEquipHero / script / costPerEnemyMinion / trapProof 等）沿用原卡，避免保存时被清空
+      const original = cards.find(c => c.id === currentId);
+      const payload = original ? Object.assign({}, original, dto) : dto;
       const resp = await fetch('/api/cards', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dto)
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
       });
       const data = await resp.json();
       if (!resp.ok) {
@@ -842,9 +852,10 @@
       document.getElementById('previewName').textContent = document.getElementById('fName').value || '未命名';
       document.getElementById('previewStats').textContent = kind === 'Minion'
         ? `${document.getElementById('fAtk').value || 0}/${document.getElementById('fHp').value || 1}`
-        : kind === 'Fusion' ? '融合' : kind === 'Trap' ? '陷阱' : kind === 'Amulet' ? `护符${document.getElementById('fDur').value || 1}` : '法术';
+        : kind === 'Fusion' ? '融合' : kind === 'Trap' ? '陷阱' : kind === 'Amulet' ? `护符${document.getElementById('fDur').value || 1}`
+        : kind === 'Equipment' ? `装备 ${document.getElementById('fAtk').value || 0}/${document.getElementById('fDur').value || 1}` : '法术';
 
-      const borderCol = rarity === 'Legendary' ? '#ffd600' : rarity === 'Epic' ? '#ff2e88' : rarity === 'Rare' ? '#00e5ff' : '#475569';
+      const borderCol = rarity === 'Mythic' ? '#ff3377' : rarity === 'Legendary' ? '#ffd600' : rarity === 'Epic' ? '#ff2e88' : rarity === 'Rare' ? '#00e5ff' : '#475569';
       document.getElementById('previewFrame').style.borderColor = borderCol;
 
       const txt = document.getElementById('fText').value.trim();
@@ -1179,7 +1190,15 @@
             <div><label>英雄生命</label><input id="rgEnHp" type="number" min="1" max="200" oninput="rgSyncEnemyForm()" /></div>
             <div><label>底层英雄模板</label><select id="rgEnHeroId" onchange="rgSyncEnemyForm()"></select></div>
             <div><label>战后掉落敌人包</label><select id="rgEnPackId" onchange="rgSyncEnemyForm()"></select></div>
-            <div><label>头像卡图路径</label><input id="rgEnAvatar" oninput="rgSyncEnemyForm()" /></div>
+            <div>
+              <label>头像（可选卡图 / 英雄 / 导入图片）</label>
+              <select id="rgEnAvatar" onchange="rgSyncEnemyForm()"></select>
+              <div style="display:flex;gap:6px;margin-top:6px;align-items:center;">
+                <input type="file" id="rgEnAvatarFile" accept="image/png,image/webp,image/jpeg" style="display:none;" onchange="rgUploadArt('enemies','enemy',this)" />
+                <button class="btn-cyan" style="white-space:nowrap;padding:6px 10px;" onclick="document.getElementById('rgEnAvatarFile').click()">上传头像</button>
+                <img id="rgEnAvatarPreview" style="width:34px;height:34px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1212,6 +1231,17 @@
               <textarea class="code" id="rgEnSpecialRulesJson" style="min-height:140px;" oninput="rgSyncEnemyJson()"></textarea>
             </div>
           </div>
+          <div class="grid-2" style="margin-top:10px;">
+            <div>
+              <label>敌人技能图标（写入 heroPower.icon）</label>
+              <select id="rgEnSkillIcon" onchange="rgSetEnemySkillIcon()"></select>
+              <div style="display:flex;gap:6px;margin-top:6px;align-items:center;">
+                <input type="file" id="rgEnSkillIconFile" accept="image/png,image/webp,image/jpeg" style="display:none;" onchange="rgUploadArt('enemies','enemyskill',this)" />
+                <button class="btn-cyan" style="white-space:nowrap;padding:6px 10px;" onclick="document.getElementById('rgEnSkillIconFile').click()">上传技能图标</button>
+                <img id="rgEnSkillIconPreview" style="width:34px;height:34px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />
+              </div>
+            </div>
+          </div>
           <div style="margin-top:10px;">
             <label>敌人携带神器（可选）</label>
             <div class="chips" id="rgEnRelicChips"></div>
@@ -1228,6 +1258,124 @@
           <div id="rgEnAddResults" style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-bottom:10px;"></div>
           <div style="font-size:12px;color:var(--yellow);font-weight:800;margin-bottom:6px;">当前主牌组 + 额外牌组（点击 −1 移除）</div>
           <div id="rgEnDeckList" style="max-height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 6: 英雄（基础数据 + 冒险技能） ==================== -->
+  <div class="tab-pane" id="paneHeroes">
+    <div class="workspace" style="grid-template-columns: 300px 1fr;">
+      <div class="col-list">
+        <div class="filters"><input id="rgHeroSearch" placeholder="🔍 搜索英雄名称 / ID..." oninput="rgRenderHeroList()" /></div>
+        <div class="card-list" id="rgHeroList"></div>
+      </div>
+      <div class="col-form">
+        <div id="rgHeroMsgBox" class="msg-box"></div>
+        <div class="section">
+          <div class="section-title"><span>🦸 基础英雄 · 头像与决斗技能</span></div>
+          <div class="grid-4">
+            <div><label>英雄 ID</label><input id="rgHeroId" readonly /></div>
+            <div><label>英雄名称</label><input id="rgHeroName" oninput="rgSyncHeroForm()" /></div>
+            <div><label>基础生命</label><input id="rgHeroHealth" type="number" min="1" max="200" oninput="rgSyncHeroForm()" /></div>
+            <div>
+              <label>英雄头像</label>
+              <select id="rgHeroArtSelect" onchange="rgSyncHeroForm()"></select>
+              <div style="display:flex;gap:6px;margin-top:6px;align-items:center;">
+                <input type="file" id="rgHeroArtFile" accept="image/png,image/webp,image/jpeg" style="display:none;" onchange="rgUploadArt('heroes','hero',this)" />
+                <button class="btn-cyan" style="white-space:nowrap;padding:6px 10px;" onclick="document.getElementById('rgHeroArtFile').click()">上传头像</button>
+                <img id="rgHeroArtPreview" style="width:34px;height:34px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />
+              </div>
+            </div>
+          </div>
+          <div class="grid-4" style="margin-top:10px;">
+            <div><label>技能名称</label><input id="rgHeroPowerName" oninput="rgSyncHeroForm()" /></div>
+            <div><label>技能费用</label><input id="rgHeroPowerCost" type="number" min="0" max="20" oninput="rgSyncHeroForm()" /></div>
+            <div style="display:flex;align-items:center;gap:8px;padding-top:18px;">
+              <input id="rgHeroPowerPassive" type="checkbox" style="width:18px;height:18px;" onchange="rgSyncHeroForm()" />
+              <label style="margin:0;color:var(--text);">被动技能</label>
+            </div>
+            <div>
+              <label>技能图标</label>
+              <select id="rgHeroPowerIconSelect" onchange="rgSyncHeroForm()"></select>
+              <div style="display:flex;gap:6px;margin-top:6px;align-items:center;">
+                <input type="file" id="rgHeroPowerIconFile" accept="image/png,image/webp,image/jpeg" style="display:none;" onchange="rgUploadArt('heroes','heropower',this)" />
+                <button class="btn-cyan" style="white-space:nowrap;padding:6px 10px;" onclick="document.getElementById('rgHeroPowerIconFile').click()">上传图标</button>
+                <img id="rgHeroPowerIconPreview" style="width:34px;height:34px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:10px;"><label>技能描述</label><input id="rgHeroPowerText" oninput="rgSyncHeroForm()" /></div>
+          <div style="margin-top:10px;"><label>技能效果 JSON (Effects)</label><textarea class="code" id="rgHeroPowerEffects" style="min-height:150px;" oninput="rgSyncHeroForm()"></textarea></div>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><span>🌟 冒险技能（肉鸽）</span></div>
+          <div class="grid-4">
+            <div><label>冒险技能名称</label><input id="rgAdvName" oninput="rgSyncHeroForm()" /></div>
+            <div><label>初始角色包</label><select id="rgAdvStarterPack" onchange="rgSyncHeroForm()"></select></div>
+            <div><label>初始 DP 加成</label><input id="rgAdvDp" type="number" min="0" oninput="rgSyncHeroForm()" /></div>
+            <div><label>额外开局卡包</label><input id="rgAdvPacks" type="number" min="0" max="20" oninput="rgSyncHeroForm()" /></div>
+          </div>
+          <div class="grid-4" style="margin-top:10px;">
+            <div><label>牌店折扣 %</label><input id="rgAdvDiscount" type="number" min="0" max="90" oninput="rgSyncHeroForm()" /></div>
+            <div><label>免费刷新次数</label><input id="rgAdvRefresh" type="number" min="0" max="10" oninput="rgSyncHeroForm()" /></div>
+            <div><label>发现候选加成</label><input id="rgAdvDiscover" type="number" min="0" max="5" oninput="rgSyncHeroForm()" /></div>
+            <div><label>胜利额外敌人包</label><input id="rgAdvEnemyPacks" type="number" min="0" max="5" oninput="rgSyncHeroForm()" /></div>
+          </div>
+          <div style="margin-top:10px;"><label>冒险技能描述</label><input id="rgAdvDesc" oninput="rgSyncHeroForm()" /></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
+            <input id="rgAdvUnlocked" type="checkbox" style="width:18px;height:18px;" onchange="rgSyncHeroForm()" />
+            <label style="margin:0;color:var(--text);">默认解锁</label>
+          </div>
+          <div style="margin-top:12px;">
+            <button class="btn-yellow" onclick="rgSaveHeroes()">💾 保存全部英雄（基础数据 + 冒险技能）</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 7: 神器 ==================== -->
+  <div class="tab-pane" id="paneRelics">
+    <div class="workspace" style="grid-template-columns: 300px 1fr 330px;">
+      <div class="col-list">
+        <div class="filters"><input id="rgRelicSearch" placeholder="🔍 搜索神器名称 / ID..." oninput="rgRenderRelicList()" /></div>
+        <div class="card-list" id="rgRelicList"></div>
+      </div>
+      <div class="col-form">
+        <div id="rgRelicMsgBox" class="msg-box"></div>
+        <div class="section">
+          <div class="section-title"><span>🏺 神器档案</span></div>
+          <div class="grid-4">
+            <div><label>神器 ID</label><input id="rgRelicId" oninput="rgSyncRelicForm()" /></div>
+            <div><label>神器名称</label><input id="rgRelicName" oninput="rgSyncRelicForm()" /></div>
+            <div><label>效果类型</label><select id="rgRelicEffect" onchange="rgSyncRelicForm()"></select></div>
+            <div><label>牌店售价 (DP)</label><input id="rgRelicPrice" type="number" min="0" oninput="rgSyncRelicForm()" /></div>
+          </div>
+          <div style="margin-top:10px;"><label>神器描述</label><input id="rgRelicDesc" oninput="rgSyncRelicForm()" /></div>
+          <div style="margin-top:10px;">
+            <label>神器图标</label>
+            <select id="rgRelicIconSelect" onchange="rgSyncRelicForm()"></select>
+            <div style="display:flex;gap:6px;margin-top:6px;align-items:center;">
+              <input type="file" id="rgRelicIconFile" accept="image/png,image/webp,image/jpeg" style="display:none;" onchange="rgUploadArt('relics','relic',this)" />
+              <button class="btn-cyan" style="white-space:nowrap;padding:6px 10px;" onclick="document.getElementById('rgRelicIconFile').click()">上传图标</button>
+              <img id="rgRelicIconPreview" style="width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;">
+            <button class="btn-cyan" onclick="rgCreateRelic()">＋ 新建神器</button>
+            <button class="btn-yellow" onclick="rgSaveRelics()">💾 保存全部神器</button>
+          </div>
+        </div>
+      </div>
+      <div class="col-preview">
+        <div class="section" style="padding:14px;text-align:center;">
+          <div style="font-size:12px;color:var(--muted);font-weight:800;margin-bottom:8px;">神器预览</div>
+          <img id="rgRelicBigIcon" style="width:96px;height:96px;object-fit:cover;border-radius:14px;border:3px solid var(--yellow);" />
+          <div id="rgRelicBigName" style="font-weight:900;font-size:18px;margin-top:10px;color:var(--yellow);"></div>
+          <div id="rgRelicBigDesc" style="font-size:13px;color:var(--text);margin-top:6px;"></div>
+          <div id="rgRelicBigPrice" style="font-size:13px;color:var(--cyan);margin-top:8px;font-weight:800;"></div>
         </div>
       </div>
     </div>

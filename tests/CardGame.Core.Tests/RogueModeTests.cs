@@ -325,6 +325,66 @@ public class RogueModeTests
     }
 
     [Fact]
+    public void Defeat_CreatesReviewReport_WithEnemyCauseStatsAndPersistence()
+    {
+        var ctrl = new RogueRunController(Db.Value, Catalog.Value);
+        var run = ctrl.StartNewRun("H-KAIBA", 777UL);
+        run.Phase = RunPhase.InBattle;
+        run.CurrentFloor = 1;
+        string enemyId = run.Floors[0].CandidateEnemyIds[0];
+        run.ActiveEnemyId = enemyId;
+        var enemy = Catalog.Value.GetEnemy(enemyId);
+
+        var filler = Enumerable.Repeat(Db.Value.FindByName("精灵剑士")!.Id, 20).ToArray();
+        var state = GameEngine.Create1v1(Db.Value, 123UL, "H-KAIBA", filler, "H-YUGI", filler);
+        var engine = new GameEngine(Db.Value);
+        var p0 = state.Players[0];
+        p0.Metrics.TurnsTaken = 7;
+        p0.Metrics.MinionsPlayed = 11;
+        p0.Metrics.SpellsPlayed = 4;
+        p0.Metrics.TrapsTriggered = 2;
+        p0.Metrics.FusionsSummoned = 1;
+        p0.Metrics.DamageDealt = 22;
+        p0.Metrics.DamageTaken = 30;
+        p0.Metrics.OverkillDamage = 3;
+        p0.LastHeroDamageSource = "青眼白龙";
+        p0.LastHeroDamageAmount = 9;
+        p0.LastHeroDamageTurn = 7;
+        var hero = state.GetEntity(p0.HeroEntityId);
+        hero.Damage = engine.GetMaxHealth(state, hero);
+        state.WinningTeam = 1;
+        state.Phase = GamePhase.GameOver;
+
+        ctrl.CompleteBattle(run, engine, state, null);
+
+        Assert.Equal(RunPhase.Defeat, run.Phase);
+        var d = run.Defeat;
+        Assert.NotNull(d);
+        Assert.Equal(1, d!.Floor);
+        Assert.Equal(enemyId, d.EnemyId);
+        Assert.Equal(enemy.Name, d.EnemyName);
+        Assert.Equal(enemy.HeroId, d.EnemyHeroId);
+        Assert.False(string.IsNullOrWhiteSpace(d.EnemyHeroPowerName));
+        Assert.Contains("青眼白龙", d.Cause);
+        Assert.Equal(0, d.PlayerHp);
+        Assert.Equal(7, d.TurnsTaken);
+        Assert.Equal(11, d.MinionsPlayed);
+        Assert.Equal(4, d.SpellsPlayed);
+        Assert.Equal(2, d.TrapsTriggered);
+        Assert.Equal(1, d.FusionsSummoned);
+        Assert.Equal(22, d.DamageDealt);
+        Assert.Equal(30, d.DamageTaken);
+        Assert.Equal(3, d.OverkillDamage);
+
+        // 复盘快照可随 run.json 持久化
+        var roundTrip = RogueRunController.DeserializeRun(RogueRunController.SerializeRun(run));
+        Assert.NotNull(roundTrip);
+        Assert.NotNull(roundTrip!.Defeat);
+        Assert.Equal(d.Cause, roundTrip.Defeat!.Cause);
+        Assert.Equal(d.EnemyName, roundTrip.Defeat.EnemyName);
+    }
+
+    [Fact]
     public void RogueFullRunLifecycle_PackGuarantee_Shop_Heroes_And_AiBattle_AreDeterministic()
     {
         var ctrl = new RogueRunController(Db.Value, Catalog.Value);
@@ -339,11 +399,13 @@ public class RogueModeTests
             Assert.Contains(pulls, p => Db.Value.Get(p.CardId).Rarity != Rarity.Common);
         }
 
-        // 2. 验证三位英雄特性（海马初始DP+8折、游戏免费刷新+4选1、城之内双敌人包）
+        // 2. 验证三位英雄特性（海马额外 3 包 + 200DP、游戏免费刷新+4选1、城之内双敌人包）
         var kaibaRun = ctrl.StartNewRun("H-KAIBA", 9001UL);
         var yugiRun = ctrl.StartNewRun("H-YUGI", 9001UL);
         var joeyRun = ctrl.StartNewRun("H-JOEY", 9001UL);
-        Assert.Equal(Catalog.Value.Economy.StartingDp + 150, kaibaRun.DuelPoints);
+        Assert.Equal(Catalog.Value.Economy.StartingDp + 200, kaibaRun.DuelPoints);
+        Assert.Equal(Catalog.Value.Economy.InitialHeroPacks + 3, kaibaRun.PendingPackIds.Count);
+        Assert.All(kaibaRun.PendingPackIds, id => Assert.Equal("PACK-HERO-KAIBA", id));
         Assert.Equal(8, kaibaRun.Floors.Count);
         Assert.Single(kaibaRun.Floors[0].CandidateEnemyIds);
         Assert.Single(kaibaRun.Floors[7].CandidateEnemyIds);

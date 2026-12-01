@@ -9,7 +9,7 @@ let wbSortAsc = false;
 let wbInitialized = false;
 
 function switchWorkbenchTab(tab) {
-  const tabs = ['cards', 'decks', 'stress', 'packs', 'stages'];
+  const tabs = ['cards', 'decks', 'stress', 'packs', 'stages', 'heroes', 'relics'];
   for (const t of tabs) {
     const cap = t.charAt(0).toUpperCase() + t.slice(1);
     const pane = document.getElementById('pane' + cap);
@@ -35,7 +35,7 @@ function switchWorkbenchTab(tab) {
   } else if (tab === 'cards') {
     // 回到卡牌编辑时刷新补充包引用统计（可能刚在肉鸽页改过卡池）
     if (typeof loadCardPackRefs === 'function') loadCardPackRefs();
-  } else if (tab === 'packs' || tab === 'stages') {
+  } else if (tab === 'packs' || tab === 'stages' || tab === 'heroes' || tab === 'relics') {
     if (typeof rgOnTabOpen === 'function') rgOnTabOpen(tab);
   }
 }

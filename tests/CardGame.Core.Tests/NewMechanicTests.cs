@@ -431,7 +431,7 @@ public class NewMechanicTests
     public void EvolveWheel_CoversAll11Slices_AndDuplicateSingleInstanceKeywordsDoNotStack()
     {
         Assert.Equal(
-            new[] { "潜行", "死触", "+1/+1", "+3攻击", "+3生命", "魔免", "守护", "2连击", "屏障", "汲取", "突袭" },
+            new[] { "潜行", "死触", "+1/+1", "+3攻击", "+3生命", "魔免", "守护", "2连击", "屏障", "吸血", "突袭" },
             EvolveWheel.Labels);
 
         // 逐一验证全部 11 个转盘扇区的落地效果与随机转盘同种子确定性

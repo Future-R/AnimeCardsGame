@@ -1,5 +1,20 @@
 [
   {
+    "id": "H-JOEY",
+    "name": "城之内克也",
+    "health": 30,
+    "art": "res://assets/heroes/H-JOEY.webp",
+    "heroPower": {
+      "name": "强运",
+      "cost": 0,
+      "passive": true,
+      "passiveId": "StrongLuck",
+      "text": "被动。每回合一次，你可以重掷你发起的不满意的拼点或转盘。",
+      "icon": "",
+      "effects": []
+    }
+  },
+  {
     "id": "H-KAIBA",
     "name": "海马濑人",
     "health": 30,
@@ -7,17 +22,26 @@
     "heroPower": {
       "name": "压倒性力量",
       "cost": 2,
+      "passive": false,
       "text": "直到回合结束，所有友方随从+1攻击。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
           "actions": [
             {
               "op": "Buff",
+              "target": {
+                "who": "All",
+                "side": "Friendly",
+                "kind": "Minion",
+                "excludeSelf": false
+              },
               "atk": 1,
               "hp": 0,
+              "spell": false,
               "temporary": true,
-              "target": { "who": "All", "side": "Friendly", "kind": "Minion" }
+              "keepEnchantments": false
             }
           ]
         }
@@ -32,35 +56,33 @@
     "heroPower": {
       "name": "魔导冲击",
       "cost": 2,
+      "passive": false,
       "text": "造成1点法术伤害。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
-          "target": { "who": "Chosen", "side": "Any", "kind": "Character" },
+          "target": {
+            "who": "Chosen",
+            "side": "Any",
+            "kind": "Character",
+            "excludeSelf": false
+          },
           "actions": [
             {
               "op": "Damage",
               "amount": 1,
+              "target": {
+                "who": "Chosen",
+                "excludeSelf": false
+              },
               "spell": true,
-              "target": { "who": "Chosen" }
+              "temporary": false,
+              "keepEnchantments": false
             }
           ]
         }
       ]
-    }
-  },
-  {
-    "id": "H-JOEY",
-    "name": "城之内克也",
-    "health": 30,
-    "art": "res://assets/heroes/H-JOEY.webp",
-    "heroPower": {
-      "name": "强运",
-      "cost": 0,
-      "passive": true,
-      "passiveId": "StrongLuck",
-      "text": "被动。每回合一次，你可以重掷你发起的不满意的拼点或转盘。",
-      "effects": []
     }
   }
 ]

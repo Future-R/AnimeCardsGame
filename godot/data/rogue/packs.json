@@ -212,7 +212,7 @@
     "id": "PACK-ENEMY-UNDEAD",
     "name": "冥界复苏敌人包",
     "kind": "Enemy",
-    "description": "亡灵与墓地强敌掉落：死者苏生、骷髅拼点、潜行汲取与天之冥福。",
+    "description": "亡灵与墓地强敌掉落：死者苏生、骷髅拼点、潜行吸血与天之冥福。",
     "coverArt": "res://assets/cards/S1-016.webp",
     "accentColor": "#10B981",
     "price": 130,

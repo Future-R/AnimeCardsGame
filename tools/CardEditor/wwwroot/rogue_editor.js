@@ -3,9 +3,15 @@ let rgLoaded = false;
 let rgRelics = [];
 let rgPacks = [];
 let rgEnemies = [];
+let rgHeroConfigs = [];
 let rgPackCovers = [];
+let rgArtOptions = [];
+let rgRelicEffectKinds = [];
 let rgActivePackIdx = 0;
 let rgActiveEnemyIdx = 0;
+let rgActiveHeroIdx = 0;
+let rgActiveRelicIdx = 0;
+let rgHeroJsonOk = true;
 
 const RG_RARITY_ZH = { Common: '普通', Rare: '稀有', Epic: '史诗', Legendary: '传说', Mythic: '神话' };
 const RG_RARITY_COL = { Common: '#94a3b8', Rare: '#38bdf8', Epic: '#c084fc', Legendary: '#facc15', Mythic: '#fb7185' };
@@ -21,6 +27,12 @@ async function rgOnTabOpen(tab) {
   } else if (tab === 'stages') {
     rgRenderEnemyList();
     rgLoadEnemyForm();
+  } else if (tab === 'heroes') {
+    rgRenderHeroList();
+    rgLoadHeroForm();
+  } else if (tab === 'relics') {
+    rgRenderRelicList();
+    rgLoadRelicForm();
   }
 }
 
@@ -33,8 +45,12 @@ async function rgLoadAll() {
   rgRelics = data.relics || [];
   rgPacks = data.packs || [];
   rgEnemies = data.enemies || [];
+  rgHeroConfigs = data.heroes || [];
   rgPackCovers = data.packCovers || [];
+  rgArtOptions = data.artOptions || [];
+  rgRelicEffectKinds = data.relicEffectKinds || [];
   rgLoaded = true;
+  rgEnsureHeroConfigs();
   rgRefreshCoverOptions();
   rgRefreshEnemyDropdowns();
 }
@@ -445,7 +461,8 @@ function rgLoadEnemyForm() {
   document.getElementById('rgEnHp').value = e.heroHealth ?? 12;
   document.getElementById('rgEnHeroId').value = e.heroId || 'H-KAIBA';
   document.getElementById('rgEnPackId').value = e.enemyPackId || '';
-  document.getElementById('rgEnAvatar').value = e.avatarArt || '';
+  rgFillArtSelect('rgEnAvatar', e.avatarArt || '');
+  rgUpdateArtPreview('rgEnAvatarPreview', e.avatarArt || '');
 
   const ai = e.aiProfile || { name: '标准', boardWeightPct: 100, aggroWeightPct: 100, handWeightPct: 100, mistakePercent: 0, smartDiscover: true };
   e.aiProfile = ai;
@@ -458,6 +475,8 @@ function rgLoadEnemyForm() {
 
   document.getElementById('rgEnHeroPowerJson').value = JSON.stringify(e.heroPower || null, null, 2);
   document.getElementById('rgEnSpecialRulesJson').value = JSON.stringify(e.specialRules || [], null, 2);
+  rgFillArtSelect('rgEnSkillIcon', e.heroPower?.icon || '');
+  rgUpdateArtPreview('rgEnSkillIconPreview', e.heroPower?.icon || '');
 
   rgRenderEnemyRelics();
   rgRenderEnemyCardAdder();
@@ -475,6 +494,7 @@ function rgSyncEnemyForm() {
   e.heroId = document.getElementById('rgEnHeroId').value;
   e.enemyPackId = document.getElementById('rgEnPackId').value;
   e.avatarArt = document.getElementById('rgEnAvatar').value.trim();
+  rgUpdateArtPreview('rgEnAvatarPreview', e.avatarArt);
   e.aiProfile = {
     name: document.getElementById('rgAiName').value.trim() || '标准',
     mistakePercent: parseInt(document.getElementById('rgAiMistake').value || '0', 10),
@@ -484,6 +504,18 @@ function rgSyncEnemyForm() {
     smartDiscover: document.getElementById('rgAiSmart').checked,
   };
   rgRenderEnemyList();
+}
+
+function rgSetEnemySkillIcon() {
+  const e = rgEnemies[rgActiveEnemyIdx];
+  if (!e) return;
+  const icon = document.getElementById('rgEnSkillIcon').value;
+  try {
+    const hp = JSON.parse(document.getElementById('rgEnHeroPowerJson').value || 'null');
+    if (hp) { hp.icon = icon; document.getElementById('rgEnHeroPowerJson').value = JSON.stringify(hp, null, 2); }
+    e.heroPower = hp;
+  } catch { /* JSON 非法时仅保留选择，等待用户修正 */ }
+  rgUpdateArtPreview('rgEnSkillIconPreview', icon);
 }
 
 function rgSyncEnemyJson() {
@@ -631,4 +663,288 @@ async function rgSaveEnemies() {
   } else {
     rgShowMsg('rgEnemyMsgBox', '❌ 保存失败：\n' + (data.errors || []).join('\n'), false);
   }
+}
+
+// ==================== 英雄 / 神器编辑器 ====================
+
+function rgArtUrl(resPath) {
+  if (!resPath) return '';
+  if (resPath.startsWith('res://assets/cards/')) {
+    const matched = cards.find(c => c.art === resPath);
+    if (matched) return '/api/art/' + encodeURIComponent(matched.id);
+    const stem = resPath.split('/').pop().replace(/\.[^.]+$/, '');
+    return '/api/art/' + encodeURIComponent(stem);
+  }
+  if (resPath.startsWith('res://assets/')) {
+    const parts = resPath.slice('res://assets/'.length).split('/');
+    if (parts.length === 2 && ['heroes', 'relics', 'enemies', 'packs'].includes(parts[0]))
+      return `/api/rogue/art/${parts[0]}/${encodeURIComponent(parts[1])}`;
+  }
+  return rgCoverUrl(resPath);
+}
+
+function rgFillArtSelect(selectId, current) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  const opts = rgArtOptions.slice();
+  if (current && !opts.some(o => o.path === current)) opts.unshift({ path: current, label: '当前：' + current.split('/').pop() });
+  sel.innerHTML = '<option value="">（无）</option>' +
+    opts.map(o => `<option value="${o.path}"${o.path === current ? ' selected' : ''}>${o.label}</option>`).join('');
+}
+
+function rgUpdateArtPreview(imgId, path) {
+  const img = document.getElementById(imgId);
+  if (!img) return;
+  img.src = path ? rgArtUrl(path) : '';
+  img.style.opacity = path ? '1' : '0.15';
+}
+
+function rgEnsureHeroConfigs() {
+  rgHeroConfigs = rgHeroConfigs || [];
+  for (const h of wbHeroes) {
+    if (!rgHeroConfigs.some(c => c.heroId === h.id)) {
+      const starter = rgPacks.find(p => p.kind === 'Character') || rgPacks[0];
+      rgHeroConfigs.push({
+        heroId: h.id,
+        adventureSkillName: '未命名冒险技能',
+        adventureSkillDesc: '',
+        skillKind: 'WealthyMerchant',
+        starterPackId: starter ? starter.id : '',
+        startingDpBonus: 0, shopDiscountPct: 0, freeShopRefreshes: 0,
+        rewardDiscoverBonus: 0, extraEnemyPacksOnWin: 0, extraStartingPacks: 0,
+        unlockedByDefault: true,
+      });
+    }
+  }
+}
+
+function rgRenderHeroList() {
+  const box = document.getElementById('rgHeroList');
+  if (!box) return;
+  const q = (document.getElementById('rgHeroSearch')?.value || '').trim().toLowerCase();
+  box.innerHTML = '';
+  wbHeroes.forEach((h, idx) => {
+    const cfg = rgHeroConfigs.find(c => c.heroId === h.id) || {};
+    if (q && !(h.name.toLowerCase().includes(q) || h.id.toLowerCase().includes(q))) return;
+    const item = document.createElement('div');
+    item.className = 'card-item' + (idx === rgActiveHeroIdx ? ' active' : '');
+    item.onclick = () => { rgActiveHeroIdx = idx; rgLoadHeroForm(); rgRenderHeroList(); };
+    item.innerHTML = `
+      <img class="card-thumb" src="${rgArtUrl(h.art)}" onerror="this.style.opacity=0.2" />
+      <div class="card-meta">
+        <div class="card-meta-top"><span>${h.name}</span></div>
+        <div class="card-meta-sub">${h.id} · ${cfg.adventureSkillName || '无冒险技能'}</div>
+      </div>`;
+    box.appendChild(item);
+  });
+}
+
+function rgLoadHeroForm() {
+  const h = wbHeroes[rgActiveHeroIdx];
+  if (!h) return;
+  rgEnsureHeroConfigs();
+  const cfg = rgHeroConfigs.find(c => c.heroId === h.id);
+  h.heroPower = h.heroPower || { name: '新技能', cost: 2, text: '', effects: [] };
+  document.getElementById('rgHeroId').value = h.id;
+  document.getElementById('rgHeroName').value = h.name || '';
+  document.getElementById('rgHeroHealth').value = h.health ?? 30;
+  rgFillArtSelect('rgHeroArtSelect', h.art || '');
+  rgUpdateArtPreview('rgHeroArtPreview', h.art || '');
+  document.getElementById('rgHeroPowerName').value = h.heroPower.name || '';
+  document.getElementById('rgHeroPowerCost').value = h.heroPower.cost ?? 2;
+  document.getElementById('rgHeroPowerPassive').checked = !!h.heroPower.passive;
+  document.getElementById('rgHeroPowerText').value = h.heroPower.text || '';
+  rgFillArtSelect('rgHeroPowerIconSelect', h.heroPower.icon || '');
+  rgUpdateArtPreview('rgHeroPowerIconPreview', h.heroPower.icon || '');
+  document.getElementById('rgHeroPowerEffects').value = JSON.stringify(h.heroPower.effects || [], null, 2);
+
+  document.getElementById('rgAdvName').value = cfg.adventureSkillName || '';
+  document.getElementById('rgAdvDesc').value = cfg.adventureSkillDesc || '';
+  document.getElementById('rgAdvDp').value = cfg.startingDpBonus ?? 0;
+  document.getElementById('rgAdvPacks').value = cfg.extraStartingPacks ?? 0;
+  document.getElementById('rgAdvDiscount').value = cfg.shopDiscountPct ?? 0;
+  document.getElementById('rgAdvRefresh').value = cfg.freeShopRefreshes ?? 0;
+  document.getElementById('rgAdvDiscover').value = cfg.rewardDiscoverBonus ?? 0;
+  document.getElementById('rgAdvEnemyPacks').value = cfg.extraEnemyPacksOnWin ?? 0;
+  document.getElementById('rgAdvUnlocked').checked = cfg.unlockedByDefault !== false;
+  const pSel = document.getElementById('rgAdvStarterPack');
+  pSel.innerHTML = rgPacks.map(p => `<option value="${p.id}">[${RG_KIND_ZH[p.kind] || p.kind}] ${p.name} (${p.id})</option>`).join('');
+  pSel.value = cfg.starterPackId || '';
+}
+
+function rgSyncHeroForm() {
+  const h = wbHeroes[rgActiveHeroIdx];
+  if (!h) return;
+  const cfg = rgHeroConfigs.find(c => c.heroId === h.id);
+  h.name = document.getElementById('rgHeroName').value.trim();
+  h.health = parseInt(document.getElementById('rgHeroHealth').value || '30', 10);
+  h.art = document.getElementById('rgHeroArtSelect').value;
+  h.heroPower = h.heroPower || {};
+  h.heroPower.name = document.getElementById('rgHeroPowerName').value.trim();
+  h.heroPower.cost = parseInt(document.getElementById('rgHeroPowerCost').value || '2', 10);
+  h.heroPower.passive = document.getElementById('rgHeroPowerPassive').checked;
+  h.heroPower.text = document.getElementById('rgHeroPowerText').value.trim();
+  h.heroPower.icon = document.getElementById('rgHeroPowerIconSelect').value;
+  try {
+    h.heroPower.effects = JSON.parse(document.getElementById('rgHeroPowerEffects').value || '[]');
+    rgHeroJsonOk = true;
+  } catch (err) {
+    rgHeroJsonOk = false;
+    rgShowMsg('rgHeroMsgBox', '技能效果 JSON 语法错误：' + err.message, false);
+  }
+  if (cfg) {
+    cfg.adventureSkillName = document.getElementById('rgAdvName').value.trim();
+    cfg.adventureSkillDesc = document.getElementById('rgAdvDesc').value.trim();
+    cfg.startingDpBonus = parseInt(document.getElementById('rgAdvDp').value || '0', 10);
+    cfg.extraStartingPacks = parseInt(document.getElementById('rgAdvPacks').value || '0', 10);
+    cfg.shopDiscountPct = parseInt(document.getElementById('rgAdvDiscount').value || '0', 10);
+    cfg.freeShopRefreshes = parseInt(document.getElementById('rgAdvRefresh').value || '0', 10);
+    cfg.rewardDiscoverBonus = parseInt(document.getElementById('rgAdvDiscover').value || '0', 10);
+    cfg.extraEnemyPacksOnWin = parseInt(document.getElementById('rgAdvEnemyPacks').value || '0', 10);
+    cfg.unlockedByDefault = document.getElementById('rgAdvUnlocked').checked;
+    cfg.starterPackId = document.getElementById('rgAdvStarterPack').value;
+  }
+  rgUpdateArtPreview('rgHeroArtPreview', h.art);
+  rgUpdateArtPreview('rgHeroPowerIconPreview', h.heroPower.icon);
+}
+
+async function rgSaveHeroes() {
+  rgSyncHeroForm();
+  if (!rgHeroJsonOk) { rgShowMsg('rgHeroMsgBox', '技能效果 JSON 不合法，未保存', false); return; }
+  const r1 = await fetch('/api/heroes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wbHeroes) });
+  const d1 = await r1.json();
+  if (!r1.ok) { rgShowMsg('rgHeroMsgBox', '基础英雄保存失败：' + (d1.errors || [d1.error]).join('；'), false); return; }
+  const r2 = await fetch('/api/rogue/heroes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rgHeroConfigs) });
+  const d2 = await r2.json();
+  if (!r2.ok) { rgShowMsg('rgHeroMsgBox', '冒险技能保存失败：' + (d2.errors || [d2.error]).join('；'), false); return; }
+  await reloadCards();
+  rgShowMsg('rgHeroMsgBox', '✅ 英雄基础数据与冒险技能已保存', true);
+}
+
+// ---------- 神器 ----------
+
+function rgRenderRelicList() {
+  const box = document.getElementById('rgRelicList');
+  if (!box) return;
+  const q = (document.getElementById('rgRelicSearch')?.value || '').trim().toLowerCase();
+  box.innerHTML = '';
+  rgRelics.forEach((r, idx) => {
+    if (q && !(r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q))) return;
+    const item = document.createElement('div');
+    item.className = 'card-item' + (idx === rgActiveRelicIdx ? ' active' : '');
+    item.onclick = () => { rgActiveRelicIdx = idx; rgLoadRelicForm(); rgRenderRelicList(); };
+    item.innerHTML = `
+      <img class="card-thumb" src="${rgArtUrl(r.icon)}" onerror="this.style.opacity=0.15" />
+      <div class="card-meta">
+        <div class="card-meta-top"><span>${r.name}</span></div>
+        <div class="card-meta-sub">${r.id} · ${r.shopPrice ?? 0} DP</div>
+      </div>`;
+    box.appendChild(item);
+  });
+}
+
+function rgLoadRelicForm() {
+  const r = rgRelics[rgActiveRelicIdx];
+  if (!r) return;
+  document.getElementById('rgRelicId').value = r.id || '';
+  document.getElementById('rgRelicName').value = r.name || '';
+  document.getElementById('rgRelicDesc').value = r.description || '';
+  document.getElementById('rgRelicPrice').value = r.shopPrice ?? 0;
+  const eSel = document.getElementById('rgRelicEffect');
+  eSel.innerHTML = rgRelicEffectKinds.map(k => `<option value="${k}"${k === r.effectKind ? ' selected' : ''}>${k}</option>`).join('');
+  rgFillArtSelect('rgRelicIconSelect', r.icon || '');
+  rgUpdateArtPreview('rgRelicIconPreview', r.icon || '');
+  rgUpdateRelicPreview();
+}
+
+function rgSyncRelicForm() {
+  const r = rgRelics[rgActiveRelicIdx];
+  if (!r) return;
+  r.id = document.getElementById('rgRelicId').value.trim();
+  r.name = document.getElementById('rgRelicName').value.trim();
+  r.description = document.getElementById('rgRelicDesc').value.trim();
+  r.shopPrice = parseInt(document.getElementById('rgRelicPrice').value || '0', 10);
+  r.effectKind = document.getElementById('rgRelicEffect').value;
+  r.icon = document.getElementById('rgRelicIconSelect').value;
+  rgUpdateArtPreview('rgRelicIconPreview', r.icon);
+  rgUpdateRelicPreview();
+}
+
+function rgUpdateRelicPreview() {
+  const r = rgRelics[rgActiveRelicIdx];
+  if (!r) return;
+  document.getElementById('rgRelicBigIcon').src = rgArtUrl(r.icon);
+  document.getElementById('rgRelicBigName').textContent = r.name || '';
+  document.getElementById('rgRelicBigDesc').textContent = r.description || '';
+  document.getElementById('rgRelicBigPrice').textContent = `◆ ${r.shopPrice ?? 0} DP`;
+}
+
+function rgCreateRelic() {
+  let max = 0;
+  rgRelics.forEach(r => {
+    const m = /^R-(\d+)$/.exec(r.id || '');
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  });
+  const id = 'R-' + String(max + 1).padStart(2, '0');
+  rgRelics.push({ id, name: '新神器', description: '', icon: '', effectKind: rgRelicEffectKinds[0] || 'DoubleBattlecry', shopPrice: 220 });
+  rgActiveRelicIdx = rgRelics.length - 1;
+  rgRenderRelicList();
+  rgLoadRelicForm();
+}
+
+async function rgSaveRelics() {
+  rgSyncRelicForm();
+  const resp = await fetch('/api/rogue/relics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rgRelics) });
+  const data = await resp.json();
+  if (!resp.ok) { rgShowMsg('rgRelicMsgBox', '保存失败：' + (data.errors || [data.error]).join('；'), false); return; }
+  rgShowMsg('rgRelicMsgBox', '✅ 神器数据已保存', true);
+}
+
+// ---------- 通用图片上传 ----------
+
+async function rgUploadArt(kind, target, input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const hero = wbHeroes[rgActiveHeroIdx];
+  const relic = rgRelics[rgActiveRelicIdx];
+  const enemy = rgEnemies[rgActiveEnemyIdx];
+  const id = target === 'hero' || target === 'heropower' ? hero?.id : target === 'relic' ? relic?.id : enemy?.id;
+  if (!id) return;
+  const uploadId = target === 'heropower' ? id + '_power' : target === 'enemyskill' ? id + '_skill' : id;
+
+  const bmp = await createImageBitmap(file);
+  const side = Math.min(bmp.width, bmp.height);
+  const outSide = Math.min(512, side);
+  const canvas = document.createElement('canvas');
+  canvas.width = outSide; canvas.height = outSide;
+  const ctx = canvas.getContext('2d');
+  const sx = Math.floor((bmp.width - side) / 2);
+  const sy = Math.floor((bmp.height - side) / 2);
+  ctx.drawImage(bmp, sx, sy, side, side, 0, 0, outSide, outSide);
+  const blob = await new Promise(res => canvas.toBlob(res, 'image/webp', 0.92));
+  if (!blob) return;
+
+  const resp = await fetch(`/api/rogue/art/${kind}/${encodeURIComponent(uploadId)}/upload`, {
+    method: 'POST', headers: { 'Content-Type': 'image/webp' }, body: blob,
+  });
+  const data = await resp.json();
+  if (!resp.ok) { alert('上传失败：' + (data.error || resp.status)); return; }
+  if (!rgArtOptions.some(o => o.path === data.art)) rgArtOptions.push({ path: data.art, label: '上传 · ' + data.fileName });
+
+  if (target === 'hero') {
+    document.getElementById('rgHeroArtSelect').value = data.art;
+  } else if (target === 'heropower') {
+    document.getElementById('rgHeroPowerIconSelect').value = data.art;
+  } else if (target === 'relic') {
+    document.getElementById('rgRelicIconSelect').value = data.art;
+  } else if (target === 'enemyskill') {
+    rgFillArtSelect('rgEnSkillIcon', data.art);
+    rgSetEnemySkillIcon();
+  } else {
+    rgFillArtSelect('rgEnAvatar', data.art);
+  }
+  if (target === 'hero' || target === 'heropower') rgSyncHeroForm();
+  else if (target === 'relic') rgSyncRelicForm();
+  else rgSyncEnemyForm();
 }

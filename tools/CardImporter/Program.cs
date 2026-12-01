@@ -271,7 +271,7 @@ partial class Program
     {
         ["守护"] = "Taunt", ["嘲讽"] = "Taunt", ["圣盾"] = "DivineShield", ["屏障"] = "DivineShield", ["突袭"] = "Rush", ["冲锋"] = "Charge",
         ["风怒"] = "Windfury", ["可交易"] = "Tradeable", ["回响"] = "Echo", ["免疫"] = "Immune",
-        ["潜行"] = "Stealth", ["死触"] = "Deathtouch", ["汲取"] = "Lifesteal", ["系命"] = "Lifesteal", ["魔免"] = "Spellproof",
+        ["潜行"] = "Stealth", ["死触"] = "Deathtouch", ["汲取"] = "Lifesteal", ["系命"] = "Lifesteal", ["吸血"] = "Lifesteal", ["魔免"] = "Spellproof",
         ["协同"] = "Synergy",
     };
 }

@@ -78,8 +78,9 @@ public sealed class AiProfile
 public enum AdventureSkillKind
 {
     ExtraEnemyPackOnWin,     // 城之内：打败敌人后，多开一包敌人包
-    WealthyMerchant,         // 海马：初始 +150 DP，牌店买牌/卡包 8 折
+    WealthyMerchant,         // 旧海马：初始 +150 DP，牌店买牌/卡包 8 折（保留兼容）
     DestinyDraws,            // 游戏：进入牌店免费刷新 1 次，战后奖励发现候选 +1（4 选 1）
+    OpeningPacks,            // 海马：开局额外开 N 包角色包，并获得额外 DP
 }
 
 public sealed class AdventureHeroConfig
@@ -90,6 +91,8 @@ public sealed class AdventureHeroConfig
     public AdventureSkillKind SkillKind { get; init; }
     public required string StarterPackId { get; init; }
     public int StartingDpBonus { get; init; }
+    /// <summary>开局时在初始角色包之外额外追加的同类补充包数量。</summary>
+    public int ExtraStartingPacks { get; init; }
     public int ShopDiscountPct { get; init; }
     public int FreeShopRefreshes { get; init; }
     public int RewardDiscoverBonus { get; init; }

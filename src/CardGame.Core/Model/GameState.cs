@@ -174,6 +174,11 @@ public sealed class PlayerState
     public int TurnsStarted { get; set; }
     public bool DragonMirrorUsedThisTurn { get; set; }
 
+    /// <summary>最后一次对本方英雄造成伤害的来源名称（战败复盘用；无来源时为空）。</summary>
+    public string LastHeroDamageSource { get; set; } = "";
+    public int LastHeroDamageAmount { get; set; }
+    public int LastHeroDamageTurn { get; set; }
+
     public List<int> Deck { get; private set; } = new();
     public List<int> ExtraDeck { get; private set; } = new();
     public List<int> Hand { get; private set; } = new();

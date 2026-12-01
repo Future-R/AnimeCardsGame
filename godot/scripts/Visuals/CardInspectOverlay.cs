@@ -536,7 +536,7 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         _keywordScroll.AddChild(_kwListBox);
     }
 
-    private static List<(string Title, string Desc, Color Accent)> CollectKeywordCallouts(
+    public static List<(string Title, string Desc, Color Accent)> CollectKeywordCallouts(
         CardDef card, GameState? state, GameEngine? engine, Entity? entity)
     {
         var list = new List<(string Title, string Desc, Color Accent)>();
@@ -567,16 +567,14 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         if (card.IsFusion)
             Add("Fusion", "融合", "存放在额外卡组；消耗法力与场上指定友方随从融合召唤，完整继承全部素材的攻击力、生命值、关键词与效果。", StudioMaterials.TeamACyan);
         if (card.SpellKind == SpellKind.Trap)
-            Add("Trap", "陷阱", "盖放在后援槽中（设置的回合不能发动），当对手满足触发条件时自动翻开生效。", StudioMaterials.TeamBMagenta);
+            Add("Trap", "陷阱", "盖放到后援区，满足条件时自动触发。", StudioMaterials.TeamBMagenta);
         if (card.SpellKind == SpellKind.Amulet)
             Add("Amulet", $"护符{card.Durability}", "回合开始时失去1耐久。失去全部耐久后自身破坏。", StudioMaterials.TeamACyan);
         if (card.IsEquipment)
-            Add("Equipment", $"装备 {card.Attack}-{card.Durability}",
-                "可由英雄或随从装备。英雄装备后可以攻击，每次攻击失去1耐久；随从装备后获得等量攻击与生命，且不损耗耐久。装备对象离场时装备消灭。装备攻击伤害不受法术伤害影响。",
-                StudioMaterials.TeamACyan);
+            Add("Equipment", $"装备 {card.Attack}-{card.Durability}", "可以由英雄或随从装备。", StudioMaterials.TeamACyan);
         if (card.Synergy != null)
             Add("Synergy", $"协同{(string.IsNullOrEmpty(card.Synergy.RequireTribe) ? "" : $"·{BattleScene.FormatTribeZh(card.Synergy.RequireTribe)}")}",
-                "场上的协同随从可作为后援附着到友方随从上。宿主被消灭时，后援先代替消灭；你的回合可以取消协同使其变回随从。后援不视为随从。",
+                "战场的协同随从可以作为后援装备到随从上。装备随从被消灭时，协同作为代替被消灭。你的回合可以随时取消协同，使其变回随从。",
                 new Color("34D399"));
 
         if (HasTrig(CardGame.Core.Effects.Trigger.ChooseOne) || allText.Contains("抉择", StringComparison.Ordinal))
@@ -600,11 +598,8 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             Add("Spellproof", "魔免", "无法成为法术和英雄技能的目标。", new Color("38BDF8"));
         if (HasKw(Keyword.Deathtouch) || allText.Contains("死触", StringComparison.Ordinal) || allText.Contains("剧毒", StringComparison.Ordinal))
             Add("Deathtouch", "死触", "对随从造成伤害后，将其消灭。", new Color("34D399"));
-        if (HasKw(Keyword.Lifesteal) || allText.Contains("系命", StringComparison.Ordinal) || allText.Contains("汲取", StringComparison.Ordinal))
-        {
-            string lsTitle = allText.Contains("汲取", StringComparison.Ordinal) && !allText.Contains("系命", StringComparison.Ordinal) ? "汲取" : "系命";
-            Add("Lifesteal", lsTitle, "造成伤害后，己方英雄恢复等量的生命。", new Color("A855F7"));
-        }
+        if (HasKw(Keyword.Lifesteal) || allText.Contains("系命", StringComparison.Ordinal) || allText.Contains("汲取", StringComparison.Ordinal) || allText.Contains("吸血", StringComparison.Ordinal))
+            Add("Lifesteal", "吸血", "造成伤害后，己方英雄恢复等量的生命。", new Color("A855F7"));
 
         int maxAtk = entity != null && state != null && engine != null
             ? engine.GetMaxAttacks(state, entity)

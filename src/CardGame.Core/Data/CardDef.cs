@@ -142,6 +142,8 @@ public sealed class HeroPowerDef
     public bool Passive { get; init; }
     public string? PassiveId { get; init; }
     public string Text { get; init; } = "";
+    /// <summary>技能图标资源路径（可选，编辑器配置，供 UI 后续使用）。</summary>
+    public string Icon { get; init; } = "";
     public List<EffectDef> Effects { get; init; } = new();
 }
 

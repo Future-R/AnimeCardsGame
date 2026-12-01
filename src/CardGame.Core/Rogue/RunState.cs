@@ -108,6 +108,36 @@ public sealed class PendingRewardState
     public List<string> RewardPackIds { get; set; } = new();
 }
 
+/// <summary>战败复盘快照：对手信息、死因与本局统计。</summary>
+public sealed class DefeatReport
+{
+    public int Floor { get; set; }
+    public string EnemyId { get; set; } = "";
+    public string EnemyName { get; set; } = "";
+    public string EnemyTitle { get; set; } = "";
+    public string EnemyHeroId { get; set; } = "";
+    public string EnemyAvatarArt { get; set; } = "";
+    public string EnemyHeroPowerName { get; set; } = "";
+    public string EnemyHeroPowerText { get; set; } = "";
+    public bool EnemyHeroPowerPassive { get; set; }
+    public int EnemyHeroPowerCost { get; set; }
+    public int EnemyHpLeft { get; set; }
+    public int PlayerHp { get; set; }
+    public int PlayerMaxHp { get; set; }
+    /// <summary>死因描述（最后一击来源/回合）。</summary>
+    public string Cause { get; set; } = "";
+    public int TurnNumber { get; set; }
+    public int TurnsTaken { get; set; }
+    public int MinionsPlayed { get; set; }
+    public int SpellsPlayed { get; set; }
+    public int TrapsTriggered { get; set; }
+    public int FusionsSummoned { get; set; }
+    public int DamageDealt { get; set; }
+    public int DamageTaken { get; set; }
+    public int OverkillDamage { get; set; }
+    public int DeckCardCount { get; set; }
+}
+
 /// <summary>单轮肉鸽冒险完整状态（支持 JSON 持久化至 user://run.json 并跨进程确定性续关）。</summary>
 public sealed class RunState
 {
@@ -137,6 +167,8 @@ public sealed class RunState
     /// <summary>8 关地图节点（下标 0..7 对应第 1..8 关）。</summary>
     public List<FloorNodeState> Floors { get; set; } = new();
     public string? ActiveEnemyId { get; set; }
+    /// <summary>最近一次战败的复盘快照（仅 Defeat 阶段有效）。</summary>
+    public DefeatReport? Defeat { get; set; }
 
     /// <summary>待开启的补充包队列（开局 4 包、战后奖励包、牌店刚买的包）。</summary>
     public List<string> PendingPackIds { get; set; } = new();

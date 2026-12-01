@@ -1986,6 +1986,18 @@ public sealed class GameEngine
         }
     }
 
+    private string DescribeDamageSource(Entity? source)
+    {
+        if (source == null) return "";
+        if (source.Zone == Zone.HeroZone)
+        {
+            for (int i = 0; i < Db.Heroes.Count; i++)
+                if (Db.Heroes[i].Id == source.CardId) return Db.Heroes[i].Name;
+            return "英雄";
+        }
+        return GetCardDef(source.CardId).Name;
+    }
+
     private void DealTrampleOverflow(GameState state, Entity attacker, Entity target, int excess, List<GameEvent> events)
     {
         var targetOwner = state.Players[target.OwnerSeat];
@@ -2200,6 +2212,12 @@ public sealed class GameEngine
         {
             var targetOwner = state.Players[target.OwnerSeat];
             targetOwner.Metrics.DamageTaken += hpDamage;
+            if (hpDamage > 0)
+            {
+                targetOwner.LastHeroDamageSource = DescribeDamageSource(source);
+                targetOwner.LastHeroDamageAmount = amount;
+                targetOwner.LastHeroDamageTurn = state.TurnNumber;
+            }
             if (killerSeat >= 0 && killerSeat < state.Players.Length && state.Players[killerSeat].Team != targetOwner.Team)
             {
                 state.Players[killerSeat].Metrics.DamageDealt += amount;

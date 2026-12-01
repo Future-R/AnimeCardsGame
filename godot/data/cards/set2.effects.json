@@ -1011,11 +1011,11 @@
     ]
   },
   "龙战士": {
+    "trapProof": true,
     "fusionMaterials": [
       "战士 戴·格雷法",
       "灵魂龙"
-    ],
-    "trapProof": true
+    ]
   },
   "强袭翼龙": {
     "effects": [
@@ -1127,6 +1127,9 @@
         ]
       }
     ]
+  },
+  "魔导电子巨人": {
+    "costPerEnemyMinion": 1
   },
   "寄生虫帕拉赛德": {
     "effects": [
@@ -1590,8 +1593,5 @@
         ]
       }
     ]
-  },
-  "魔导电子巨人": {
-    "costPerEnemyMinion": 1
   }
 }

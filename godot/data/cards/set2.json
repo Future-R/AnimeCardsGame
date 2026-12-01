@@ -1793,8 +1793,6 @@
     "type": "Minion",
     "rarity": "Common",
     "cost": 7,
-    "attack": 0,
-    "health": 0,
     "tribes": [
       "Dragon"
     ],
@@ -1910,7 +1908,6 @@
   {
     "id": "S2-053",
     "name": "龙战士",
-    "trapProof": true,
     "set": "S2",
     "type": "Minion",
     "rarity": "Rare",
@@ -1923,6 +1920,7 @@
     "keywords": [
       "Spellproof"
     ],
+    "trapProof": true,
     "fusionMaterials": [
       "战士 戴·格雷法",
       "灵魂龙"
@@ -2138,7 +2136,6 @@
   {
     "id": "S2-059",
     "name": "魔导电子巨人",
-    "costPerEnemyMinion": 1,
     "set": "S2",
     "type": "Minion",
     "rarity": "Common",
@@ -2147,6 +2144,7 @@
     "health": 5,
     "tribes": [],
     "keywords": [],
+    "costPerEnemyMinion": 1,
     "fusionMaterials": [],
     "fusionRules": [],
     "text": "对方场上每有一个随从，本随从法力消耗-1。",

@@ -12,6 +12,7 @@
       "cost": 4,
       "passive": false,
       "text": "召唤一只 1/1 白骨。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -66,6 +67,7 @@
       "cost": 4,
       "passive": false,
       "text": "直到回合结束，所有友方随从+1/+0。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -128,6 +130,7 @@
       "cost": 2,
       "passive": false,
       "text": "获得2点护甲。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -181,6 +184,7 @@
       "cost": 2,
       "passive": false,
       "text": "对一名敌方角色造成1点法术伤害。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -244,6 +248,7 @@
       "cost": 2,
       "passive": false,
       "text": "对敌方英雄造成1点伤害。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -303,6 +308,7 @@
       "cost": 2,
       "passive": false,
       "text": "对一个随机敌方随从造成1点伤害。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -363,6 +369,7 @@
       "cost": 2,
       "passive": false,
       "text": "对一名敌方角色造成1点法术伤害。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -428,6 +435,7 @@
       "cost": 2,
       "passive": false,
       "text": "直到回合结束，所有友方随从+1/+0。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -493,6 +501,7 @@
       "cost": 3,
       "passive": false,
       "text": "抽1张牌。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -548,6 +557,7 @@
       "cost": 2,
       "passive": false,
       "text": "直到回合结束，所有友方随从+1/+0。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -621,6 +631,7 @@
       "cost": 2,
       "passive": false,
       "text": "对一名敌方角色造成1点法术伤害。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -694,6 +705,7 @@
       "cost": 2,
       "passive": false,
       "text": "为己方英雄恢复3点生命。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -763,6 +775,7 @@
       "cost": 2,
       "passive": false,
       "text": "获得3点护甲。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -835,6 +848,7 @@
       "cost": 2,
       "passive": false,
       "text": "对一个随机敌方随从造成2点伤害。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -908,6 +922,7 @@
       "cost": 2,
       "passive": false,
       "text": "直到回合结束，所有友方随从+2/+0。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -980,6 +995,7 @@
       "cost": 2,
       "passive": false,
       "text": "直到回合结束，所有友方随从+2/+0。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -1060,6 +1076,7 @@
       "cost": 2,
       "passive": false,
       "text": "对敌方英雄造成2点伤害。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -1136,6 +1153,7 @@
       "cost": 2,
       "passive": false,
       "text": "对一个随机敌方随从造成2点伤害。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -1214,6 +1232,7 @@
       "cost": 1,
       "passive": false,
       "text": "对一名敌方角色造成2点法术伤害。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -1304,6 +1323,7 @@
       "cost": 1,
       "passive": false,
       "text": "抽1张牌。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -1386,6 +1406,7 @@
       "cost": 1,
       "passive": false,
       "text": "为己方英雄恢复3点生命。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -1468,9 +1489,10 @@
     "heroHealth": 60,
     "heroPower": {
       "name": "究极龙威",
-      "cost": 1,
+      "cost": 0,
       "passive": false,
       "text": "直到回合结束，所有友方随从+2/+2。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -1565,6 +1587,7 @@
       "cost": 2,
       "passive": false,
       "text": "对一个随机敌方随从造成8点伤害。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",
@@ -1653,9 +1676,10 @@
     "heroHealth": 60,
     "heroPower": {
       "name": "千年智慧",
-      "cost": 2,
+      "cost": 1,
       "passive": false,
       "text": "抽1张牌。",
+      "icon": "",
       "effects": [
         {
           "trigger": "HeroPower",

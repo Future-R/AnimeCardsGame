@@ -147,7 +147,7 @@ public partial class RogueScene : Control
         topRow.AddThemeConstantOverride("separation", 14);
         topPanel.AddChild(topRow);
 
-        _topHeroLbl = MakeHeavyLabel("单人肉鸽冒险", 24, StudioMaterials.PopYellow);
+        _topHeroLbl = MakeHeavyLabel("单人冒险", 24, StudioMaterials.PopYellow);
         topRow.AddChild(_topHeroLbl);
 
         _topFloorLbl = MakeBadgeLabel("8 关闯关", new Color("1E293B"), StudioMaterials.TeamACyan);
@@ -1458,28 +1458,42 @@ public partial class RogueScene : Control
             var pDef = Cat.GetPack(offer.PackId);
             Color acc = Color.FromHtml(pDef.AccentColor);
 
-            var pCard = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(210f, 268f) };
+            var pCard = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(276f, 240f) };
             pCard.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(new Color("182236"), offer.Sold ? new Color("334155") : acc, 14, 12, 10));
-            var pc = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            pc.AddThemeConstantOverride("separation", 7);
 
-            pc.AddChild(new TextureRect
-            {
-                Texture = BoosterPack3D.LoadCoverTexture(pDef.CoverArt),
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                CustomMinimumSize = new Vector2(74f, 134f),
-                Modulate = offer.Sold ? new Color(0.45f, 0.45f, 0.45f, 0.6f) : Colors.White,
-            });
-            pc.AddChild(MakeHeavyLabel(pDef.Name, 17, Colors.White, HorizontalAlignment.Center));
+            var prow = new HBoxContainer();
+            prow.AddThemeConstantOverride("separation", 12);
+            pCard.AddChild(prow);
 
             var capPack = pDef;
-            var viewPoolBtn = MainMenu.MakePopActionBtn("查看卡池", new Color("1E293B"), StudioMaterials.TeamACyan, StudioMaterials.TeamACyan, height: 34f, fontSize: 15);
-            viewPoolBtn.Pressed += () => ShowPackPoolOverlay(capPack);
-            pc.AddChild(viewPoolBtn);
+            var cover = new TextureButton
+            {
+                TextureNormal = BoosterPack3D.LoadCoverTexture(pDef.CoverArt),
+                IgnoreTextureSize = true,
+                StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered,
+                CustomMinimumSize = new Vector2(112f, 214f),
+                TooltipText = "点击查看卡池",
+                Modulate = offer.Sold ? new Color(0.45f, 0.45f, 0.45f, 0.6f) : Colors.White,
+            };
+            cover.Pressed += () => ShowPackPoolOverlay(capPack);
+            prow.AddChild(cover);
+
+            var info = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            info.AddThemeConstantOverride("separation", 6);
+            prow.AddChild(info);
+            info.AddChild(MakeHeavyLabel(pDef.Name, 21, Colors.White, HorizontalAlignment.Left, wrap: true));
+            string kindZh = pDef.Kind switch
+            {
+                BoosterPackKind.Character => "角色包",
+                BoosterPackKind.Enemy => "敌人包",
+                _ => "牌店包",
+            };
+            info.AddChild(MakeBodyLabel($"{pDef.CardsPerPack} 张 / 包 · {kindZh}", 15, new Color("94A3B8")));
+            info.AddChild(MakeBodyLabel("点击卡包查看卡池", 13, StudioMaterials.TeamACyan));
+            info.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
 
             bool afford = !offer.Sold && run.DuelPoints >= offer.FinalPrice;
-            var buyBtn = MainMenu.MakePopActionBtn(offer.Sold ? "已售罄" : $"◆ {offer.FinalPrice} DP", afford ? acc : new Color("1E293B"), afford ? StudioMaterials.InkBlack : new Color("64748B"), StudioMaterials.InkBlack, height: 40f, fontSize: 17);
+            var buyBtn = MainMenu.MakePopActionBtn(offer.Sold ? "已售罄" : $"◆ {offer.FinalPrice} DP", afford ? acc : new Color("1E293B"), afford ? StudioMaterials.InkBlack : new Color("64748B"), StudioMaterials.InkBlack, height: 50f, fontSize: 19);
             buyBtn.Disabled = offer.Sold;
             buyBtn.Pressed += () =>
             {
@@ -1491,8 +1505,14 @@ public partial class RogueScene : Control
                 }
                 else ShowToast(err ?? "购买失败", isError: true);
             };
-            pc.AddChild(buyBtn);
-            pCard.AddChild(pc);
+            info.AddChild(buyBtn);
+
+            // 点击卡片空白区域也可查看卡池（购买按钮会拦截点击）
+            pCard.GuiInput += ev =>
+            {
+                if (ev is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                    ShowPackPoolOverlay(capPack);
+            };
             packRow.AddChild(pCard);
         }
 
@@ -1564,6 +1584,12 @@ public partial class RogueScene : Control
         var run = Run!;
         var meta = GameApp.RogueMeta;
 
+        if (!victory)
+        {
+            RenderDefeatView(run, meta);
+            return;
+        }
+
         var center = new CenterContainer { AnchorRight = 1f, AnchorBottom = 1f };
         _contentHost.AddChild(center);
 
@@ -1613,6 +1639,291 @@ public partial class RogueScene : Control
             GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
         };
         btnRow.AddChild(homeBtn);
+    }
+
+    // ======================== 战败死亡结算（复盘） ========================
+
+    private void RenderDefeatView(RunState run, RogueMetaProgress meta)
+    {
+        var d = run.Defeat;
+        var enemy = string.IsNullOrEmpty(run.ActiveEnemyId) ? null : Cat.TryGetEnemy(run.ActiveEnemyId);
+        string enemyName = d?.EnemyName ?? enemy?.Name ?? "未知对手";
+        string enemyTitle = d?.EnemyTitle ?? enemy?.Title ?? "";
+        string enemyHeroId = d?.EnemyHeroId ?? enemy?.HeroId ?? run.HeroId;
+        string enemyAvatar = d?.EnemyAvatarArt ?? enemy?.AvatarArt ?? "";
+        var enemyHeroDef = GameApp.Db.GetHero(enemyHeroId);
+        string skillName = d?.EnemyHeroPowerName ?? enemy?.HeroPower?.Name ?? enemyHeroDef.HeroPower.Name;
+        string skillText = d?.EnemyHeroPowerText ?? enemy?.HeroPower?.Text ?? enemyHeroDef.HeroPower.Text;
+        bool skillPassive = d?.EnemyHeroPowerPassive ?? (enemy?.HeroPower?.Passive ?? enemyHeroDef.HeroPower.Passive);
+        int skillCost = d?.EnemyHeroPowerCost ?? (enemy?.HeroPower?.Cost ?? enemyHeroDef.HeroPower.Cost);
+        string cause = d?.Cause ?? "英雄生命归零。";
+        int playerHp = d?.PlayerHp ?? 0;
+        int playerMaxHp = d?.PlayerMaxHp ?? 0;
+        int enemyHp = d?.EnemyHpLeft ?? 0;
+
+        var scroll = new ScrollContainer
+        {
+            AnchorRight = 1f, AnchorBottom = 1f,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        _contentHost.AddChild(scroll);
+
+        var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        margin.AddThemeConstantOverride("margin_left", 120);
+        margin.AddThemeConstantOverride("margin_right", 120);
+        margin.AddThemeConstantOverride("margin_top", 24);
+        margin.AddThemeConstantOverride("margin_bottom", 24);
+        scroll.AddChild(margin);
+
+        var col = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        col.AddThemeConstantOverride("separation", 14);
+        margin.AddChild(col);
+
+        col.AddChild(MakeHeavyLabel("💀 冒险失败 · 死亡结算", 40, new Color("FDA4AF"), HorizontalAlignment.Center));
+        col.AddChild(MakeBodyLabel(
+            $"英雄：{GameApp.Db.GetHero(run.HeroId).Name}  ·  止步第 {run.CurrentFloor} 关  ·  胜场 {run.BattlesWon}/8  ·  累计 DP {run.TotalDpEarned}",
+            20, Colors.White, HorizontalAlignment.Center));
+
+        // 1) 击败你的敌人：头像 / 名称 / 决斗技能
+        var enemyPanel = new PanelContainer();
+        enemyPanel.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(new Color("151C2E"), StudioMaterials.TeamBMagenta, 20, 20, 16));
+        col.AddChild(enemyPanel);
+
+        var erow = new HBoxContainer();
+        erow.AddThemeConstantOverride("separation", 20);
+        enemyPanel.AddChild(erow);
+
+        var portraitFrame = new PanelContainer { CustomMinimumSize = new Vector2(132f, 132f) };
+        portraitFrame.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(StudioMaterials.InkBlack, StudioMaterials.TeamBMagenta, 16, 4, 4));
+        portraitFrame.AddChild(new TextureRect
+        {
+            Texture = AcrylicActors.LoadCardArt(!string.IsNullOrEmpty(enemyAvatar) ? enemyAvatar : enemyHeroDef.Art),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            CustomMinimumSize = new Vector2(124f, 124f),
+        });
+        erow.AddChild(portraitFrame);
+
+        var infoCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+        infoCol.AddThemeConstantOverride("separation", 6);
+        infoCol.AddChild(MakeHeavyLabel(enemyName, 30, Colors.White));
+        if (!string.IsNullOrEmpty(enemyTitle))
+            infoCol.AddChild(MakeBodyLabel(enemyTitle, 17, new Color("94A3B8")));
+        var badges = new HBoxContainer();
+        badges.AddThemeConstantOverride("separation", 10);
+        badges.AddChild(MakeBadgeLabel($"♥ 剩余生命 {enemyHp}", new Color("3B1020"), new Color("FDA4AF")));
+        badges.AddChild(MakeBadgeLabel($"你的生命 {playerHp}/{playerMaxHp}", new Color("15243A"), StudioMaterials.TeamACyan));
+        infoCol.AddChild(badges);
+
+        var skillPanel = new PanelContainer();
+        skillPanel.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(new Color("10192A"), StudioMaterials.TeamACyan, 12, 14, 10));
+        var skCol = new VBoxContainer();
+        skCol.AddThemeConstantOverride("separation", 4);
+        skCol.AddChild(MakeHeavyLabel($"决斗技能：{skillName} ({(skillPassive ? "被动" : $"{skillCost} 费")})", 19, StudioMaterials.TeamACyan));
+        skCol.AddChild(MakeBodyLabel(skillText, 16, new Color("E2E8F0"), wrap: true));
+        skillPanel.AddChild(skCol);
+        infoCol.AddChild(skillPanel);
+        erow.AddChild(infoCol);
+
+        // 2) 死因
+        var causePanel = new PanelContainer();
+        causePanel.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(new Color("2A0F19"), new Color("FB7185"), 16, 18, 12));
+        col.AddChild(causePanel);
+        var causeCol = new VBoxContainer();
+        causeCol.AddThemeConstantOverride("separation", 4);
+        causeCol.AddChild(MakeHeavyLabel("☠ 死因", 20, new Color("FDA4AF")));
+        causeCol.AddChild(MakeBodyLabel(cause, 22, Colors.White, wrap: true));
+        causePanel.AddChild(causeCol);
+
+        // 3) 本局统计
+        var statsPanel = new PanelContainer();
+        statsPanel.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(new Color("0F1626"), new Color("334155"), 16, 18, 14));
+        col.AddChild(statsPanel);
+        var statsCol = new VBoxContainer();
+        statsCol.AddThemeConstantOverride("separation", 10);
+        statsPanel.AddChild(statsCol);
+        statsCol.AddChild(MakeHeavyLabel("📊 本局统计", 22, StudioMaterials.PopYellow));
+        var grid = new GridContainer { Columns = 4, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", 12);
+        grid.AddThemeConstantOverride("v_separation", 10);
+        var stats = new (string Label, string Value)[]
+        {
+            ("回合数", (d?.TurnsTaken ?? 0).ToString()),
+            ("打出随从", (d?.MinionsPlayed ?? 0).ToString()),
+            ("施放法术", (d?.SpellsPlayed ?? 0).ToString()),
+            ("触发陷阱", (d?.TrapsTriggered ?? 0).ToString()),
+            ("融合召唤", (d?.FusionsSummoned ?? 0).ToString()),
+            ("造成伤害", (d?.DamageDealt ?? 0).ToString()),
+            ("承受伤害", (d?.DamageTaken ?? 0).ToString()),
+            ("溢出伤害", (d?.OverkillDamage ?? 0).ToString()),
+        };
+        foreach (var (label, value) in stats)
+            grid.AddChild(MakeStatCell(label, value));
+        statsCol.AddChild(grid);
+
+        // 4) 本局收获
+        string relicStr = run.OwnedRelicIds.Count > 0
+            ? string.Join(" / ", run.OwnedRelicIds.Select(id => Cat.TryGetRelic(id)?.Name ?? id))
+            : "无";
+        var mythicsOwned = run.Collection.Keys.Where(id => GameApp.Db.TryGet(id, out var c) && c.Rarity == Rarity.Mythic)
+            .Select(id => GameApp.Db.Get(id).Name).ToList();
+        col.AddChild(MakeBodyLabel($"获得神器：{relicStr}", 18, StudioMaterials.TeamACyan, HorizontalAlignment.Center, wrap: true));
+        col.AddChild(MakeBodyLabel($"获得神话牌：{(mythicsOwned.Count > 0 ? string.Join(" / ", mythicsOwned) : "无")}", 18, new Color("FDA4AF"), HorizontalAlignment.Center, wrap: true));
+
+        col.AddChild(new HSeparator());
+        col.AddChild(MakeBodyLabel(
+            $"元进度统计 (meta.json)：总挑战 {meta.TotalRuns} 次 · 总通关 {meta.TotalVictories} 次 · 历史最高第 {meta.HighestFloorReached} 关 · 图鉴神器 {meta.DiscoveredRelicIds.Count}/12 · 神话牌 {meta.DiscoveredMythicIds.Count}/9",
+            16, new Color("94A3B8"), HorizontalAlignment.Center, wrap: true));
+
+        var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        btnRow.AddThemeConstantOverride("separation", 18);
+        col.AddChild(btnRow);
+
+        var reviewBtn = MainMenu.MakePopActionBtn("📚 浏览收藏与构筑", new Color("1E293B"), Colors.White, StudioMaterials.TeamACyan, height: 54f, fontSize: 22);
+        reviewBtn.Pressed += () =>
+        {
+            SoundManager.Play(this, SfxId.UiClick);
+            ShowRunReviewOverlay(run);
+        };
+        btnRow.AddChild(reviewBtn);
+
+        var retryBtn = MainMenu.MakePopActionBtn("🔄 开始新冒险", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 54f, fontSize: 22);
+        retryBtn.Pressed += () =>
+        {
+            GameApp.ClearRogueRun();
+            RenderHeroSelection();
+        };
+        btnRow.AddChild(retryBtn);
+
+        var homeBtn = MainMenu.MakePopActionBtn("返回主菜单", new Color("1E293B"), Colors.White, StudioMaterials.TeamACyan, height: 54f, fontSize: 22);
+        homeBtn.Pressed += () =>
+        {
+            GameApp.ClearRogueRun();
+            GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
+        };
+        btnRow.AddChild(homeBtn);
+    }
+
+    private static PanelContainer MakeStatCell(string label, string value)
+    {
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(new Color("141C2E"), new Color("2B3A55"), 12, 12, 8));
+        var v = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        v.AddThemeConstantOverride("separation", 0);
+        v.AddChild(MakeHeavyLabel(value, 26, Colors.White, HorizontalAlignment.Center));
+        v.AddChild(MakeBodyLabel(label, 15, new Color("94A3B8"), HorizontalAlignment.Center));
+        panel.AddChild(v);
+        return panel;
+    }
+
+    /// <summary>战败复盘：浏览当前收藏与 4 套卡组构筑。</summary>
+    private void ShowRunReviewOverlay(RunState run)
+    {
+        foreach (var ch in _packPoolOverlay.GetChildren()) ch.QueueFree();
+
+        float safeX = GameApp.GetHorizontalSafeInset(GetViewport());
+        var panel = new PanelContainer
+        {
+            AnchorRight = 1f, AnchorBottom = 1f,
+            OffsetLeft = 48f + safeX, OffsetTop = 36f, OffsetRight = -(48f + safeX), OffsetBottom = -36f,
+        };
+        panel.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(new Color("111827"), StudioMaterials.PopYellow, 20, 22, 18));
+        _packPoolOverlay.AddChild(panel);
+
+        var rootV = new VBoxContainer();
+        rootV.AddThemeConstantOverride("separation", 12);
+        panel.AddChild(rootV);
+
+        int totalCards = run.Collection.Values.Sum();
+        var headRow = new HBoxContainer();
+        headRow.AddThemeConstantOverride("separation", 12);
+        headRow.AddChild(MakeHeavyLabel("📚 复盘 · 收藏与构筑", 26, Colors.White));
+        headRow.AddChild(MakeBadgeLabel($"收藏 {run.Collection.Count} 种 / {totalCards} 张", new Color("15243A"), StudioMaterials.TeamACyan));
+        headRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        var closeBtn = MainMenu.MakePopActionBtn("关闭", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 44f, fontSize: 19);
+        closeBtn.Pressed += () =>
+        {
+            SoundManager.Play(this, SfxId.UiClick);
+            _packPoolOverlay.Visible = false;
+        };
+        headRow.AddChild(closeBtn);
+        rootV.AddChild(headRow);
+
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        rootV.AddChild(scroll);
+        var body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", 12);
+        scroll.AddChild(body);
+
+        body.AddChild(MakeHeavyLabel($"收藏（{run.Collection.Count} 种 / {totalCards} 张）", 22, StudioMaterials.TeamACyan));
+        var cards = run.Collection.Keys
+            .Select(id => new { Id = id, Count = run.Collection[id] })
+            .Where(x => GameApp.Db.TryGet(x.Id, out _))
+            .Select(x => (Card: GameApp.Db.Get(x.Id), x.Count))
+            .OrderByDescending(x => (int)x.Card.Rarity)
+            .ThenBy(x => x.Card.Cost)
+            .ThenBy(x => x.Card.Id, StringComparer.Ordinal)
+            .ToList();
+
+        if (cards.Count == 0)
+        {
+            body.AddChild(MakeBodyLabel("本轮没有获得任何卡牌。", 18, new Color("94A3B8")));
+        }
+        else
+        {
+            var grid = new GridContainer { Columns = 7, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            grid.AddThemeConstantOverride("h_separation", 12);
+            grid.AddThemeConstantOverride("v_separation", 12);
+            body.AddChild(grid);
+            foreach (var (card, count) in cards)
+            {
+                var view = new StyledCard2D(card, Card2DPreset.CollectionTile, countBadge: count)
+                {
+                    CustomMinimumSize = new Vector2(176f, 250f),
+                };
+                CardDef capCard = card;
+                _inspectOverlay.BindCardControl(view, () => capCard, onShortClick: () => _inspectOverlay.ShowCard(capCard));
+                grid.AddChild(view);
+            }
+        }
+
+        body.AddChild(new HSeparator());
+        body.AddChild(MakeHeavyLabel($"卡组构筑（共享收藏 · 最多 {RunState.MaxDecks} 套）", 22, StudioMaterials.TeamACyan));
+
+        for (int i = 0; i < run.Decks.Count; i++)
+        {
+            var deck = run.Decks[i];
+            bool active = i == run.ActiveDeckIndex;
+            var deckPanel = new PanelContainer();
+            deckPanel.AddThemeStyleboxOverride("panel", MakeDarkPanelStyle(new Color("141C2E"), active ? StudioMaterials.PopYellow : new Color("334155"), 14, 14, 10));
+            var dv = new VBoxContainer();
+            dv.AddThemeConstantOverride("separation", 4);
+            deckPanel.AddChild(dv);
+
+            string heroName = GameApp.Db.GetHero(deck.HeroId).Name;
+            dv.AddChild(MakeHeavyLabel($"卡组 {i + 1} · {deck.Name}{(active ? "（当前出战）" : "")}", 20, active ? StudioMaterials.PopYellow : Colors.White));
+            dv.AddChild(MakeBodyLabel($"英雄：{heroName}  ·  主牌 {deck.CardIds.Count} 张  ·  额外 {deck.ExtraCardIds.Count} 张", 16, new Color("94A3B8")));
+
+            string mainList = FormatDeckList(deck.CardIds);
+            if (mainList.Length > 0)
+                dv.AddChild(MakeBodyLabel(mainList, 16, new Color("E2E8F0"), wrap: true));
+            if (deck.ExtraCardIds.Count > 0)
+                dv.AddChild(MakeBodyLabel($"额外：{FormatDeckList(deck.ExtraCardIds)}", 16, StudioMaterials.TeamACyan, wrap: true));
+            body.AddChild(deckPanel);
+        }
+
+        _packPoolOverlay.Visible = true;
+    }
+
+    private static string FormatDeckList(List<string> cardIds)
+    {
+        return string.Join("　", cardIds
+            .GroupBy(id => id, StringComparer.Ordinal)
+            .Select(g => new { Id = g.Key, Count = g.Count(), Def = GameApp.Db.TryGet(g.Key, out var def) ? def : null })
+            .OrderByDescending(x => x.Def != null ? (int)x.Def.Rarity : -1)
+            .ThenBy(x => x.Def?.Cost ?? 0)
+            .ThenBy(x => x.Id, StringComparer.Ordinal)
+            .Select(x => $"{x.Def?.Name ?? x.Id}×{x.Count}"));
     }
 
     // ======================== 自动化实景截图验收场景 ========================
@@ -1703,6 +2014,43 @@ public partial class RogueScene : Control
             demo.Phase = RunPhase.ChooseEnemy;
             RenderCurrentPhase();
             OpenRogueDeckOverlay();
+        }
+        else if (mode == "defeat")
+        {
+            var en = Cat.GetEnemy(demo.Floors[0].CandidateEnemyIds[0]);
+            var hp = en.HeroPower ?? GameApp.Db.GetHero(en.HeroId).HeroPower;
+            demo.CurrentFloor = 3;
+            demo.BattlesWon = 2;
+            demo.ActiveEnemyId = en.Id;
+            demo.Defeat = new DefeatReport
+            {
+                Floor = 3,
+                EnemyId = en.Id,
+                EnemyName = en.Name,
+                EnemyTitle = en.Title,
+                EnemyHeroId = en.HeroId,
+                EnemyAvatarArt = en.AvatarArt,
+                EnemyHeroPowerName = hp.Name,
+                EnemyHeroPowerText = hp.Text,
+                EnemyHeroPowerPassive = hp.Passive,
+                EnemyHeroPowerCost = hp.Cost,
+                EnemyHpLeft = 4,
+                PlayerHp = 0,
+                PlayerMaxHp = 20,
+                Cause = "第 7 回合，被「青眼白龙」的 9 点伤害击破。",
+                TurnNumber = 7,
+                TurnsTaken = 7,
+                MinionsPlayed = 11,
+                SpellsPlayed = 4,
+                TrapsTriggered = 2,
+                FusionsSummoned = 1,
+                DamageDealt = 22,
+                DamageTaken = 20,
+                OverkillDamage = 5,
+                DeckCardCount = 20,
+            };
+            demo.Phase = RunPhase.Defeat;
+            RenderCurrentPhase();
         }
     }
 

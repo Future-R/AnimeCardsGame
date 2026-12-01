@@ -128,9 +128,7 @@ public partial class MainMenu : Control
         vbox.AddChild(_deckSelectBtn);
 
         // 核心入口按钮
-        string rogueText = GameApp.HasActiveRogueRun
-            ? $"继续肉鸽冒险  (第 {GameApp.ActiveRogueRun!.CurrentFloor}/8 关)"
-            : "单人肉鸽冒险  (8 关闯关)";
+        string rogueText = GameApp.HasActiveRogueRun ? "继续冒险" : "单人冒险";
         var rogueBtn = MakePopActionBtn(rogueText, StudioMaterials.TeamBMagenta, Colors.White, StudioMaterials.InkBlack, height: 68f, fontSize: 30);
         rogueBtn.Pressed += () =>
         {

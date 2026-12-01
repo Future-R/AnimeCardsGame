@@ -24,6 +24,8 @@ public sealed class RogueRepository
 
     public string RogueDataDir => Path.Combine(_cards.RepoRoot, "godot", "data", "rogue");
     public string PacksArtDir => Path.Combine(_cards.RepoRoot, "godot", "assets", "packs");
+    public string RelicArtDir => Path.Combine(_cards.RepoRoot, "godot", "assets", "relics");
+    public string EnemyArtDir => Path.Combine(_cards.RepoRoot, "godot", "assets", "enemies");
     public string RelicsPath => Path.Combine(RogueDataDir, "relics.json");
     public string PacksPath => Path.Combine(RogueDataDir, "packs.json");
     public string EnemiesPath => Path.Combine(RogueDataDir, "enemies.json");
@@ -58,6 +60,89 @@ public sealed class RogueRepository
             .Select(f => $"res://assets/packs/{Path.GetFileName(f)}")
             .OrderBy(x => x, StringComparer.Ordinal)
             .ToList();
+    }
+
+    private static List<string> ListArtFilesIn(string dir, string resPrefix)
+    {
+        if (!Directory.Exists(dir)) return new List<string>();
+        return Directory.GetFiles(dir)
+            .Where(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+                     || f.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)
+                     || f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase))
+            .Select(f => $"{resPrefix}/{Path.GetFileName(f)}")
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    public List<string> ListRelicIconFiles() => ListArtFilesIn(RelicArtDir, "res://assets/relics");
+    public List<string> ListEnemyAvatarFiles() => ListArtFilesIn(EnemyArtDir, "res://assets/enemies");
+    public List<string> ListHeroArtFiles() => ListArtFilesIn(_cards.HeroesArtDir, "res://assets/heroes");
+
+    /// <summary>保存神器列表（名称/描述/图标/价格/效果类型）。</summary>
+    public (bool Ok, List<string> Errors) SaveRelics(List<RelicDef> relics)
+    {
+        lock (_sync)
+        {
+            if (relics == null || relics.Count == 0)
+                return (false, new List<string> { "至少保留 1 件神器" });
+            foreach (var r in relics)
+            {
+                if (string.IsNullOrWhiteSpace(r.Id)) return (false, new List<string> { "神器 ID 不能为空" });
+                if (string.IsNullOrWhiteSpace(r.Name)) return (false, new List<string> { $"{r.Id}：神器名称不能为空" });
+            }
+
+            string json = JsonSerializer.Serialize(relics.OrderBy(r => r.Id, StringComparer.Ordinal).ToList(), PrettyJson) + "\n";
+            try
+            {
+                var db = _cards.LoadDatabase();
+                var testCat = RogueCatalog.Load(
+                    json,
+                    File.ReadAllText(PacksPath),
+                    File.ReadAllText(EnemiesPath),
+                    File.ReadAllText(HeroesPath),
+                    File.Exists(EconomyPath) ? File.ReadAllText(EconomyPath) : null);
+                var errs = testCat.Validate(db);
+                if (errs.Count > 0) return (false, errs);
+            }
+            catch (Exception ex)
+            {
+                return (false, new List<string> { $"神器数据校验异常：{ex.Message}" });
+            }
+
+            File.WriteAllText(RelicsPath, json, new UTF8Encoding(false));
+            return (true, new List<string>());
+        }
+    }
+
+    /// <summary>保存肉鸽英雄冒险技能配置。</summary>
+    public (bool Ok, List<string> Errors) SaveHeroConfigs(List<AdventureHeroConfig> configs)
+    {
+        lock (_sync)
+        {
+            if (configs == null || configs.Count == 0)
+                return (false, new List<string> { "至少保留 1 名英雄配置" });
+
+            string json = JsonSerializer.Serialize(configs.OrderBy(h => h.HeroId, StringComparer.Ordinal).ToList(), PrettyJson) + "\n";
+            try
+            {
+                var db = _cards.LoadDatabase();
+                var testCat = RogueCatalog.Load(
+                    File.ReadAllText(RelicsPath),
+                    File.ReadAllText(PacksPath),
+                    File.ReadAllText(EnemiesPath),
+                    json,
+                    File.Exists(EconomyPath) ? File.ReadAllText(EconomyPath) : null);
+                var errs = testCat.Validate(db);
+                if (errs.Count > 0) return (false, errs);
+            }
+            catch (Exception ex)
+            {
+                return (false, new List<string> { $"英雄冒险配置校验异常：{ex.Message}" });
+            }
+
+            File.WriteAllText(HeroesPath, json, new UTF8Encoding(false));
+            return (true, new List<string>());
+        }
     }
 
     public (bool Ok, List<string> Errors) SavePacks(List<BoosterPackDef> packs)

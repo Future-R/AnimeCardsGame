@@ -103,7 +103,9 @@ public class Set2SecondBatchTests
 
         var ctrl = new RogueRunController(Db.Value, Catalog.Value);
         var run = ctrl.StartNewRun("H-KAIBA", 1234UL);
-        Assert.Equal(5, run.PendingPackIds.Count);
+        // 海马冒险技能：初始 5 包之外额外 3 包
+        Assert.Equal(5 + 3, run.PendingPackIds.Count);
+        Assert.Equal(5, ctrl.StartNewRun("H-JOEY", 1234UL).PendingPackIds.Count);
     }
 
     [Fact]

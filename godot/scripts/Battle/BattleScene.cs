@@ -54,22 +54,6 @@ public partial class BattleScene : Node3D
     private static readonly Vector3 PlayerExtraDeckPos = new(-7.35f, 0.025f, +3.95f);
     private static readonly Vector3 EnemyExtraDeckPos = new(-7.35f, 0.025f, -3.95f);
 
-    private static readonly Dictionary<Keyword, string> KeywordGlossary = new()
-    {
-        [Keyword.Taunt] = "守护：角色必须优先攻击具有守护的敌人。",
-        [Keyword.DivineShield] = "屏障：免疫下一次伤害。",
-        [Keyword.Rush] = "突袭：召唤的回合可以攻击随从。",
-        [Keyword.Charge] = "冲锋：召唤的回合可以攻击。",
-        [Keyword.Windfury] = "2连击：每回合可以攻击2次。",
-        [Keyword.Tradeable] = "可交易：消耗 1 费洗回牌库并抽 1 张牌。",
-        [Keyword.Echo] = "回响：打出后将1张复制置入手牌，该复制的法力消耗无法低于1，回合结束时消失。",
-        [Keyword.Immune] = "免疫：不会受到伤害。",
-        [Keyword.Stealth] = "潜行：无法被对手选为攻击和效果对象。该随从攻击后失去潜行。",
-        [Keyword.Deathtouch] = "死触：对随从造成伤害后，将其消灭。",
-        [Keyword.Lifesteal] = "系命：造成伤害后，己方英雄恢复等量的生命。",
-        [Keyword.Spellproof] = "魔免：无法成为法术和英雄技能的目标。",
-        [Keyword.Synergy] = "协同：场上的协同随从可以作为后援附着到友方随从上。宿主被消灭时后援代替消灭；你的回合可以取消协同使其变回随从。后援不视为随从。",
-    };
 
     private CardDatabase _db = null!;
     private IBattleSession _session = null!;
@@ -2433,13 +2417,17 @@ public partial class BattleScene : Node3D
                 var mEnt = st.GetEntity(m0Id);
                 var mDef = eng.GetCardDef(mEnt.CardId);
                 bool canAtk = isMyActiveMain && eng.GetLegalCommands(st, 0).Any(c => c is AttackCmd a && a.AttackerId == mEnt.Id);
+                bool rushReady = canAtk && mEnt.SummonedThisTurn
+                    && eng.HasKeyword(st, mEnt, KeywordFlags.Rush)
+                    && !eng.HasKeyword(st, mEnt, KeywordFlags.Charge);
                 var node = AcrylicActors.CreateMinionStandee(mDef, StudioMaterials.TeamACyan, refract,
                     overrideAtk: eng.GetAttack(st, mEnt), overrideHp: eng.GetHealth(st, mEnt),
                     forceDivineShield: eng.HasKeyword(st, mEnt, KeywordFlags.DivineShield),
                     entityId: mEnt.Id,
                     hasTauntOverride: eng.HasKeyword(st, mEnt, KeywordFlags.Taunt),
                     isFrozen: mEnt.IsFrozen,
-                    canAct: canAtk,
+                    canAct: canAtk && !rushReady,
+                    canActRush: rushReady,
                     isHighlightedTarget: highlightedTargets.Contains(mEnt.Id),
                     isStealth: eng.HasKeyword(st, mEnt, KeywordFlags.Stealth),
                     isSpellproof: eng.HasKeyword(st, mEnt, KeywordFlags.Spellproof),
@@ -2515,6 +2503,9 @@ public partial class BattleScene : Node3D
             var extra = AcrylicActors.CreateCardStack(p0.ExtraDeck.Count, seat: 0);
             extra.Position = PlayerExtraDeckPos;
             extra.Scale = Vector3.One * 0.86f;
+            // 有可融合召唤的额外卡组随从时，额外卡组亮起弱黄光圈
+            if (myLegalCmds.OfType<FusionSummonCmd>().Any())
+                AcrylicActors.AddReadyGlowRing(extra, StudioMaterials.PopYellow, radius: 1.0f, y: 0.03f);
             AcrylicActors.AttachSlotPickArea(extra, PickTargetKind.ExtraDeckZone, 0, new Vector3(1.65f, 1f, 1.65f));
             extra.GetChildren().OfType<CardPickArea3D>().First().Card = new CardDef
             {
@@ -2620,7 +2611,8 @@ public partial class BattleScene : Node3D
                     overrideHp: cDef.IsEquipment ? cDef.Durability : (cDef.Type == CardType.Minion ? eng.GetHealth(st, cEnt) : null),
                     isPlayable: playable,
                     isSelected: selected,
-                    isEchoCopy: cEnt.IsEchoCopy);
+                    isEchoCopy: cEnt.IsEchoCopy,
+                    forceTaunt: eng.HasKeyword(st, cEnt, KeywordFlags.Taunt));
 
                 float t = handCount == 1 ? 0f : (float)i / (handCount - 1) - 0.5f;
                 float x = handCount == 1 ? 0f : t * totalSpan;
@@ -3825,7 +3817,8 @@ public partial class BattleScene : Node3D
         var ent = _session.State.TryGetEntity(entityId);
         if (ent == null) return;
         var def = _session.Engine.GetCardDef(ent.CardId);
-        _dragGhost = AcrylicActors.CreateHandSlab(def, false, entityId: 0, overrideCost: _session.Engine.GetCost(_session.State, ent), isEchoCopy: ent.IsEchoCopy);
+        _dragGhost = AcrylicActors.CreateHandSlab(def, false, entityId: 0, overrideCost: _session.Engine.GetCost(_session.State, ent), isEchoCopy: ent.IsEchoCopy,
+            forceTaunt: _session.Engine.HasKeyword(_session.State, ent, KeywordFlags.Taunt));
         _dragGhost.Scale = Vector3.One * 0.78f;
         _fxLayer3D.AddChild(_dragGhost);
     }
@@ -4700,14 +4693,9 @@ public partial class BattleScene : Node3D
             _tooltipBody.Text = string.Join("\n", descriptions);
             _tooltipBody.Visible = descriptions.Count > 0;
 
-            var keywords = entity == null ? card.Keywords : Enum.GetValues<Keyword>().Where(k => _session.Engine.HasKeyword(_session.State, entity, k.ToFlag()));
-            var kwNotes = keywords.Where(KeywordGlossary.ContainsKey).Select(k => KeywordGlossary[k]).ToList();
-            int maxAtk = entity != null ? _session.Engine.GetMaxAttacks(_session.State, entity) : Math.Max(1, card.MultiStrike ?? 1);
-            if (maxAtk > 1 && (entity == null || !_session.Engine.HasKeyword(_session.State, entity, KeywordFlags.Windfury) || maxAtk > 2))
-                kwNotes.Add($"{maxAtk}连击：每回合可以攻击 {maxAtk} 次（多个连击只取最高值）");
-            if (card.Burst is { } b) kwNotes.Add($"爆裂{b}：剩余法力≥{b}时可改为支付{b}费触发");
-            _tooltipKeywords.Text = string.Join("\n", kwNotes);
-            _tooltipKeywords.Visible = kwNotes.Count > 0;
+            var callouts = CardInspectOverlay.CollectKeywordCallouts(card, _session.State, _session.Engine, entity);
+            _tooltipKeywords.Text = string.Join("\n", callouts.Select(c => $"{c.Title}：{c.Desc}"));
+            _tooltipKeywords.Visible = callouts.Count > 0;
 
             _tooltipPanel.Visible = true;
             var vpSize = GetViewport().GetVisibleRect().Size;

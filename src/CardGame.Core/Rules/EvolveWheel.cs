@@ -24,7 +24,7 @@ public static class EvolveWheel
         "守护",
         "2连击",
         "屏障",
-        "汲取",
+        "吸血",
         "突袭",
     };
 

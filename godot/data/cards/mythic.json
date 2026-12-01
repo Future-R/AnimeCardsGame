@@ -234,7 +234,7 @@
     "set": "MYTHIC",
     "type": "Minion",
     "rarity": "Mythic",
-    "cost": 4,
+    "cost": 3,
     "attack": 8,
     "health": 8,
     "tribes": [
@@ -255,7 +255,7 @@
     "set": "MYTHIC",
     "type": "Minion",
     "rarity": "Mythic",
-    "cost": 3,
+    "cost": 4,
     "attack": 5,
     "health": 5,
     "tribes": [
@@ -270,7 +270,7 @@
     "multiStrike": 2,
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "屏障，守护，突袭，系命，2连击。",
+    "text": "屏障，守护，突袭，吸血，2连击。",
     "art": "res://assets/cards/MY-009.webp",
     "artSource": "",
     "collectible": true,

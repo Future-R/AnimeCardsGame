@@ -35,6 +35,14 @@ public enum Trigger
     OnAnyMinionSummoned,
     /// <summary>任意一方随从死亡时（队列携带死亡随从的实体 ID）。</summary>
     OnAnyMinionDied,
+    /// <summary>己方打出任意造物牌（随从或法术）时。</summary>
+    OnPlayArtifact,
+    /// <summary>己方打出造物随从时。</summary>
+    OnPlayArtifactMinion,
+    /// <summary>己方从非共鸣变为共鸣时。</summary>
+    OnResonanceGained,
+    /// <summary>己方休眠随从苏醒时。</summary>
+    OnDormantWake,
 }
 
 public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }
@@ -51,6 +59,12 @@ public enum ActionOp
     Damage, SplitDamage, Destroy, Heal, Buff, SwapAtkHp, SwapWithTarget, GiveKeyword, GiveMultiStrike, Evolve, Freeze, Draw, Discover, Summon,
     AddToHand, Discard, GainArmor, GainControl, CostModifier, DisableTraps, ReturnToHand, Prevent,
     RedirectAttack, EchoCopy, CheckEnemyMinionPlayedTraps, Script, WinGame, SetCost,
+    /// <summary>恢复法力（不超过上限）。</summary>
+    GainMana,
+    /// <summary>将指定卡（按卡名/ID，可随机取不重复的若干种）洗入己方牌库。</summary>
+    ShuffleIntoDeck,
+    /// <summary>安排本回合结束时抽牌（一次性的延迟效果）。</summary>
+    ScheduleEndTurnDraw,
 }
 
 public sealed class EffectDef
@@ -104,6 +118,12 @@ public sealed class ConditionDef
     public SelectorDef? Has { get; init; }
     public ConditionDef? Not { get; init; }
     public List<ConditionDef>? All { get; init; }
+    /// <summary>共鸣：己方牌库剩余张数为偶数。</summary>
+    public bool Resonance { get; init; }
+    /// <summary>当前是否为己方回合。</summary>
+    public bool YourTurn { get; init; }
+    /// <summary>手牌中是否有衍生物（collectible=false 的牌）。</summary>
+    public bool HasTokenInHand { get; init; }
 }
 
 public sealed class ActionDef
@@ -138,6 +158,10 @@ public sealed class ActionDef
     public bool KeepEnchantments { get; init; }
     /// <summary>Script 动作的脚本名。</summary>
     public string? Name { get; init; }
+    /// <summary>Summon 时召唤出的随从进入休眠的回合数（0 = 不休眠）。</summary>
+    public int? DormantTurns { get; init; }
+    /// <summary>ShuffleIntoDeck 时可供随机挑选的卡名列表（按 count 取不重复的项）。</summary>
+    public List<string>? CardNames { get; init; }
 
     internal bool UsesChosenTarget => Target?.Who == Who.Chosen
         || From?.Who == Who.Chosen

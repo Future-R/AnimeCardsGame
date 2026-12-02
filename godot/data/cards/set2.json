@@ -218,7 +218,10 @@
             "who": "Drawn",
             "nameContains": "鹰身",
             "excludeSelf": false
-          }
+          },
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false
         },
         "actions": [
           {

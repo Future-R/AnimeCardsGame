@@ -10,7 +10,7 @@ namespace CardGame.Core.Data;
 /// </summary>
 public sealed class CardDatabase
 {
-    public static readonly string[] KnownTribes = { "Dragon", "Undead", "Spellcaster", "Demon", "Warrior", "Mech", "Rock", "Aquatic", "Elemental", "Beast", "Reptile", "Divine", "Psychic", "Dinosaur" };
+    public static readonly string[] KnownTribes = { "Dragon", "Undead", "Spellcaster", "Demon", "Warrior", "Mech", "Rock", "Aquatic", "Elemental", "Beast", "Reptile", "Divine", "Psychic", "Dinosaur", "Artifact" };
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {

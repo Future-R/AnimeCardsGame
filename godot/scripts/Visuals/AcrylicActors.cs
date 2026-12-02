@@ -277,7 +277,8 @@ public static class AcrylicActors
         bool isSpellproof = false,
         bool isDeathtouch = false,
         bool isLifesteal = false,
-        int multiStrike = 1)
+        int multiStrike = 1,
+        bool isDormant = false)
     {
         var root = new Node3D { Name = $"Minion_{card.Id}_{entityId}" };
         AddContactShadow(root, new Vector2(1.95f, 1.45f));
@@ -290,6 +291,7 @@ public static class AcrylicActors
 
         Color rimCol = isHighlightedTarget
             ? StudioMaterials.PopRed
+            : isDormant ? new Color("64748B")
             : isFrozen ? StudioMaterials.IceCyan
             : canAct ? StudioMaterials.PopGreen
             : (hasTaunt ? StudioMaterials.PopYellow : teamColor);
@@ -313,6 +315,7 @@ public static class AcrylicActors
         if (canAct || canActRush)
             AddReadyGlowRing(root, canActRush ? StudioMaterials.PopYellow : StudioMaterials.PopGreen);
 
+
         const float sq = 1.38f, slabT = 0.096f;
         const float shieldW = 1.48f, shieldH = 1.62f;
         float standeeH = hasTaunt ? shieldH : sq;
@@ -322,6 +325,10 @@ public static class AcrylicActors
         standee.Position = new Vector3(0f, baseH + standeeH * (hasTaunt ? 0.44f : 0.43f), -0.08f);
         standee.RotationDegrees = new Vector3(-25f, 0f, 0f);
         root.AddChild(standee);
+
+        // 休眠：整体压暗 + 顶部「休眠」铭牌（双方都无法触及）
+        if (isDormant)
+            AddDormantVeil(root, hasTaunt ? shieldW : sq, standeeH, baseH);
 
         // ================= 强化冻结表现：冰蓝光环圈 + 两侧双色波普冰棱晶簇（避开前缘攻血章）+ 左上角「冰」徽章 =================
         if (isFrozen)
@@ -1118,6 +1125,37 @@ public static class AcrylicActors
             Position = new Vector3(0f, y, -0.02f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride = StudioMaterials.CreateTranslucentPopFill(color, 0.34f, renderPriority: 4),
+        });
+    }
+
+    /// <summary>休眠表现：半透明灰纱罩住卡砖 + 顶部「休眠」铭牌。</summary>
+    public static void AddDormantVeil(Node3D root, float width, float height, float baseH)
+    {
+        var veil = new MeshInstance3D
+        {
+            Mesh = AcrylicSlabMesh.Create(width + 0.10f, height + 0.10f, 0.14f, cornerRadius: 0.12f, bevel: 0.02f),
+            Position = new Vector3(0f, baseH + height * 0.44f, -0.08f),
+            RotationDegrees = new Vector3(-25f, 0f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        veil.SetSurfaceOverrideMaterial(0, StudioMaterials.CreateTranslucentPopFill(new Color("1E293B"), 0.55f));
+        veil.SetSurfaceOverrideMaterial(1, StudioMaterials.CreatePopBadgeFill(new Color("64748B")));
+        root.AddChild(veil);
+
+        root.AddChild(new Label3D
+        {
+            Text = "休眠",
+            Font = HeavyFont,
+            FontSize = 46,
+            PixelSize = 0.0046f,
+            Modulate = new Color("CBD5E1"),
+            OutlineModulate = StudioMaterials.InkBlack,
+            OutlineSize = 10,
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            Shaded = false,
+            NoDepthTest = false,
+            Position = new Vector3(0f, baseH + height + 0.30f, -0.06f),
+            RenderPriority = 14,
         });
     }
 

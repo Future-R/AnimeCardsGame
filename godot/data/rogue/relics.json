@@ -58,7 +58,7 @@
   {
     "id": "R-08",
     "name": "龙之镜",
-    "description": "每回合第一次打出龙随从时，将一张法力消耗0的复制置入手牌。",
+    "description": "每回合第一次打出龙随从时，将一张法力消耗-4的复制置入手牌。",
     "icon": "res://assets/relics/R-08.webp",
     "effectKind": "DragonMirror",
     "shopPrice": 600

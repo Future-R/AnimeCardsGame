@@ -83,7 +83,10 @@
             "zone": "Hand",
             "tribe": "Dragon",
             "excludeSelf": false
-          }
+          },
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false
         },
         "actions": [
           {
@@ -196,7 +199,10 @@
                     "who": "Drawn",
                     "nameContains": "青眼",
                     "excludeSelf": false
-                  }
+                  },
+                  "resonance": false,
+                  "yourTurn": false,
+                  "hasTokenInHand": false
                 },
                 "target": {
                   "who": "Drawn",
@@ -217,7 +223,10 @@
                     "who": "Drawn",
                     "nameContains": "青眼",
                     "excludeSelf": false
-                  }
+                  },
+                  "resonance": false,
+                  "yourTurn": false,
+                  "hasTokenInHand": false
                 },
                 "target": {
                   "who": "Drawn",
@@ -483,7 +492,10 @@
             "zone": "Hand",
             "tribe": "Dragon",
             "excludeSelf": false
-          }
+          },
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false
         },
         "actions": [
           {
@@ -600,7 +612,10 @@
                   "zone": "Board",
                   "tribe": "Dragon",
                   "excludeSelf": false
-                }
+                },
+                "resonance": false,
+                "yourTurn": false,
+                "hasTokenInHand": false
               },
               "bonus": 2
             },
@@ -1096,7 +1111,10 @@
                 "zone": "Board",
                 "tribe": "Spellcaster",
                 "excludeSelf": false
-              }
+              },
+              "resonance": false,
+              "yourTurn": false,
+              "hasTokenInHand": false
             },
             "spell": false,
             "temporary": false,
@@ -1565,7 +1583,7 @@
     "rarity": "Rare",
     "cost": 4,
     "attack": 1,
-    "health": 3,
+    "health": 4,
     "tribes": [
       "Aquatic"
     ],
@@ -1606,7 +1624,10 @@
         "trigger": "Battlecry",
         "condition": {
           "elementalChain": true,
-          "hasEmptyMinionSlot": false
+          "hasEmptyMinionSlot": false,
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false
         },
         "actions": [
           {
@@ -1890,7 +1911,10 @@
             "zone": "Board",
             "nameContains": "鹰身",
             "excludeSelf": true
-          }
+          },
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false
         },
         "actions": [
           {
@@ -1978,7 +2002,10 @@
         "trigger": "Battlecry",
         "condition": {
           "elementalChain": true,
-          "hasEmptyMinionSlot": false
+          "hasEmptyMinionSlot": false,
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false
         },
         "actions": [
           {
@@ -2344,8 +2371,14 @@
               "kind": "Minion",
               "zone": "Board",
               "excludeSelf": true
-            }
-          }
+            },
+            "resonance": false,
+            "yourTurn": false,
+            "hasTokenInHand": false
+          },
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false
         },
         "actions": [
           {
@@ -2714,7 +2747,10 @@
                     "who": "Drawn",
                     "nameContains": "鹰身",
                     "excludeSelf": false
-                  }
+                  },
+                  "resonance": false,
+                  "yourTurn": false,
+                  "hasTokenInHand": false
                 },
                 "target": {
                   "who": "Drawn",
@@ -3258,7 +3294,10 @@
         "trigger": "TurnEndSelf",
         "condition": {
           "elementalChain": false,
-          "hasEmptyMinionSlot": true
+          "hasEmptyMinionSlot": true,
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false
         },
         "actions": [
           {
@@ -3349,7 +3388,7 @@
     "fusionRules": [],
     "text": "守护。",
     "art": "res://assets/cards/S1-T01.webp",
-    "artSource": "",
+    "artSource": "替罪羊5.png",
     "collectible": false,
     "effects": []
   }

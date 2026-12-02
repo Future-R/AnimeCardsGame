@@ -53,6 +53,14 @@ public sealed record ReturnedToHandEvt(int Seat, int EntityId, string CardId) : 
 public sealed record JoustRevealedEvt(int Seat, string? FriendlyCardId, string? EnemyCardId, bool Won, int FriendlyCost = 0, int EnemyCost = 0) : GameEvent;
 public sealed record ChoiceRequestedEvt(int Seat, ChoiceKind Kind, IReadOnlyList<string> OptionCardIds, IReadOnlyList<int> OptionEntityIds) : GameEvent;
 public sealed record FrozenEvt(int EntityId) : GameEvent;
+/// <summary>随从进入休眠（DormantTurns 为剩余回合数）。</summary>
+public sealed record DormantEvt(int Seat, int EntityId, string CardId, int Turns) : GameEvent;
+/// <summary>休眠随从苏醒（苏醒当回合仍不能攻击）。</summary>
+public sealed record DormantWokeEvt(int Seat, int EntityId, string CardId) : GameEvent;
+/// <summary>共鸣状态变化（仅 Active=true 时产生事件）。</summary>
+public sealed record ResonanceChangedEvt(int Seat, bool Active) : GameEvent;
+/// <summary>英雄技能被替换。</summary>
+public sealed record HeroPowerReplacedEvt(int Seat, string Name, bool Passive) : GameEvent;
 public sealed record UnfrozenEvt(int EntityId) : GameEvent;
 public sealed record DestroyedEvt(int EntityId) : GameEvent;
 /// <summary>“消灭”被免疫（如千年龙：只能被伤害消灭）。</summary>

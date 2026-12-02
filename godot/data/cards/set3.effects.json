@@ -1,0 +1,569 @@
+{
+  "$tokens": [
+    {
+      "id": "S3-T01",
+      "name": "解析的创造物",
+      "set": "S3",
+      "type": "Minion",
+      "rarity": "Common",
+      "cost": 1,
+      "attack": 2,
+      "health": 1,
+      "tribes": [
+        "Artifact"
+      ],
+      "keywords": [],
+      "fusionMaterials": [],
+      "fusionRules": [],
+      "text": "亡语：抽一张牌。",
+      "art": "",
+      "artSource": "",
+      "collectible": false,
+      "effects": [
+        {
+          "trigger": "Deathrattle",
+          "actions": [
+            {
+              "op": "Draw",
+              "count": 1,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S3-T02",
+      "name": "古老的创造物",
+      "set": "S3",
+      "type": "Minion",
+      "rarity": "Common",
+      "cost": 1,
+      "attack": 3,
+      "health": 1,
+      "tribes": [
+        "Artifact"
+      ],
+      "keywords": [
+        "Rush"
+      ],
+      "fusionMaterials": [],
+      "fusionRules": [],
+      "text": "突袭。",
+      "art": "",
+      "artSource": "",
+      "collectible": false,
+      "effects": []
+    },
+    {
+      "id": "S3-T03",
+      "name": "神秘的创造物",
+      "set": "S3",
+      "type": "Minion",
+      "rarity": "Common",
+      "cost": 3,
+      "attack": 2,
+      "health": 3,
+      "tribes": [
+        "Artifact"
+      ],
+      "keywords": [
+        "Taunt"
+      ],
+      "fusionMaterials": [],
+      "fusionRules": [],
+      "text": "守护。登场：抽一张牌。",
+      "art": "",
+      "artSource": "",
+      "collectible": false,
+      "effects": [
+        {
+          "trigger": "Battlecry",
+          "actions": [
+            {
+              "op": "Draw",
+              "count": 1,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S3-T04",
+      "name": "绚烂的创造物",
+      "set": "S3",
+      "type": "Minion",
+      "rarity": "Common",
+      "cost": 5,
+      "attack": 4,
+      "health": 3,
+      "tribes": [
+        "Artifact"
+      ],
+      "keywords": [
+        "Charge"
+      ],
+      "fusionMaterials": [],
+      "fusionRules": [],
+      "text": "冲锋。亡语：如果是自己的回合，抽一张造物牌，否则抽一张牌。",
+      "art": "",
+      "artSource": "",
+      "collectible": false,
+      "effects": [
+        {
+          "trigger": "Deathrattle",
+          "condition": {
+            "elementalChain": false,
+            "hasEmptyMinionSlot": false,
+            "resonance": false,
+            "yourTurn": true,
+            "hasTokenInHand": false
+          },
+          "actions": [
+            {
+              "op": "Draw",
+              "filter": {
+                "who": "All",
+                "tribe": "Artifact",
+                "excludeSelf": false
+              },
+              "count": 1,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        },
+        {
+          "trigger": "Deathrattle",
+          "condition": {
+            "elementalChain": false,
+            "hasEmptyMinionSlot": false,
+            "not": {
+              "elementalChain": false,
+              "hasEmptyMinionSlot": false,
+              "resonance": false,
+              "yourTurn": true,
+              "hasTokenInHand": false
+            },
+            "resonance": false,
+            "yourTurn": false,
+            "hasTokenInHand": false
+          },
+          "actions": [
+            {
+              "op": "Draw",
+              "count": 1,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S3-T05",
+      "name": "精奥的创造物",
+      "set": "S3",
+      "type": "Minion",
+      "rarity": "Common",
+      "cost": 7,
+      "attack": 5,
+      "health": 5,
+      "tribes": [
+        "Artifact"
+      ],
+      "keywords": [],
+      "fusionMaterials": [],
+      "fusionRules": [],
+      "text": "亡语：休眠一回合，然后重新召唤。",
+      "art": "res://assets/cards/S3-T05.webp",
+      "artSource": "精奥造物.png",
+      "collectible": false,
+      "effects": [
+        {
+          "trigger": "Deathrattle",
+          "actions": [
+            {
+              "op": "Summon",
+              "count": 1,
+              "cardName": "精奥的创造物",
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false,
+              "dormantTurns": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "机械降神": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DeusExMachina"
+          }
+        ]
+      }
+    ]
+  },
+  "加速装置": {
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "GiveKeyword",
+            "filter": {
+              "who": "All",
+              "tribe": "Artifact",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "keyword": "Rush",
+            "scope": "Friendly",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "OnPlayArtifactMinion",
+        "actions": [
+          {
+            "op": "GainMana",
+            "amount": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "创造术": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "ShuffleIntoDeck",
+            "count": 1,
+            "cardName": "解析的创造物",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "ScheduleEndTurnDraw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "哈克菈比": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "tribe": "Artifact",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": false,
+          "hasEmptyMinionSlot": false,
+          "resonance": true,
+          "yourTurn": false,
+          "hasTokenInHand": false
+        },
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "魔铁狂狮": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "ShuffleIntoDeck",
+            "count": 2,
+            "cardName": "解析的创造物",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "机动翼剑士": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "ShuffleIntoDeck",
+            "count": 2,
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "cardNames": [
+              "解析的创造物",
+              "古老的创造物",
+              "神秘的创造物",
+              "绚烂的创造物"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "伊卡洛斯": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "ShuffleIntoDeck",
+            "count": 2,
+            "cardName": "古老的创造物",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "被赋生者·米莉亚姆": {
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "将一张「绚烂的创造物」与一张「精奥的创造物」洗入牌库",
+            "actions": [
+              {
+                "op": "ShuffleIntoDeck",
+                "count": 2,
+                "pick": "Random",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "cardNames": [
+                  "绚烂的创造物",
+                  "精奥的创造物"
+                ]
+              }
+            ]
+          },
+          {
+            "text": "抽一张造物牌",
+            "actions": [
+              {
+                "op": "Draw",
+                "filter": {
+                  "who": "All",
+                  "tribe": "Artifact",
+                  "excludeSelf": false
+                },
+                "count": 1,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "火箭喷射拳": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "RocketPunch"
+          }
+        ]
+      }
+    ]
+  },
+  "狂热的机械兵": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "tribe": "Artifact",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "重力战士": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "ShuffleIntoDeck",
+            "count": 2,
+            "pick": "Random",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "cardNames": [
+              "解析的创造物",
+              "古老的创造物",
+              "神秘的创造物",
+              "绚烂的创造物"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "钢铁拳斗士": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "ShuffleIntoDeck",
+            "count": 2,
+            "cardName": "绚烂的创造物",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "神伟的遗物": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": {
+              "base": 0,
+              "bonus": 0,
+              "var": "ArtifactsDied"
+            },
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "被赋生的兽人·纱妃拉": {
+    "effects": [
+      {
+        "trigger": "Burst",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "SaffiraBurst"
+          }
+        ]
+      }
+    ]
+  },
+  "暗云巫女·叶涅司": {
+    "effects": [
+      {
+        "trigger": "OnResonanceGained",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 1,
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  }
+}

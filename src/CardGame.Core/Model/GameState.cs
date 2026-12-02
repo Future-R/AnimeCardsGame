@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using CardGame.Core.Data;
 using CardGame.Core.Effects;
 using CardGame.Core.Rogue;
@@ -96,6 +97,10 @@ public sealed class Entity
     public int BaseMultiStrike { get; set; } = 1;
     public int InheritedMultiStrike { get; set; } = 1;
     public bool IsFrozen { get; set; }
+    /// <summary>休眠剩余回合数（0 = 未休眠）。休眠中双方均无法触及，且不受其他卡牌影响。</summary>
+    public int DormantTurns { get; set; }
+    [JsonIgnore]
+    public bool IsDormant => DormantTurns > 0;
     /// <summary>本回合已耗尽攻击次数后才被冻结，需留到下回合结束才解冻。</summary>
     public bool FrozenAfterExhausted { get; set; }
     public bool SummonedThisTurn { get; set; }
@@ -175,6 +180,12 @@ public sealed class PlayerState
     public bool PlayedElementalLastTurn { get; set; }
     public int TurnsStarted { get; set; }
     public bool DragonMirrorUsedThisTurn { get; set; }
+    /// <summary>上一次结算时的共鸣状态（用于检测“从非共鸣变为共鸣”）。</summary>
+    public bool WasResonance { get; set; }
+    /// <summary>本局己方造物死亡的累计次数。</summary>
+    public int ArtifactsDied { get; set; }
+    /// <summary>本回合结束时需要额外抽的牌数（一次性延迟效果，如「创造术」）。</summary>
+    public int PendingEndTurnDraws { get; set; }
 
     /// <summary>最后一次对本方英雄造成伤害的来源名称（战败复盘用；无来源时为空）。</summary>
     public string LastHeroDamageSource { get; set; } = "";

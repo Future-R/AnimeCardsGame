@@ -208,6 +208,8 @@ public static class TacticalAi
         {
             var cmd = candidates[i];
             if (cmd is EndTurnCmd) continue;
+            // 主动取消协同与“再次协同”评分等价，1-ply 下会 A→B→A 死循环；AI 不做主动取消。
+            if (cmd is DetachSupportCmd) continue;
 
             long riskPenalty = ComputeCommandRiskPenalty(engine, state, seat, cmd, exodiaPlan, handLimbs, handUnique);
             if (cmd is DetachSupportCmd) riskPenalty -= 220L;

@@ -71,6 +71,7 @@ public sealed class EffectExecutor
                     int mid = p.MinionSlots[slot];
                     if (mid == 0) continue;
                     var m = state.GetEntity(mid);
+                    if (m.IsDormant) continue;
                     if (MatchesFilters(state, sel, m, ownerSeat, sourceEntityId, forPlayerTargeting, isSpellOrHeroPowerTargeting))
                         candidates.Add(m);
                 }
@@ -259,6 +260,9 @@ public sealed class EffectExecutor
     {
         if (cond == null) return true;
         if (cond.ElementalChain && !state.Players[ctx.OwnerSeat].PlayedElementalLastTurn) return false;
+        if (cond.Resonance && !_engine.IsResonance(state, ctx.OwnerSeat)) return false;
+        if (cond.YourTurn && state.CurrentTeam != state.Players[ctx.OwnerSeat].Team) return false;
+        if (cond.HasTokenInHand && !HasTokenInHand(state, ctx.OwnerSeat)) return false;
         if (cond.HasEmptyMinionSlot && FindSummonSlot(state.Players[ctx.OwnerSeat], -1) < 0) return false;
         if (cond.Not != null && EvaluateCondition(state, cond.Not, ctx)) return false;
         if (cond.All != null)
@@ -292,6 +296,9 @@ public sealed class EffectExecutor
         {
             "AttackerAttack" => ctx.AttackerAttackVar,
             "SelfAttack" => state.TryGetEntity(ctx.SourceEntityId) is { } self ? _engine.GetAttack(state, self) : 0,
+            "ArtifactsDied" => state.Players[ctx.OwnerSeat].ArtifactsDied,
+            "HandSize" => state.Players[ctx.OwnerSeat].Hand.Count,
+            "DeckSize" => state.Players[ctx.OwnerSeat].Deck.Count,
             _ => val.Base,
         };
         if (val.BonusIf != null && EvaluateCondition(state, val.BonusIf, ctx))
@@ -533,6 +540,7 @@ public sealed class EffectExecutor
                 var qa = state.ActionQueue[0];
                 state.ActionQueue.RemoveAt(0);
                 ExecuteSingleAction(state, qa, events);
+                _engine.RefreshResonance(state, events);
                 continue;
             }
 
@@ -892,6 +900,61 @@ public sealed class EffectExecutor
             case ActionOp.CheckEnemyMinionPlayedTraps:
                 ExecuteCheckEnemyMinionPlayedTraps(state, qa, events);
                 break;
+
+            case ActionOp.GainMana:
+            {
+                int amt = act.Amount != null ? EvaluateValue(state, act.Amount, qa, false) : 1;
+                if (amt <= 0) break;
+                int before = owner.Mana;
+                owner.Mana = Math.Min(owner.MaxMana, owner.Mana + amt);
+                if (owner.Mana != before)
+                    events.Add(new ManaUpdatedEvt(owner.Seat, owner.Mana, owner.MaxMana, owner.OverloadLocked, owner.OverloadNext));
+                break;
+            }
+
+            case ActionOp.ScheduleEndTurnDraw:
+            {
+                int n = act.Count ?? 1;
+                if (n > 0) owner.PendingEndTurnDraws += n;
+                break;
+            }
+
+            case ActionOp.ShuffleIntoDeck:
+            {
+                var names = new List<string>();
+                if (act.CardNames != null) names.AddRange(act.CardNames);
+                if (!string.IsNullOrEmpty(act.CardName)) names.Add(act.CardName!);
+                if (!string.IsNullOrEmpty(act.CardId)) names.Add(act.CardId!);
+                if (names.Count == 0) break;
+
+                int copies = act.Count ?? 1;
+                // 多种候选时按「不重复」随机取（如机动翼剑士：4 种里随机 2 种）
+                if (names.Count > 1 && act.Pick == Pick.Random)
+                {
+                    state.Rng.Shuffle(names);
+                    copies = Math.Min(copies, names.Count);
+                    for (int i = 0; i < copies; i++)
+                    {
+                        var d = !string.IsNullOrEmpty(names[i]) && _engine.Db.TryGet(names[i], out var byId) ? byId : _engine.Db.FindByName(names[i]);
+                        if (d == null) continue;
+                        var copy = _engine.CreateCardEntity(state, d, owner.Seat, Zone.Deck);
+                        owner.Deck.Add(copy.Id);
+                    }
+                }
+                else
+                {
+                    string name = names[0];
+                    var d = _engine.Db.TryGet(name, out var byId) ? byId : _engine.Db.FindByName(name);
+                    if (d == null) break;
+                    for (int i = 0; i < copies; i++)
+                    {
+                        var copy = _engine.CreateCardEntity(state, d, owner.Seat, Zone.Deck);
+                        owner.Deck.Add(copy.Id);
+                    }
+                }
+                state.Rng.Shuffle(owner.Deck);
+                break;
+            }
 
             case ActionOp.Script:
                 ExecuteNamedScript(state, qa, act.Name ?? "", events);
@@ -1645,7 +1708,15 @@ public sealed class EffectExecutor
                 var ent = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Board);
                 ent.Keywords |= extraKw;
                 PlaceMinionIntoSlot(state, owner, ent, slot, events);
-                OnMinionSummoned(state, ent, events);
+                if (act.DormantTurns is { } dormantTurns && dormantTurns > 0)
+                {
+                    ent.DormantTurns = dormantTurns;
+                    events.Add(new DormantEvt(owner.Seat, ent.Id, ent.CardId, dormantTurns));
+                }
+                else
+                {
+                    OnMinionSummoned(state, ent, events);
+                }
             }
             return;
         }
@@ -1673,7 +1744,15 @@ public sealed class EffectExecutor
                 _engine.ApplyZoneTransitionRule(state, chosen, prevZone, Zone.Board, act.KeepEnchantments);
                 GrantExtraKeywordsEnchantment(state, chosen, extraKw, qa.SourceCardId);
                 PlaceMinionIntoSlot(state, owner, chosen, slot, events);
-                OnMinionSummoned(state, chosen, events);
+                if (act.DormantTurns is { } dt && dt > 0)
+                {
+                    chosen.DormantTurns = dt;
+                    events.Add(new DormantEvt(owner.Seat, chosen.Id, chosen.CardId, dt));
+                }
+                else
+                {
+                    OnMinionSummoned(state, chosen, events);
+                }
             }
         }
     }
@@ -1861,6 +1940,54 @@ public sealed class EffectExecutor
             Action = new ActionDef { Op = ActionOp.Draw, Count = count },
             OwnerSeat = seat,
         });
+    }
+
+    /// <summary>手牌中是否有衍生物（collectible=false 的随从，不含幸运币）。</summary>
+    public bool HasTokenInHand(GameState state, int seat)
+    {
+        if (seat < 0 || seat >= state.Players.Length) return false;
+        var p = state.Players[seat];
+        for (int i = 0; i < p.Hand.Count; i++)
+        {
+            var ent = state.TryGetEntity(p.Hand[i]);
+            if (ent == null) continue;
+            var def = _engine.GetCardDef(ent.CardId);
+            if (def.Type == CardType.Minion && !def.Collectible) return true;
+        }
+        return false;
+    }
+
+    /// <summary>己方打出造物牌后：触发被动英雄技能、场上随从与后场护符的造物相关效果。</summary>
+    public void NotifyArtifactPlayed(GameState state, PlayerState p, Entity artifact, bool isMinion, List<GameEvent> events)
+    {
+        var passive = _engine.GetPassiveHeroPowerEffects(p);
+        if (passive.Count > 0)
+        {
+            EnqueueEffectsForTrigger(state, passive, Trigger.OnPlayArtifact, p.Seat, artifact.Id, artifact.CardId, events: events);
+            if (isMinion)
+                EnqueueEffectsForTrigger(state, passive, Trigger.OnPlayArtifactMinion, p.Seat, artifact.Id, artifact.CardId, events: events);
+        }
+
+        for (int slot = 0; slot < p.MinionSlots.Length; slot++)
+        {
+            int mid = p.MinionSlots[slot];
+            if (mid == 0) continue;
+            var m = state.GetEntity(mid);
+            if (m.Id == artifact.Id) continue;
+            EnqueueEffectsForTrigger(state, _engine.GetEffects(state, m), Trigger.OnPlayArtifact, p.Seat, m.Id, m.CardId, events: events);
+            if (isMinion)
+                EnqueueEffectsForTrigger(state, _engine.GetEffects(state, m), Trigger.OnPlayArtifactMinion, p.Seat, m.Id, m.CardId, events: events);
+        }
+
+        for (int slot = 0; slot < p.SpellSlots.Length; slot++)
+        {
+            int sid = p.SpellSlots[slot];
+            if (sid == 0) continue;
+            var sp = state.GetEntity(sid);
+            EnqueueEffectsForTrigger(state, _engine.GetEffects(state, sp), Trigger.OnPlayArtifact, p.Seat, sp.Id, sp.CardId, events: events);
+            if (isMinion)
+                EnqueueEffectsForTrigger(state, _engine.GetEffects(state, sp), Trigger.OnPlayArtifactMinion, p.Seat, sp.Id, sp.CardId, events: events);
+        }
     }
 
     private void ExecuteNamedScript(GameState state, QueuedAction qa, string scriptName, List<GameEvent> events)
@@ -2617,6 +2744,88 @@ public sealed class EffectExecutor
                 token.Keywords |= KeywordFlags.Rush | KeywordFlags.Taunt;
                 PlaceMinionIntoSlot(state, owner, token, slot, events);
                 OnMinionSummoned(state, token, events);
+                break;
+            }
+
+            case "RocketPunch":
+            {
+                // 火箭喷射拳：对一个随从造成 3 点伤害；若手牌中有衍生物，随机弃一张改为 6 点。
+                var target = state.TryGetEntity(qa.ChosenTargetId);
+                if (target == null || target.Zone != Zone.Board) break;
+                int dmg = 3;
+                if (HasTokenInHand(state, owner.Seat))
+                {
+                    var tokens = new List<int>();
+                    for (int i = 0; i < owner.Hand.Count; i++)
+                    {
+                        var he = state.TryGetEntity(owner.Hand[i]);
+                        if (he == null) continue;
+                        var hdef = _engine.GetCardDef(he.CardId);
+                        if (hdef.Type == CardType.Minion && !hdef.Collectible) tokens.Add(he.Id);
+                    }
+                    if (tokens.Count > 0)
+                    {
+                        DiscardSpecificCard(state, owner, tokens[state.Rng.NextInt(tokens.Count)], events);
+                        dmg = 6;
+                    }
+                }
+                _engine.DealDamage(state, target, dmg + _engine.GetSpellDamage(state, owner.Seat), events, state.TryGetEntity(qa.SourceEntityId), owner.Seat);
+                break;
+            }
+
+            case "SaffiraBurst":
+            {
+                // 被赋生的兽人·纱妃拉：爆裂10 — +4生命，潜行，攻击力变为本局我方造物死亡次数。
+                var self = state.TryGetEntity(qa.SourceEntityId);
+                if (self == null || self.Zone != Zone.Board) break;
+                int curAtk = _engine.GetAttack(state, self);
+                int newAtk = owner.ArtifactsDied;
+                self.Enchantments.Add(new Enchantment
+                {
+                    Id = state.NextEnchantmentId++,
+                    SourceCardId = qa.SourceCardId,
+                    AtkDelta = newAtk - curAtk,
+                    HpDelta = 4,
+                });
+                GrantExtraKeywordsEnchantment(state, self, KeywordFlags.Stealth, qa.SourceCardId);
+                events.Add(new BuffedEvt(self.Id, newAtk - curAtk, 4));
+                break;
+            }
+
+            case "DeusExMachina":
+            {
+                // 机械降神：将英雄技能替换为被动「机械降神」。
+                owner.CustomHeroPower = new HeroPowerDef
+                {
+                    Name = "机械降神",
+                    Cost = 0,
+                    Passive = true,
+                    PassiveId = "MechanicalDeusExMachina",
+                    Text = "被动：打出造物牌时，恢复一点法力。回合结束时共鸣：弃所有牌，抽六张牌。",
+                    Effects = new List<EffectDef>
+                    {
+                        new EffectDef
+                        {
+                            Trigger = new List<Trigger> { Trigger.OnPlayArtifact },
+                            Actions = new List<ActionDef>
+                            {
+                                new ActionDef { Op = ActionOp.GainMana, Amount = 1 },
+                            },
+                        },
+                        new EffectDef
+                        {
+                            Trigger = new List<Trigger> { Trigger.TurnEndSelf },
+                            Condition = new ConditionDef { Resonance = true },
+                            Actions = new List<ActionDef>
+                            {
+                                new ActionDef { Op = ActionOp.Discard, Count = 10, Pick = Pick.Random },
+                                new ActionDef { Op = ActionOp.Draw, Count = 6 },
+                            },
+                        },
+                    },
+                };
+                owner.HeroPowerUsedThisTurn = false;
+                events.Add(new HeroPowerReplacedEvt(owner.Seat, "机械降神", true));
                 break;
             }
 

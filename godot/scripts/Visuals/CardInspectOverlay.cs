@@ -650,6 +650,11 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         if (card.SpellDamage is > 0 || hasInheritedSpellDmg || allText.Contains("法术伤害", StringComparison.Ordinal))
             Add("SpellDamage", "法术伤害", "法术造成的伤害。", StudioMaterials.TeamACyan);
 
+        if (allText.Contains("共鸣", StringComparison.Ordinal)
+            || (state != null && entity != null && engine != null && engine.IsResonance(state, entity.OwnerSeat)))
+            Add("Resonance", "共鸣", "你的牌库为偶数。", new Color("22D3EE"));
+        if (entity?.IsDormant == true || allText.Contains("休眠", StringComparison.Ordinal))
+            Add("Dormant", "休眠", "双方玩家都无法触及。休眠的随从占用格子、不受其他卡牌影响，经过若干回合后自行唤醒；唤醒时不触发登场。", new Color("94A3B8"));
         if (allText.Contains("进化", StringComparison.Ordinal))
             Add("Evolve", "进化", "获取一项随机强化。", StudioMaterials.PopYellow);
         if (allText.Contains("元素链", StringComparison.Ordinal))

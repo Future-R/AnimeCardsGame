@@ -274,6 +274,7 @@ partial class Program
         ["战士"] = "Warrior", ["机械"] = "Mech", ["岩石"] = "Rock",
         ["水生"] = "Aquatic", ["元素"] = "Elemental", ["野兽"] = "Beast",
         ["爬虫"] = "Reptile", ["神"] = "Divine", ["超能"] = "Psychic", ["恐龙"] = "Dinosaur",
+        ["造物"] = "Artifact",
     };
 
     static readonly Dictionary<string, string> KeywordMap = new()

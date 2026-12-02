@@ -198,6 +198,10 @@ public sealed class GameEngine
                 engine.DrawOneCard(state, players[i], initEvts);
         }
 
+        // 开局按当前牌库张数记录共鸣状态（不触发“变为共鸣”效果）
+        for (int i = 0; i < players.Length; i++)
+            players[i].WasResonance = engine.IsResonance(state, players[i].Seat);
+
         // 神器「陷阱大师」：决斗开始时（决定先后手后、起手换牌前）发现一个陷阱并设置
         bool trapDiscoverTaken = false;
         for (int i = 0; i < players.Length; i++)
@@ -479,6 +483,42 @@ public sealed class GameEngine
     public bool HasRelic(GameState state, int seat, RelicEffectKind kind) =>
         CountRelics(state, seat, kind) > 0;
 
+    /// <summary>共鸣：己方牌库剩余张数为偶数。</summary>
+    public bool IsResonance(GameState state, int seat)
+    {
+        if (seat < 0 || seat >= state.Players.Length) return false;
+        var p = state.Players[seat];
+        return p.IsAlive && p.Deck.Count % 2 == 0;
+    }
+
+    /// <summary>结算后检查共鸣状态变化；从非共鸣变为共鸣时触发「共鸣时」效果。</summary>
+    public void RefreshResonance(GameState state, List<GameEvent> events)
+    {
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var p = state.Players[s];
+            if (!p.IsAlive) continue;
+            bool now = IsResonance(state, s);
+            if (now == p.WasResonance) continue;
+            p.WasResonance = now;
+            if (!now) continue;
+            events.Add(new ResonanceChangedEvt(s, true));
+
+            var passive = GetPassiveHeroPowerEffects(p);
+            if (passive.Count > 0)
+                Effects.EnqueueEffectsForTrigger(state, passive, Trigger.OnResonanceGained, s, p.HeroEntityId, p.HeroId, events: events);
+
+            for (int slot = 0; slot < p.MinionSlots.Length; slot++)
+            {
+                int mid = p.MinionSlots[slot];
+                if (mid == 0) continue;
+                var m = state.GetEntity(mid);
+                if (m.IsDormant) continue;
+                Effects.EnqueueEffectsForTrigger(state, GetEffects(state, m), Trigger.OnResonanceGained, s, m.Id, m.CardId, events: events);
+            }
+        }
+    }
+
     /// <summary>神器「千年眼」：对方的手牌和陷阱始终对拥有者展示。</summary>
     public bool CanSeeEnemyHiddenZones(GameState state, int viewerSeat) =>
         HasRelic(state, viewerSeat, RelicEffectKind.MillenniumEye);
@@ -617,6 +657,47 @@ public sealed class GameEngine
                 if (grant == null) continue;
                 for (int k = 0; k < grant.Count; k++)
                     if (grant[k].ToFlag() == flag) return true;
+            }
+            if (flag == KeywordFlags.Rush && HasArtifactRushAura(state, e)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 「加速装置」光环：我方造物随从具有突袭。
+    /// 只检查己方后场护符，避免在 HasKeyword 热路径上做全盘扫描。
+    /// </summary>
+    private bool HasArtifactRushAura(GameState state, Entity target)
+    {
+        if (target.Zone != Zone.Board) return false;
+        if (target.OwnerSeat < 0 || target.OwnerSeat >= state.Players.Length) return false;
+        if (!GetCardDef(target.CardId).HasTribe("Artifact")) return false;
+
+        var owner = state.Players[target.OwnerSeat];
+        for (int slot = 0; slot < owner.SpellSlots.Length; slot++)
+        {
+            int sid = owner.SpellSlots[slot];
+            if (sid == 0) continue;
+            var spell = state.GetEntity(sid);
+            var effects = GetEffects(state, spell);
+            for (int ei = 0; ei < effects.Count; ei++)
+            {
+                var eff = effects[ei];
+                if (!eff.Trigger.Contains(Trigger.Aura)) continue;
+                for (int ai = 0; ai < eff.Actions.Count; ai++)
+                {
+                    var act = eff.Actions[ai];
+                    if (act.Op != ActionOp.GiveKeyword) continue;
+                    bool grantsRush = act.Keyword == Keyword.Rush;
+                    if (!grantsRush && act.GiveKeywords != null)
+                        for (int ki = 0; ki < act.GiveKeywords.Count; ki++)
+                            if (act.GiveKeywords[ki] == Keyword.Rush) grantsRush = true;
+                    if (!grantsRush) continue;
+                    if (act.Scope is not (Scope.Friendly or Scope.Both or null)) continue;
+                    if (act.Filter?.Type is { } reqType && reqType != CardType.Minion) continue;
+                    if (act.Filter?.Tribe is { } reqTribe && !GetCardDef(target.CardId).HasTribe(reqTribe)) continue;
+                    return true;
+                }
             }
         }
         return false;
@@ -1038,6 +1119,7 @@ public sealed class GameEngine
         if (isHero && attacker.Id != p.HeroEntityId) return "无效的英雄攻击者";
 
         if (attacker.IsFrozen) return "被冻结的角色不能攻击";
+        if (attacker.IsDormant) return "休眠中的随从不能攻击";
         if (HasKeyword(state, attacker, KeywordFlags.CannotAttack)) return "该角色无法攻击";
         if (GetAttack(state, attacker) <= 0)
             return isHero ? "英雄没有可攻击的装备" : "攻击力为 0 不能攻击";
@@ -1061,6 +1143,7 @@ public sealed class GameEngine
         if (!targetOwner.IsAlive || targetOwner.Team == p.Team) return "只能攻击存活的敌方目标";
         if (HasKeyword(state, target, KeywordFlags.Immune)) return "免疫角色不能作为攻击目标";
         if (HasKeyword(state, target, KeywordFlags.Stealth)) return "潜行随从不能作为攻击目标";
+        if (target.IsDormant) return "休眠中的随从无法被攻击";
 
         if (!isHero)
         {
@@ -1346,7 +1429,11 @@ public sealed class GameEngine
             for (int slot = 0; slot < ep.MinionSlots.Length; slot++)
             {
                 int mid = ep.MinionSlots[slot];
-                if (mid != 0 && IsEffectiveTaunt(state, state.GetEntity(mid))) return true;
+                if (mid != 0)
+                {
+                    var blocker = state.GetEntity(mid);
+                    if (!blocker.IsDormant && IsEffectiveTaunt(state, blocker)) return true;
+                }
             }
         }
         return false;
@@ -1670,6 +1757,7 @@ public sealed class GameEngine
                 break;
         }
 
+        RefreshResonance(state, events);
         if (state.Phase == GamePhase.Main && state.PendingChoice == null && AllTeamMembersEnded(state, state.CurrentTeam))
             AdvanceToNextTeamTurn(state, events);
 
@@ -1777,6 +1865,16 @@ public sealed class GameEngine
                 var m = state.GetEntity(mid);
                 m.SummonedThisTurn = false;
                 m.AttacksThisTurn = 0;
+                if (m.DormantTurns > 0)
+                {
+                    m.DormantTurns--;
+                    if (m.DormantTurns == 0)
+                    {
+                        // 苏醒的当回合仍受召唤失调影响，不能立即攻击
+                        m.SummonedThisTurn = true;
+                        events.Add(new DormantWokeEvt(p.Seat, m.Id, m.CardId));
+                    }
+                }
             }
 
             var heroEnt = state.GetEntity(p.HeroEntityId);
@@ -1878,7 +1976,7 @@ public sealed class GameEngine
         {
             p.Metrics.MinionsPlayed++;
 
-            // 神器「龙之镜」：每回合第一次打出龙随从时，将一张法力消耗0的复制置入手牌
+            // 神器「龙之镜」：每回合第一次打出龙随从时，将一张法力消耗-4的复制置入手牌
             if (def.HasTribe("Dragon") && !p.DragonMirrorUsedThisTurn && HasRelic(state, p.Seat, RelicEffectKind.DragonMirror))
             {
                 p.DragonMirrorUsedThisTurn = true;
@@ -1886,7 +1984,7 @@ public sealed class GameEngine
                 if (p.Hand.Count < state.Config.MaxHandSize)
                 {
                     var mirrorCopy = CloneCardEntityAsCopy(state, ent, p.Seat, Zone.Hand);
-                    mirrorCopy.BaseCost = 0;
+                    mirrorCopy.BaseCost = Math.Max(0, def.Cost - 4);
                     mirrorCopy.Enchantments.RemoveAll(enc => enc.CostDelta > 0);
                     p.Hand.Add(mirrorCopy.Id);
                     events.Add(new CardDrawnEvt(p.Seat, mirrorCopy.Id, def.Id));
@@ -1897,6 +1995,10 @@ public sealed class GameEngine
             ApplyZoneTransitionRule(state, ent, Zone.Hand, Zone.Board);
             EffectExecutor.PlaceMinionIntoSlot(state, p, ent, cmd.SlotIndex, events);
             Effects.OnMinionSummoned(state, ent, events);
+
+            // 造物牌相关触发：机械降神（英雄技能回蓝）/ 加速装置（造物随从回蓝）
+            if (def.HasTribe("Artifact"))
+                Effects.NotifyArtifactPlayed(state, p, ent, true, events);
 
             // 神器「狂野凶猛的大自然」：使用野兽牌时抽一张牌，若抽到野兽，那张牌获得 +2/+2
             if (def.HasTribe("Beast") && HasRelic(state, p.Seat, RelicEffectKind.WildNature))
@@ -2252,6 +2354,14 @@ public sealed class GameEngine
             }
         }
 
+        // 一次性延迟抽牌（如「创造术」：本回合结束时抽一张牌）
+        if (p.PendingEndTurnDraws > 0)
+        {
+            int pendingDraws = p.PendingEndTurnDraws;
+            p.PendingEndTurnDraws = 0;
+            for (int i = 0; i < pendingDraws; i++) DrawOneCard(state, p, events);
+        }
+
         // 回响临时牌消失
         for (int i = p.Hand.Count - 1; i >= 0; i--)
         {
@@ -2349,6 +2459,7 @@ public sealed class GameEngine
     public void DealDamage(GameState state, Entity target, int amount, List<GameEvent> events, Entity? source = null, int? sourceOwnerSeat = null)
     {
         if (amount <= 0) return;
+        if (target.IsDormant) return;
         if (HasKeyword(state, target, KeywordFlags.Immune)) return;
         if (target.IsAttacking && HasImmuneWhileAttacking(state, target)) return;
 
@@ -2627,6 +2738,7 @@ public sealed class GameEngine
                     int mid = p.MinionSlots[slot];
                     if (mid == 0) continue;
                     var m = state.GetEntity(mid);
+                    if (m.IsDormant) continue;
                     if (m.IsDestroyed || GetHealth(state, m) <= 0)
                     {
                         // 千年龙：只能被伤害消灭。效果/牺牲标记的“消灭”在此撤销，只有生命降到 0 才真正死亡。
@@ -2659,6 +2771,7 @@ public sealed class GameEngine
                 m.SlotIndex = -1;
                 owner.Graveyard.Add(m.Id);
                 state.DeadMinionCardIds.Add(m.CardId);
+                if (GetCardDef(m.CardId).HasTribe("Artifact")) owner.ArtifactsDied++;
                 events.Add(new EntityDiedEvt(m.Id, m.CardId, m.OwnerSeat, oldSlot));
 
                 // 离场触发：鹰身女妖的羽翼休息类陷阱 + 友方随从进入墓地触发（复仇的潜行剑士）

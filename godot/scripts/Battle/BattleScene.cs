@@ -2413,7 +2413,15 @@ public partial class BattleScene : Node3D
 
         var highlightedTargets = ComputeHighlightedTargetIds();
 
-        var h0Def = _db.GetHero(p0.HeroId);
+        var h0Base = _db.GetHero(p0.HeroId);
+        var h0Def = new HeroDef
+        {
+            Id = h0Base.Id,
+            Name = h0Base.Name,
+            Health = h0Base.Health,
+            Art = h0Base.Art,
+            HeroPower = eng.GetHeroPower(p0),
+        };
         var h0Ent = st.GetEntity(p0.HeroEntityId);
         bool heroCanAtk = isMyActiveMain && myLegalCmds.Any(c => c is AttackCmd a && a.AttackerId == h0Ent.Id);
         string fallbackArt0 = GetHeroFallbackArt(h0Def.Id);
@@ -2515,6 +2523,7 @@ public partial class BattleScene : Node3D
                     entityId: mEnt.Id,
                     hasTauntOverride: eng.HasKeyword(st, mEnt, KeywordFlags.Taunt),
                     isFrozen: mEnt.IsFrozen,
+                    isDormant: mEnt.IsDormant,
                     canAct: canAtk && !rushReady,
                     canActRush: rushReady,
                     isHighlightedTarget: highlightedTargets.Contains(mEnt.Id),
@@ -5172,6 +5181,7 @@ public partial class BattleScene : Node3D
         "Rock" => "岩石",
         "Reptile" => "爬虫",
         "Divine" => "神",
+        "Artifact" => "造物",
         _ => tribe,
     };
 

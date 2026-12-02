@@ -18,7 +18,7 @@ public enum RelicEffectKind
     OverloadAllTargets,    // 超载：选择目标的效果改为对所有目标使用
     DoubleHeroHealth,      // 健壮：决斗开始时，生命和上限变为两倍
     NormalMinionsPlus3,    // 凡人的意志：通常随从获得+3/+3
-    DragonMirror,          // 龙之镜：每回合第一次打出龙随从时，将一张法力消耗0的复制置入手牌
+    DragonMirror,          // 龙之镜：每回合第一次打出龙随从时，将一张法力消耗-4的复制置入手牌
     DarkMagicianRelic,     // 黑魔导：法术法力消耗-1，法术伤害+1
     MillenniumEye,         // 千年眼：对方的手牌和陷阱始终对你展示
     MillenniumScale,       // 千年天平：回合开始时，发现一张可作为你额外牌库中融合素材的随从，其法力消耗-1

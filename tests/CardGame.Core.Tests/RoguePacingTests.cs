@@ -39,10 +39,9 @@ public class RoguePacingTests
         for (int floor = 1; floor <= RunState.TotalFloors; floor++)
             Assert.Equal(expected[floor - 1], RunState.GetHeroBaseHealth(floor));
 
-        // 牌组张数仍保持 10 / 20 / 30 三档
-        Assert.Equal(10, RunState.GetRequiredDeckSize(1));
-        Assert.Equal(20, RunState.GetRequiredDeckSize(4));
-        Assert.Equal(30, RunState.GetRequiredDeckSize(7));
+        // 牌组张数：1~2 关 10、3~4 关 20、5~6 关 30、7~8 关 40
+        for (int floor = 1; floor <= RunState.TotalFloors; floor++)
+            Assert.Equal((floor + 1) / 2 * 10, RunState.GetRequiredDeckSize(floor));
     }
 
     [Fact]

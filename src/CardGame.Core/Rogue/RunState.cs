@@ -187,14 +187,16 @@ public sealed class RunState
     public ShopState? CurrentShop { get; set; }
     public int BattleIndexCounter { get; set; }
 
+    /// <summary>牌组张数上限：1~2 关 10 张、3~4 关 20 张、5~6 关 30 张、7~8 关 40 张。</summary>
     public static int GetRequiredDeckSize(int floor) => floor switch
     {
-        <= 3 => 10,
-        <= 6 => 20,
-        _ => 30,
+        <= 2 => 10,
+        <= 4 => 20,
+        <= 6 => 30,
+        _ => 40,
     };
 
-    /// <summary>英雄基础生命：第 1 关 15 点，每关 +5（第 8 关 50）。牌组张数仍按 10/20/30 三档。</summary>
+    /// <summary>英雄基础生命：第 1 关 15 点，每关 +5（第 8 关 50）。牌组张数见 GetRequiredDeckSize。</summary>
     public static int GetHeroBaseHealth(int floor) => 15 + Math.Clamp(floor - 1, 0, 7) * 5;
 }
 

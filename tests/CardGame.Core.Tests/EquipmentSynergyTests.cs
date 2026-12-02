@@ -130,8 +130,8 @@ public class EquipmentSynergyTests
 
         Assert.NotNull(engine.Validate(state, new PlayCardCmd(0, sword.Id, TargetId: dragon.Id)));
         engine.Apply(state, new PlayCardCmd(0, sword.Id, TargetId: warrior.Id));
-        Assert.Equal(5, engine.GetAttack(state, warrior));
-        Assert.Equal(6, engine.GetMaxHealth(state, warrior));
+        Assert.Equal(5, engine.GetAttack(state, warrior));      // 精灵剑士 2/2 + 神剑 +3/+3
+        Assert.Equal(5, engine.GetMaxHealth(state, warrior));
 
         var events = new List<GameEvent>();
         warrior.IsDestroyed = true;

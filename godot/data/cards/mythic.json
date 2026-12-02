@@ -73,7 +73,7 @@
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "弃2张牌，然后抽3张牌，这些牌的法力消耗都变为0。",
+    "text": "随机弃2张牌，然后抽3张牌，这些牌的法力消耗都变为0。",
     "art": "res://assets/cards/MY-003.webp",
     "artSource": "",
     "collectible": true,

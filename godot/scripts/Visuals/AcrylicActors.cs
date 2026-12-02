@@ -624,37 +624,24 @@ public static class AcrylicActors
             MaterialOverride = StudioMaterials.CreateAnodizedMetal(usedThisTurn ? new Color("334155") : new Color("1E3A8A"), 0.12f),
         });
 
-        // 技能图标：方形贴图按内切圆裁切（四个角去掉），做成圆形徽章
+        // 技能图标：方形贴图按内切圆裁切，直径顶到金属外环内圈（只保留外圈一道环，不再套内层小环）
         string hpIconPath = hero.HeroPower.Icon;
         if (!string.IsNullOrEmpty(hpIconPath) && LoadCardArt(hpIconPath) is { } hpIconTex)
         {
-            Color iconRim = isPassive
-                ? (usedThisTurn ? new Color("475569") : new Color("10B981"))
-                : (usable ? new Color("F59E0B") : new Color("64748B"));
-
             root.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(0.62f, 0.62f) },
-                Position = new Vector3(0f, 0.132f, 0f),
+                Mesh = new QuadMesh { Size = new Vector2(0.90f, 0.90f) },
+                Position = new Vector3(0f, 0.134f, 0f),
                 RotationDegrees = new Vector3(-90f, 0f, 0f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 MaterialOverride = StudioMaterials.CreateCircularIconMaterial(hpIconTex, new Color("0B1220")),
-            });
-
-            // 金属包边，强化圆形轮廓
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new TorusMesh { InnerRadius = 0.292f, OuterRadius = 0.334f, Rings = 44, RingSegments = 10 },
-                Position = new Vector3(0f, 0.133f, 0f),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                MaterialOverride = StudioMaterials.CreateAnodizedMetal(iconRim, usedThisTurn ? 0.04f : 0.12f),
             });
         }
 
         if (!usedThisTurn)
         {
-            // 费用/被动章挪到前缘，别压住技能图标
-            var rig = new Node3D { Position = new Vector3(0f, 0.20f, 0.44f), RotationDegrees = new Vector3(-52f, 0f, 0f) };
+            // 费用/被动章挪到外环前缘（技能图标已放大到内圈，贴在内侧会挡住图案）
+            var rig = new Node3D { Position = new Vector3(0f, 0.165f, 0.525f), RotationDegrees = new Vector3(-52f, 0f, 0f) };
             root.AddChild(rig);
             if (isPassive)
             {

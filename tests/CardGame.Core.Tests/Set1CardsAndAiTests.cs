@@ -241,24 +241,24 @@ public class Set1CardsAndAiTests
         Assert.NotNull(dm); Assert.NotNull(dmg);
 
         var e1 = PutBoard(engine, state, 1, "岩石巨兵", 0); // 1/6
-        var e2 = PutBoard(engine, state, 1, "精灵剑士", 1); // 2/3 圣盾
+        var e2 = PutBoard(engine, state, 1, "精灵剑士", 1); // 2/2 圣盾
 
-        // 千把刀：2费被少女减为0费；4 + 法伤4 = 8 点随机分配（破精灵剑士圣盾1 + 打死精灵剑士3 + 打岩石巨兵4 → 剩2血），且因控制魔法使获得回响复制
+        // 千把刀：2费被少女减为0费；4 + 法伤4 = 8 点随机分配（破精灵剑士圣盾1 + 打死精灵剑士2 + 打岩石巨兵5 → 剩1血），且因控制魔法使获得回响复制
         var knives = GiveHand(engine, state, 0, "千把刀");
         Assert.Equal(0, engine.GetCost(state, knives));
         engine.Apply(state, new PlayCardCmd(0, knives.Id));
 
         Assert.Equal(3, engine.GetAttack(state, skilled)); // 熟练黑魔术师 +1/+1
         Assert.Equal(Zone.Graveyard, e2.Zone);
-        Assert.Equal(2, engine.GetHealth(state, e1));
+        Assert.Equal(1, engine.GetHealth(state, e1));
         Assert.Single(state.Players[0].Hand);
         Assert.True(state.GetEntity(state.Players[0].Hand[0]).IsEchoCopy);
 
-        // 毁灭咒文-死亡终极咒：对剩 2 血的岩石巨兵造成 10+4=14 点伤害，溢出 12 点由敌方英雄承受
+        // 毁灭咒文-死亡终极咒：对剩 1 血的岩石巨兵造成 10+4=14 点伤害，溢出 13 点由敌方英雄承受
         var finalSpell = GiveHand(engine, state, 0, "毁灭咒文-死亡终极咒");
         engine.Apply(state, new PlayCardCmd(0, finalSpell.Id, TargetId: e1.Id));
         Assert.Equal(Zone.Graveyard, e1.Zone);
-        Assert.Equal(18, engine.GetHealth(state, state.GetEntity(state.Players[1].HeroEntityId))); // 30 - 12 = 18
+        Assert.Equal(17, engine.GetHealth(state, state.GetEntity(state.Players[1].HeroEntityId))); // 30 - 13 = 17
 
         // 见习魔术师：发现一张施放过的法术加入手牌
         var apprentice = GiveHand(engine, state, 0, "见习魔术师");

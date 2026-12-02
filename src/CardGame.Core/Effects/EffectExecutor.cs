@@ -2414,7 +2414,7 @@ public sealed class EffectExecutor
 
             case "MythicGracefulCharity":
             {
-                // 神·天使的施舍：弃2张牌，然后抽3张牌，这些牌的法力消耗都变为0。
+                // 神·天使的施舍：随机弃2张牌，然后抽3张牌，这些牌的法力消耗都变为0。
                 DiscardRandom(state, owner, 2, events);
                 for (int i = 0; i < 3; i++)
                 {

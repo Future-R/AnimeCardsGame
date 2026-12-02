@@ -71,9 +71,9 @@
     "heroHealth": 10,
     "heroPower": {
       "name": "发条整备",
-      "cost": 2,
+      "cost": 4,
       "passive": false,
-      "text": "使手牌中所有机械随从法力消耗-1，并获得 1 点护甲。",
+      "text": "将墓地所有机械牌洗入牌库，抽 1 张牌。",
       "icon": "res://assets/cards/S2-072.webp",
       "effects": [
         {
@@ -81,24 +81,19 @@
           "actions": [
             {
               "op": "Script",
-              "amount": 1,
               "filter": {
                 "who": "All",
                 "tribe": "Mech",
-                "type": "Minion",
                 "excludeSelf": false
               },
               "spell": false,
               "temporary": false,
               "keepEnchantments": false,
-              "name": "ReduceHandCost"
+              "name": "ShuffleGraveyardIntoDeck"
             },
             {
-              "op": "GainArmor",
-              "amount": 1,
-              "spell": false,
-              "temporary": false,
-              "keepEnchantments": false
+              "op": "Draw",
+              "count": 1
             }
           ]
         }

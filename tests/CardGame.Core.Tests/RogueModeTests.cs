@@ -279,6 +279,39 @@ public class RogueModeTests
     }
 
     [Fact]
+    public void TrapMasterBoss_ChoosesTrapBeforeBothPlayersMulligan()
+    {
+        var db = Db.Value;
+        var boss = Catalog.Value.GetEnemy("E-08-C");
+        var filler = Enumerable.Repeat(db.FindByName("精灵剑士")!.Id, 30).ToArray();
+        var state = GameEngine.CreateGame(db, 1001UL, new[]
+        {
+            new SeatSetup(0, 0, "H-KAIBA", filler),
+            new SeatSetup(1, 1, boss.HeroId, boss.Deck, boss.ExtraDeck, HeroHealthOverride: boss.HeroHealth,
+                RelicIds: boss.RelicIds, SpecialRules: boss.SpecialRules, HeroPowerOverride: boss.HeroPower),
+        }, firstTeam: 1);
+        var session = new LocalBattleSession(new GameEngine(db), state, localSeat: 0);
+        var ai = new RogueAiAgent(boss.AiProfile, seed: 42UL);
+
+        Assert.Equal(GamePhase.Mulligan, state.Phase);
+        var pendingChoice = Assert.IsType<PendingChoice>(state.PendingChoice);
+        Assert.Equal(1, pendingChoice.Seat);
+        Assert.Equal(DiscoverThen.SetTrap, pendingChoice.DiscoverAction);
+        var mulligan = new MulliganCmd(0, state.Players[0].Hand.Take(2).ToArray());
+        Assert.NotNull(session.Submit(mulligan));
+
+        var choose = Assert.IsType<ChooseCmd>(ai.Decide(session.Engine, state, 1));
+        Assert.Null(session.Submit(choose));
+        Assert.Null(state.PendingChoice);
+        var trap = state.GetEntity(Assert.Single(state.Players[1].SpellSlots, id => id != 0));
+        Assert.Equal(pendingChoice.OptionCardIds[choose.OptionIndex], trap.CardId);
+
+        Assert.Null(session.Submit(mulligan));
+        Assert.Null(session.Submit(Assert.IsType<MulliganCmd>(ai.Decide(session.Engine, state, 1))));
+        Assert.Equal(GamePhase.Main, state.Phase);
+    }
+
+    [Fact]
     public void TrapMasterRelic_DealsThreeSpellDamageToRandomEnemy_WhenOwnTrapTriggers()
     {
         var (eng, st) = SetupBoard(relics0: new[] { "R-14" }, startInMain: false);
@@ -542,10 +575,12 @@ public class RogueModeTests
             ctrl.FinishCurrentPackReveal(joeyRun);
         }
 
-        // 进入中场牌店：5 单卡 + 3 卡包（最左 5 折） + 2 神器
+        // 进入中场牌店：整包单卡（牌店包每包张数，现为 6） + 3 卡包（最左 5 折） + 2 神器
         Assert.Equal(RunPhase.Shop, joeyRun.Phase);
         Assert.NotNull(joeyRun.CurrentShop);
-        Assert.Equal(5, joeyRun.CurrentShop!.Cards.Count);
+        int shopPackSize = Catalog.Value.GetPacksByKind(BoosterPackKind.Shop)
+            .Select(p => p.CardsPerPack).Distinct().Single();
+        Assert.Equal(shopPackSize, joeyRun.CurrentShop!.Cards.Count);
         Assert.Equal(3, joeyRun.CurrentShop.Packs.Count);
         Assert.Equal(2, joeyRun.CurrentShop.Relics.Count);
 

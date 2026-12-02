@@ -946,7 +946,8 @@ public partial class BattleScene : Node3D
             return;
         }
 
-        if (_session.State.Phase == GamePhase.Main && _session.State.PendingChoice?.Seat == LocalSeat
+        if (_session.State.Phase is GamePhase.Mulligan or GamePhase.Main
+            && !_turnOrderOverlay.Visible && _session.State.PendingChoice?.Seat == LocalSeat
             && !_choiceOverlay.Visible && !_evolveOverlay.Visible)
             SyncPopupsWithState();
 
@@ -2019,8 +2020,13 @@ public partial class BattleScene : Node3D
         confirmBtn.Pressed += () =>
         {
             SoundManager.Play(this, SfxId.UiClick);
-            if (SubmitCommand(new MulliganCmd(LocalSeat, _mulliganTossed.ToArray())) == null)
-                _mulliganOverlay.Visible = false;
+            if (SubmitCommand(new MulliganCmd(LocalSeat, _mulliganTossed.ToArray())) is { } error)
+            {
+                GD.PushWarning($"起手换牌失败：{error}");
+                SyncPopupsWithState();
+                return;
+            }
+            _mulliganOverlay.Visible = false;
         };
         center.AddChild(confirmBtn);
     }
@@ -3071,7 +3077,8 @@ public partial class BattleScene : Node3D
             ClearSelection();
         }
 
-        if (st.Phase == GamePhase.Mulligan && !st.Players[LocalSeat].MulliganDone && !_turnOrderOverlay.Visible)
+        if (st.Phase == GamePhase.Mulligan && st.PendingChoice == null
+            && !st.Players[LocalSeat].MulliganDone && !_turnOrderOverlay.Visible)
         {
             _mulliganTitle.Text = st.FirstTeam == LocalTeam ? "起手换牌 · 我方先手" : "起手换牌 · 我方后手";
             _mulliganOverlay.Visible = true;
@@ -4814,15 +4821,17 @@ public partial class BattleScene : Node3D
     private void DriveAiIfNeeded(float dt)
     {
         var st = _session.State;
-        if (st.Phase == GamePhase.GameOver) return;
+        if (st.Phase == GamePhase.GameOver || _turnOrderOverlay.Visible) return;
 
         int? aiSeat = null;
-        if (st.Phase == GamePhase.Mulligan && st.Players[LocalSeat].MulliganDone && !st.Players[OpponentSeat].MulliganDone)
-            aiSeat = 1;
-        else if (st.PendingChoice is { Seat: 1 })
-            aiSeat = 1;
-        else if (st.Phase == GamePhase.Main && st.PendingChoice == null && st.CurrentTeam == 1 && !st.Players[OpponentSeat].TurnEnded)
-            aiSeat = 1;
+        if (st.PendingChoice is { } choice)
+        {
+            if (choice.Seat == OpponentSeat) aiSeat = OpponentSeat;
+        }
+        else if (st.Phase == GamePhase.Mulligan && st.Players[LocalSeat].MulliganDone && !st.Players[OpponentSeat].MulliganDone)
+            aiSeat = OpponentSeat;
+        else if (st.Phase == GamePhase.Main && st.CurrentTeam == st.Players[OpponentSeat].Team && !st.Players[OpponentSeat].TurnEnded)
+            aiSeat = OpponentSeat;
 
         if (aiSeat == null) return;
 

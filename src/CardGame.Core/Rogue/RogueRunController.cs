@@ -852,7 +852,7 @@ public sealed class RogueRunController
         var shopPacks = Catalog.GetPacksByKind(BoosterPackKind.Shop);
         if (shopPacks.Count == 0) shopPacks = Catalog.Packs.ToList();
 
-        // 1. 货架单卡：从随机补充包按开包规则抽出 5 张牌，分别标价选购
+        // 1. 货架单卡：从随机补充包按开包规则抽出整包（牌店包当前为 6 张），分别标价选购
         var sourcePack = shopPacks[rng.NextInt(shopPacks.Count)];
         var rolledCards = RollPackCards(sourcePack, rng);
         for (int i = 0; i < rolledCards.Count; i++)

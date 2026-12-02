@@ -2639,6 +2639,35 @@ public sealed class EffectExecutor
                 break;
             }
 
+            case "ShuffleGraveyardIntoDeck":
+            {
+                // 把墓地里符合条件的牌洗回牌库（按 ActionDef.filter 的种族/类型/费用筛选），如敌方技能「发条整备」。
+                var pickSel = qa.Action.Filter ?? new SelectorDef { Tribe = "Mech" };
+                var moving = new List<int>();
+                for (int gi = 0; gi < owner.Graveyard.Count; gi++)
+                {
+                    var ge = state.GetEntity(owner.Graveyard[gi]);
+                    if (ge.CardId == RulesConfig.CoinCardId) continue;
+                    var gdef = _engine.GetCardDef(ge.CardId);
+                    if (pickSel.Type is { } reqType && gdef.Type != reqType) continue;
+                    if (!string.IsNullOrEmpty(pickSel.Tribe) && !gdef.HasTribe(pickSel.Tribe)) continue;
+                    if (pickSel.CostGte is { } costGte && _engine.GetCost(state, ge) < costGte) continue;
+                    if (pickSel.CostLte is { } costLte && _engine.GetCost(state, ge) > costLte) continue;
+                    if (pickSel.Keyword is { } kw && !_engine.HasKeyword(state, ge, kw.ToFlag())) continue;
+                    moving.Add(ge.Id);
+                }
+                if (moving.Count == 0) break;
+                for (int i = 0; i < moving.Count; i++)
+                {
+                    var ge = state.GetEntity(moving[i]);
+                    owner.Graveyard.Remove(ge.Id);
+                    _engine.ApplyZoneTransitionRule(state, ge, Zone.Graveyard, Zone.Deck);
+                    owner.Deck.Add(ge.Id);
+                }
+                state.Rng.Shuffle(owner.Deck);
+                break;
+            }
+
             case "ReduceHandCost":
             {
                 // 代价降低 / 银色小工具 / 敌方专属减费技能：手牌中的随从（可按种族或类型筛选）法力消耗降低。

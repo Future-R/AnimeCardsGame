@@ -181,7 +181,7 @@ public static class TacticalAi
         DeterministicRng? mistakeRng = null,
         int beamWidth = 5)
     {
-        if (state.Phase == GamePhase.Mulligan)
+        if (state.Phase == GamePhase.Mulligan && state.PendingChoice == null)
             return DecideMulligan(engine, state, seat);
 
         var legal = engine.GetLegalCommands(state, seat);

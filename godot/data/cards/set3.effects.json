@@ -233,7 +233,8 @@
               "op": "Evolve",
               "target": {
                 "who": "Chosen",
-                "kind": "Minion"
+                "kind": "Minion",
+                "excludeSelf": false
               },
               "count": 4,
               "spell": false,
@@ -242,8 +243,8 @@
             },
             {
               "op": "ShuffleIntoDeck",
-              "cardName": "究极进化药",
               "count": 1,
+              "cardName": "究极进化药",
               "spell": false,
               "temporary": false,
               "keepEnchantments": false
@@ -282,7 +283,8 @@
               "op": "Evolve",
               "target": {
                 "who": "Chosen",
-                "kind": "Minion"
+                "kind": "Minion",
+                "excludeSelf": false
               },
               "count": 8,
               "spell": false,
@@ -692,7 +694,8 @@
             "op": "Evolve",
             "target": {
               "who": "Chosen",
-              "kind": "Minion"
+              "kind": "Minion",
+              "excludeSelf": false
             },
             "count": 2,
             "spell": false,
@@ -701,8 +704,8 @@
           },
           {
             "op": "ShuffleIntoDeck",
-            "cardName": "超进化药",
             "count": 1,
+            "cardName": "超进化药",
             "spell": false,
             "temporary": false,
             "keepEnchantments": false
@@ -712,11 +715,9 @@
     ]
   },
   "血之代偿": {
-    "effects": [],
     "bloodPayment": true
   },
   "女看守 迦南": {
-    "effects": [],
     "cannotAttackWhileDamaged": true
   },
   "混沌法球": {
@@ -726,10 +727,10 @@
         "actions": [
           {
             "op": "Script",
-            "name": "ChaosOrb",
             "spell": false,
             "temporary": false,
-            "keepEnchantments": false
+            "keepEnchantments": false,
+            "name": "ChaosOrb"
           }
         ]
       },
@@ -738,10 +739,10 @@
         "actions": [
           {
             "op": "Script",
-            "name": "ChaosOrb",
             "spell": false,
             "temporary": false,
-            "keepEnchantments": false
+            "keepEnchantments": false,
+            "name": "ChaosOrb"
           }
         ]
       }
@@ -762,7 +763,8 @@
             "op": "Buff",
             "target": {
               "who": "Chosen",
-              "kind": "Minion"
+              "kind": "Minion",
+              "excludeSelf": false
             },
             "hp": 2,
             "spell": false,
@@ -796,7 +798,8 @@
             "amount": 12,
             "target": {
               "who": "Chosen",
-              "kind": "Character"
+              "kind": "Character",
+              "excludeSelf": false
             },
             "spell": false,
             "temporary": false,
@@ -821,7 +824,8 @@
             "op": "Destroy",
             "target": {
               "who": "Chosen",
-              "kind": "Minion"
+              "kind": "Minion",
+              "excludeSelf": false
             },
             "spell": false,
             "temporary": false,
@@ -829,10 +833,10 @@
           },
           {
             "op": "Script",
-            "name": "CrystalPotion",
             "spell": false,
             "temporary": false,
-            "keepEnchantments": false
+            "keepEnchantments": false,
+            "name": "CrystalPotion"
           }
         ]
       }
@@ -845,10 +849,10 @@
         "actions": [
           {
             "op": "Script",
-            "name": "IllusionPotion",
             "spell": false,
             "temporary": false,
-            "keepEnchantments": false
+            "keepEnchantments": false,
+            "name": "IllusionPotion"
           }
         ]
       }
@@ -866,7 +870,8 @@
               "who": "All",
               "side": "Any",
               "kind": "Minion",
-              "excludeTribe": "Dragon"
+              "excludeTribe": "Dragon",
+              "excludeSelf": false
             },
             "spell": true,
             "temporary": false,
@@ -889,10 +894,10 @@
         "actions": [
           {
             "op": "Script",
-            "name": "BloodFuryPotion",
             "spell": false,
             "temporary": false,
-            "keepEnchantments": false
+            "keepEnchantments": false,
+            "name": "BloodFuryPotion"
           }
         ]
       }
@@ -905,17 +910,16 @@
         "actions": [
           {
             "op": "Script",
-            "name": "PolymorphPotion",
             "spell": false,
             "temporary": false,
-            "keepEnchantments": false
+            "keepEnchantments": false,
+            "name": "PolymorphPotion"
           }
         ]
       }
     ]
   },
   "堕天使护士 蕾菲库儿": {
-    "effects": [],
     "healsBecomeDamage": true
   },
   "玛克扎尔的小鬼": {
@@ -941,10 +945,10 @@
         "actions": [
           {
             "op": "Script",
-            "name": "ExpiredGoodsDiscard",
             "spell": false,
             "temporary": false,
-            "keepEnchantments": false
+            "keepEnchantments": false,
+            "name": "ExpiredGoodsDiscard"
           }
         ]
       },
@@ -953,10 +957,10 @@
         "actions": [
           {
             "op": "Script",
-            "name": "ExpiredGoodsRecall",
             "spell": false,
             "temporary": false,
-            "keepEnchantments": false
+            "keepEnchantments": false,
+            "name": "ExpiredGoodsRecall"
           }
         ]
       }
@@ -972,7 +976,8 @@
             "from": {
               "who": "All",
               "side": "Friendly",
-              "zone": "Hand"
+              "zone": "Hand",
+              "excludeSelf": false
             },
             "then": "Discard",
             "thenActions": [
@@ -993,7 +998,6 @@
     ]
   },
   "强能雷象": {
-    "effects": [],
     "shuffleBonus": true
   },
   "大主教本尼迪塔斯": {
@@ -1003,10 +1007,10 @@
         "actions": [
           {
             "op": "Script",
-            "name": "Benedictus",
             "spell": false,
             "temporary": false,
-            "keepEnchantments": false
+            "keepEnchantments": false,
+            "name": "Benedictus"
           }
         ]
       }

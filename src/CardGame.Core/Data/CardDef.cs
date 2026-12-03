@@ -123,7 +123,7 @@ public sealed class FusionMaterialRule
         if (CostGte is { } gte) parts.Add($"费用≥{gte}");
         if (CostLte is { } lte) parts.Add($"费用≤{lte}");
         if (!string.IsNullOrEmpty(NameContains)) parts.Add($"「{NameContains}」");
-        if (!string.IsNullOrEmpty(Tribe)) parts.Add(Tribe);
+        if (!string.IsNullOrEmpty(Tribe)) parts.Add(CardDatabase.TribeZhName(Tribe));
         string desc = parts.Count > 0 ? string.Join("", parts) + "随从" : "任意随从";
         return Count > 1 ? $"{Count}×{desc}" : desc;
     }

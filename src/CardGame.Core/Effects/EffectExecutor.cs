@@ -3100,6 +3100,18 @@ public sealed class EffectExecutor
                 break;
             }
 
+            case "BlackLotus":
+            {
+                // 黑莲花：获得 3 个「空的」法力水晶（只加上限，不补当前法力）
+                var lotusOwner = state.Players[qa.OwnerSeat];
+                if (lotusOwner.MaxMana < state.Config.MaxMana)
+                {
+                    lotusOwner.MaxMana = Math.Min(state.Config.MaxMana, lotusOwner.MaxMana + 3);
+                    events.Add(new ManaUpdatedEvt(lotusOwner.Seat, lotusOwner.Mana, lotusOwner.MaxMana, lotusOwner.OverloadLocked, lotusOwner.OverloadNext));
+                }
+                break;
+            }
+
             case "ReduceHandCost":
             {
                 // 代价降低 / 银色小工具 / 敌方专属减费技能：手牌中的随从（可按种族或类型筛选）法力消耗降低。

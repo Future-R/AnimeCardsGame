@@ -252,8 +252,8 @@ public class RogueModeTests
             Assert.Equal(3, Catalog.Value.GetEnemiesForFloor(f).Count);
 
         var mythics = Db.Value.All.Where(c => c.Rarity == Rarity.Mythic).ToList();
-        Assert.Equal(11, mythics.Count); // 10 可收集神话牌 + 1 衍生圣剑湖中剑
-        Assert.Equal(10, mythics.Count(c => c.Collectible));
+        Assert.Equal(12, mythics.Count); // 11 可收集神话牌（含黑莲花） + 1 衍生圣剑湖中剑
+        Assert.Equal(11, mythics.Count(c => c.Collectible));
         Assert.Single(mythics, c => !c.Collectible && c.Name == "圣剑 湖中剑");
     }
 

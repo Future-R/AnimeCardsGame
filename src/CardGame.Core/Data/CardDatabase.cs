@@ -12,6 +12,26 @@ public sealed class CardDatabase
 {
     public static readonly string[] KnownTribes = { "Dragon", "Undead", "Spellcaster", "Demon", "Warrior", "Mech", "Rock", "Aquatic", "Elemental", "Beast", "Reptile", "Divine", "Psychic", "Artifact" };
 
+    /// <summary>种族英文键 → 中文名（Core 层展示用，规则里不参与判断）。</summary>
+    public static string TribeZhName(string tribe) => tribe switch
+    {
+        "Dragon" => "龙",
+        "Spellcaster" => "魔法使",
+        "Warrior" => "战士",
+        "Mech" or "Machine" => "机械",
+        "Demon" or "Fiend" => "恶魔",
+        "Beast" => "野兽",
+        "Undead" or "Zombie" => "亡灵",
+        "Psychic" => "超能",
+        "Aquatic" or "Aqua" => "水生",
+        "Elemental" => "元素",
+        "Rock" => "岩石",
+        "Reptile" => "爬虫",
+        "Divine" => "神",
+        "Artifact" => "造物",
+        _ => tribe,
+    };
+
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

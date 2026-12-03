@@ -231,7 +231,8 @@ public static class DeckCodec
         };
         var counts = copy.CardIds.GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         var cfg = new RulesConfig();
-        foreach (var c in db.All.Where(c => c.Collectible && !c.IsFusion).OrderBy(c => c.Cost).ThenBy(c => c.Id, StringComparer.Ordinal))
+        // 神话牌是肉鸽专属，常规卡组不收录（否则 0 费神话牌会被当成最便宜的补位牌塞进预组）
+        foreach (var c in db.All.Where(c => c.Collectible && !c.IsFusion && c.Rarity != Rarity.Mythic).OrderBy(c => c.Cost).ThenBy(c => c.Id, StringComparer.Ordinal))
         {
             if (copy.CardIds.Count >= deckSize) break;
             int max = c.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : cfg.MaxCopiesPerCard;

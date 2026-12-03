@@ -324,9 +324,14 @@
       "spellKind": "Normal",
       "rarity": "Common",
       "cost": 0,
+      "tribes": [],
+      "keywords": [],
+      "fusionMaterials": [],
+      "fusionRules": [],
       "text": "法力消耗变为当前关卡数。你的回合结束时，若此牌在你的手牌中，对你的英雄造成3点伤害。",
       "art": "",
       "artSource": "",
+      "collectible": false,
       "effects": [
         {
           "trigger": "TurnEndInHand",
@@ -334,7 +339,15 @@
             {
               "op": "Damage",
               "amount": 3,
-              "target": { "who": "All", "side": "Friendly", "kind": "Hero" }
+              "target": {
+                "who": "All",
+                "side": "Friendly",
+                "kind": "Hero",
+                "excludeSelf": false
+              },
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
             }
           ]
         }

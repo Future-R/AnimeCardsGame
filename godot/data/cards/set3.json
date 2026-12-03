@@ -697,8 +697,8 @@
     "fusionMaterials": [],
     "fusionRules": [],
     "text": "受伤时无法攻击。",
-    "art": "res://assets/cards/S3-018.png",
-    "artSource": "C:/Users/5000PC/OneDrive/Rush Duel 最强混战/16312.png",
+    "art": "res://assets/cards/S3-018.webp",
+    "artSource": "rush-duel/16312.png",
     "collectible": true,
     "effects": []
   },
@@ -897,8 +897,8 @@
     "fusionMaterials": [],
     "fusionRules": [],
     "text": "将你所有随从的1/1的复制置入你的手牌，并使其法力消耗变为1点。",
-    "art": "res://assets/cards/S3-023.jpg",
-    "artSource": "D:/Users/5000PC/Downloads/幻觉药水.jpg",
+    "art": "res://assets/cards/S3-023.webp",
+    "artSource": "幻觉药水.jpg",
     "collectible": true,
     "effects": [
       {
@@ -1201,8 +1201,8 @@
     "fusionMaterials": [],
     "fusionRules": [],
     "text": "复制对手的牌库，洗入你的牌库。",
-    "art": "res://assets/cards/S3-032.png",
-    "artSource": "D:/Users/5000PC/Downloads/大主教本尼迪塔斯.png",
+    "art": "res://assets/cards/S3-032.webp",
+    "artSource": "大主教本尼迪塔斯.png",
     "collectible": true,
     "effects": [
       {
@@ -1543,9 +1543,14 @@
     "spellKind": "Normal",
     "rarity": "Common",
     "cost": 0,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
     "text": "法力消耗变为当前关卡数。你的回合结束时，若此牌在你的手牌中，对你的英雄造成3点伤害。",
     "art": "",
     "artSource": "",
+    "collectible": false,
     "effects": [
       {
         "trigger": "TurnEndInHand",
@@ -1556,14 +1561,15 @@
             "target": {
               "who": "All",
               "side": "Friendly",
-              "kind": "Hero"
-            }
+              "kind": "Hero",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
           }
         ]
       }
-    ],
-    "collectible": false,
-    "tribes": [],
-    "keywords": []
+    ]
   }
 ]

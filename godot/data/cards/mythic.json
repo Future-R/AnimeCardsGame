@@ -324,29 +324,6 @@
     ]
   },
   {
-    "id": "MY-010",
-    "name": "圣剑 湖中剑",
-    "set": "MYTHIC",
-    "type": "Spell",
-    "spellKind": "Equipment",
-    "durability": 5,
-    "rarity": "Mythic",
-    "cost": 1,
-    "attack": 5,
-    "tribes": [],
-    "keywords": [
-      "Spellproof"
-    ],
-    "fusionMaterials": [],
-    "fusionRules": [],
-    "canEquipHero": true,
-    "text": "装备者具有魔免。",
-    "art": "res://assets/cards/MY-010.webp",
-    "artSource": "",
-    "collectible": false,
-    "effects": []
-  },
-  {
     "id": "MY-012",
     "name": "黑莲花",
     "set": "MYTHIC",
@@ -376,5 +353,28 @@
         ]
       }
     ]
+  },
+  {
+    "id": "MY-010",
+    "name": "圣剑 湖中剑",
+    "set": "MYTHIC",
+    "type": "Spell",
+    "spellKind": "Equipment",
+    "durability": 5,
+    "rarity": "Mythic",
+    "cost": 1,
+    "attack": 5,
+    "tribes": [],
+    "keywords": [
+      "Spellproof"
+    ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "canEquipHero": true,
+    "text": "装备者具有魔免。",
+    "art": "res://assets/cards/MY-010.webp",
+    "artSource": "",
+    "collectible": false,
+    "effects": []
   }
 ]

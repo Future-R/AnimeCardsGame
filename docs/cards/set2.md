@@ -454,7 +454,7 @@
 稀有：普通
 类型：随从
 费用：7
-融合：Rock随从+Dragon随从
+融合：岩石随从+龙随从
 标签：龙
 效果：无
 卡图：http://www.ygotoken.com/images/webp/4743.webp

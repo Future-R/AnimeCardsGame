@@ -93,6 +93,155 @@ public class RogueModeTests
     }
 
     [Fact]
+    public void AscensionUnlocksPerHero_AndRecognizesPreviousClears()
+    {
+        var ctrl = new RogueRunController(Db.Value, Catalog.Value);
+        var meta = RogueRunController.DeserializeMeta("""{"clearedHeroIds":["H-YUGI"]}""");
+        Assert.Equal(1, meta.GetUnlockedAscension("H-YUGI"));
+        Assert.Equal(0, meta.GetUnlockedAscension("H-KAIBA"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ctrl.StartNewRun("H-KAIBA", 42, 1, meta));
+
+        for (int level = 0; level <= 4; level++)
+        {
+            var run = ctrl.StartNewRun("H-KAIBA", 42, level, meta);
+            Assert.Equal(level, RogueRunController.DeserializeRun(RogueRunController.SerializeRun(run))!.Ascension);
+            ctrl.RecordRunToMeta(run, meta, victory: false);
+            Assert.Equal(level, meta.GetUnlockedAscension("H-KAIBA"));
+            ctrl.RecordRunToMeta(run, meta, victory: true);
+            Assert.Equal(Math.Min(level + 1, 4), meta.GetUnlockedAscension("H-KAIBA"));
+            Assert.Equal(1, meta.GetUnlockedAscension("H-YUGI"));
+        }
+        ctrl.RecordRunToMeta(ctrl.StartNewRun("H-KAIBA", 42), meta, victory: true);
+        meta = RogueRunController.DeserializeMeta(RogueRunController.SerializeMeta(meta));
+        Assert.Equal(4, meta.GetUnlockedAscension("H-KAIBA"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ctrl.StartNewRun("H-KAIBA", 42, 5, meta));
+    }
+
+    [Theory]
+    [InlineData(1, 5)]
+    [InlineData(4, 5)]
+    [InlineData(5, 10)]
+    [InlineData(8, 10)]
+    public void AscensionEnemyHealthUsesCurrentFloorAndStacksWithHigherLevels(int floor, int bonus)
+    {
+        var (ctrl, run) = PrepareAscensionRun(4);
+        var (state, enemy) = PrepareAscensionBattle(ctrl, run, floor);
+        var engine = new GameEngine(Db.Value);
+        var hero = state.GetEntity(state.Players[1].HeroEntityId);
+        Assert.Equal(enemy.HeroHealth + bonus, engine.GetMaxHealth(state, hero));
+        Assert.Equal(enemy.HeroHealth + bonus, engine.GetHealth(state, hero));
+        Assert.True(state.Config.RogueOpeningCurse);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 7)]
+    public void OpeningCurseCannotBeMulliganed_AndDamagesOnlyWhileInHand(int firstTeam, int floor)
+    {
+        var db = Db.Value;
+        var starter = Db.Value.All.Where(card => card.Collectible && !card.IsFusion).Take(10).Select(card => card.Id).ToArray();
+        var config = new RulesConfig { RogueFloor = floor, RogueOpeningCurse = true };
+        var state = GameEngine.Create1v1(db, 42, "H-KAIBA", starter, "H-YUGI", starter, config, firstTeam: firstTeam);
+        var engine = new GameEngine(db);
+        const string curseId = RogueAscension.CurseCardId;
+        var definition = db.Get(curseId);
+        Assert.Equal(0, definition.Cost);
+        Assert.Equal(SpellKind.Normal, definition.SpellKind);
+        Assert.False(definition.Collectible);
+        Assert.DoesNotContain(state.Entities, entity => entity.CardId == curseId);
+        engine.Apply(state, new MulliganCmd(0));
+        Assert.DoesNotContain(state.Entities, entity => entity.CardId == curseId);
+        engine.Apply(state, new MulliganCmd(1));
+        Assert.Equal(1, state.TurnNumber);
+        var player = state.Players[0];
+        var curse = Assert.Single(player.Hand.Select(state.GetEntity), entity => entity.CardId == curseId);
+        Assert.Equal(floor, engine.GetCost(state, curse));
+        var hero = state.GetEntity(player.HeroEntityId);
+        int initialHealth = engine.GetHealth(state, hero);
+        if (firstTeam == 1) engine.Apply(state, new EndTurnCmd(1));
+        Assert.Equal(initialHealth, engine.GetHealth(state, hero));
+
+        engine.Apply(state, new EndTurnCmd(0));
+        Assert.Equal(initialHealth - 3, engine.GetHealth(state, hero));
+        engine.Apply(state, new EndTurnCmd(1));
+        Assert.Equal(initialHealth - 3, engine.GetHealth(state, hero));
+        player.Mana = floor - 1;
+        Assert.NotNull(engine.Validate(state, new PlayCardCmd(0, curse.Id)));
+        player.Mana = floor;
+        engine.Apply(state, new PlayCardCmd(0, curse.Id));
+        Assert.Equal(0, player.Mana);
+        Assert.Equal(Zone.Graveyard, curse.Zone);
+        engine.Apply(state, new EndTurnCmd(0));
+        Assert.Equal(initialHealth - 3, engine.GetHealth(state, hero));
+        Assert.Single(state.Entities, entity => entity.CardId == curseId);
+    }
+
+    [Theory]
+    [InlineData(3, 2, 0)]
+    [InlineData(2, 3, 0)]
+    [InlineData(3, 3, 5)]
+    public void AscensionRecoveryPreservesUnhealedDamageIntoNextBattle(int level, int floor, int carry)
+    {
+        var (ctrl, run) = PrepareAscensionRun(level);
+        run.OwnedRelicIds.Add("R-06"); // 健壮在伤害带入之前增加新一局生命上限。
+        var (state, _) = PrepareAscensionBattle(ctrl, run, floor);
+        var engine = new GameEngine(Db.Value);
+        state.GetEntity(state.Players[0].HeroEntityId).Damage = 11;
+        engine.Apply(state, new ConcedeCmd(1));
+        ctrl.CompleteBattle(run, engine, state);
+        Assert.Equal(carry, run.CarriedDamage);
+        run = RogueRunController.DeserializeRun(RogueRunController.SerializeRun(run))!;
+        var (next, _) = PrepareAscensionBattle(ctrl, run, floor + 1);
+        var nextHero = next.GetEntity(next.Players[0].HeroEntityId);
+        int max = RunState.GetHeroBaseHealth(floor + 1) * 2;
+        Assert.Equal(max, engine.GetMaxHealth(next, nextHero));
+        Assert.Equal(max - carry, engine.GetHealth(next, nextHero));
+    }
+
+    [Fact]
+    public void AscensionFourReducesStartingDuplicateAndVictoryDp()
+    {
+        var (ctrl, run) = PrepareAscensionRun(4);
+        var normal = ctrl.StartNewRun(run.HeroId, run.Seed);
+        Assert.Equal(normal.DuelPoints * 3 / 4, run.DuelPoints);
+        var duplicate = Db.Value.All.First(card => card.Collectible && card.Rarity == Rarity.Common);
+        run.Collection[duplicate.Id] = RogueRunController.GetCollectionCap(duplicate);
+        var (converted, dust) = ctrl.AddCardToCollection(run, duplicate.Id);
+        Assert.True(converted);
+        Assert.Equal(Catalog.Value.Economy.GetDuplicateDustDp(duplicate.Rarity) * 3 / 4, dust);
+        int before = run.DuelPoints;
+
+        var (state, enemy) = PrepareAscensionBattle(ctrl, run, 1);
+        var engine = new GameEngine(Db.Value);
+        engine.Apply(state, new ConcedeCmd(1));
+        int unadjusted = ctrl.CalculateBattleDp(engine, state, 1, enemy).TotalDp;
+        ctrl.CompleteBattle(run, engine, state);
+        var report = run.PendingReward!.DpReport;
+        Assert.Equal(unadjusted * 3 / 4, report.TotalDp);
+        Assert.Equal(report.TotalDp, report.Items.Sum(item => item.Amount));
+        Assert.Equal(before + report.TotalDp, run.DuelPoints);
+        Assert.Equal(run.DuelPoints, run.TotalDpEarned);
+    }
+
+    private static (RogueRunController Controller, RunState Run) PrepareAscensionRun(int level)
+    {
+        var controller = new RogueRunController(Db.Value, Catalog.Value);
+        var meta = new RogueMetaProgress();
+        meta.UnlockedAscensionByHero["H-KAIBA"] = level;
+        return (controller, controller.StartNewRun("H-KAIBA", 42, level, meta));
+    }
+
+    private static (GameState State, EnemyDef Enemy) PrepareAscensionBattle(RogueRunController ctrl, RunState run, int floor)
+    {
+        run.CurrentFloor = floor;
+        var cards = Db.Value.All.Where(card => card.Collectible && !card.IsFusion)
+            .DistinctBy(card => card.Name).Take(RunState.GetRequiredDeckSize(floor)).Select(card => card.Id).ToList();
+        foreach (string id in cards) run.Collection[id] = Math.Max(1, ctrl.GetOwnedCount(run, id));
+        run.Decks[0].CardIds = cards;
+        return ctrl.CreateBattleForEnemy(run, run.Floors[floor - 1].CandidateEnemyIds[0]);
+    }
+
+    [Fact]
     public void RogueCatalog_And_MythicCards_ValidateCleanly()
     {
         Assert.Empty(Db.Value.Validate());

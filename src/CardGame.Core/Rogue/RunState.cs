@@ -155,6 +155,9 @@ public sealed class RunState
     public uint RngS3 { get; set; }
 
     public string HeroId { get; set; } = "H-KAIBA";
+    public int Ascension { get; set; }
+    /// <summary>胜利结算后尚未恢复的伤害，进入下一场决斗时从新的生命上限扣除。</summary>
+    public int CarriedDamage { get; set; }
     public RunPhase Phase { get; set; } = RunPhase.OpeningInitialPacks;
     public int CurrentFloor { get; set; } = 1;
     public int DuelPoints { get; set; }
@@ -211,4 +214,12 @@ public sealed class RogueMetaProgress
     public List<string> DiscoveredRelicIds { get; set; } = new();
     public List<string> DiscoveredMythicIds { get; set; } = new();
     public List<string> ClearedHeroIds { get; set; } = new();
+    public Dictionary<string, int> UnlockedAscensionByHero { get; set; } = new(StringComparer.Ordinal);
+
+    public int GetUnlockedAscension(string heroId)
+    {
+        int oldProgress = ClearedHeroIds.Contains(heroId) ? 1 : 0;
+        int recorded = UnlockedAscensionByHero.GetValueOrDefault(heroId);
+        return Math.Clamp(Math.Max(oldProgress, recorded), 0, RogueAscension.MaxLevel);
+    }
 }

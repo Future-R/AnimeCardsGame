@@ -26,19 +26,23 @@ public sealed class RogueRunController
 
     // ======================== 开局与 RNG 同步 ========================
 
-    public RunState StartNewRun(string heroId, ulong seed)
+    public RunState StartNewRun(string heroId, ulong seed, int ascension = 0, RogueMetaProgress? meta = null)
     {
+        if (ascension < 0 || ascension > (meta?.GetUnlockedAscension(heroId) ?? 0))
+            throw new ArgumentOutOfRangeException(nameof(ascension), "该英雄尚未解锁此进阶。");
         var heroCfg = Catalog.GetHeroConfig(heroId);
         var rng = new DeterministicRng(seed == 0 ? 1UL : seed);
+        int startingDp = RogueAscension.AdjustDp(ascension, Catalog.Economy.StartingDp + heroCfg.StartingDpBonus);
 
         var run = new RunState
         {
             Seed = seed == 0 ? 1UL : seed,
             HeroId = heroId,
+            Ascension = ascension,
             Phase = RunPhase.OpeningInitialPacks,
             CurrentFloor = 1,
-            DuelPoints = Catalog.Economy.StartingDp + heroCfg.StartingDpBonus,
-            TotalDpEarned = Catalog.Economy.StartingDp + heroCfg.StartingDpBonus,
+            DuelPoints = startingDp,
+            TotalDpEarned = startingDp,
             ActiveDeckIndex = 0,
         };
 
@@ -137,7 +141,7 @@ public sealed class RogueRunController
         int cur = GetOwnedCount(run, cardId);
         if (cur >= cap)
         {
-            int dust = Catalog.Economy.GetDuplicateDustDp(card.Rarity);
+            int dust = RogueAscension.AdjustDp(run.Ascension, Catalog.Economy.GetDuplicateDustDp(card.Rarity));
             run.DuelPoints += dust;
             run.TotalDpEarned += dust;
             return (true, dust);
@@ -524,6 +528,8 @@ public sealed class RogueRunController
         {
             HeroHealth = playerBaseHp,
             DeckSize = RunState.GetRequiredDeckSize(run.CurrentFloor),
+            RogueFloor = run.CurrentFloor,
+            RogueOpeningCurse = RogueAscension.AddsOpeningCurse(run.Ascension),
             // 敌人（尤其 8 关 BOSS）允许携带超过玩家上限的额外卡组
             ExtraDeckSize = Math.Max(10, enemy.ExtraDeck.Count),
         };
@@ -544,7 +550,7 @@ public sealed class RogueRunController
                 HeroId: enemy.HeroId,
                 DeckCardIds: enemy.Deck,
                 ExtraDeckCardIds: enemy.ExtraDeck,
-                HeroHealthOverride: enemy.HeroHealth,
+                HeroHealthOverride: enemy.HeroHealth + RogueAscension.GetEnemyHealthBonus(run.Ascension, run.CurrentFloor),
                 RelicIds: enemy.RelicIds,
                 SpecialRules: enemy.SpecialRules,
                 HeroPowerOverride: enemy.HeroPower,
@@ -553,11 +559,17 @@ public sealed class RogueRunController
         };
 
         var state = GameEngine.CreateGame(Db, battleSeed, seats, cfg, firstTeam: firstTeam);
+        if (run.CarriedDamage > 0 && run.Ascension >= 3)
+        {
+            var hero = state.GetEntity(state.Players[0].HeroEntityId);
+            int health = new GameEngine(Db).GetHealth(state, hero);
+            hero.Damage += Math.Clamp(run.CarriedDamage, 0, Math.Max(0, health - 1));
+        }
         return (state, enemy);
     }
 
     /// <summary>Tag Force 6 风格决斗表现 DP 评分结算。</summary>
-    public DpReport CalculateBattleDp(GameEngine engine, GameState finishedState, int floor, EnemyDef enemy)
+    public DpReport CalculateBattleDp(GameEngine engine, GameState finishedState, int floor, EnemyDef enemy, int ascension = 0)
     {
         var eco = Catalog.Economy;
         var p = finishedState.Players[0];
@@ -596,7 +608,10 @@ public sealed class RogueRunController
         if (curHp > 0 && eco.RemainingHpDpPerPoint > 0)
             Add($"剩余生命奖励 ({curHp} HP)", curHp * eco.RemainingHpDpPerPoint);
 
-        int total = items.Sum(x => x.Amount);
+        int beforeAscension = items.Sum(x => x.Amount);
+        int total = RogueAscension.AdjustDp(ascension, beforeAscension);
+        if (total < beforeAscension)
+            items.Add(new DpBreakdownItem { Label = "弹尽援绝", Amount = total - beforeAscension });
         return new DpReport
         {
             Floor = floor,
@@ -686,7 +701,11 @@ public sealed class RogueRunController
         node.Cleared = true;
         run.BattlesWon++;
 
-        var dpReport = CalculateBattleDp(engine, finishedState, run.CurrentFloor, enemy);
+        var hero = finishedState.GetEntity(finishedState.Players[0].HeroEntityId);
+        int missingHealth = Math.Max(0, engine.GetMaxHealth(finishedState, hero) - engine.GetHealth(finishedState, hero));
+        run.CarriedDamage = RogueAscension.GetCarriedDamage(run.Ascension, run.CurrentFloor, missingHealth);
+
+        var dpReport = CalculateBattleDp(engine, finishedState, run.CurrentFloor, enemy, run.Ascension);
         run.DuelPoints += dpReport.TotalDp;
         run.TotalDpEarned += dpReport.TotalDp;
 
@@ -1011,6 +1030,8 @@ public sealed class RogueRunController
             meta.TotalVictories++;
             if (!meta.ClearedHeroIds.Contains(run.HeroId))
                 meta.ClearedHeroIds.Add(run.HeroId);
+            int nextAscension = Math.Clamp(run.Ascension + 1, 0, RogueAscension.MaxLevel);
+            meta.UnlockedAscensionByHero[run.HeroId] = Math.Max(meta.GetUnlockedAscension(run.HeroId), nextAscension);
         }
         if (run.CurrentFloor > meta.HighestFloorReached)
             meta.HighestFloorReached = run.CurrentFloor;

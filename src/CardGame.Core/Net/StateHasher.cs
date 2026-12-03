@@ -28,6 +28,11 @@ public static class StateHasher
         Mix(ref h, (int)s.Rng.S3);
         Mix(ref h, s.NextPlayOrder);
         Mix(ref h, s.NextEnchantmentId);
+        if (s.Config.RogueFloor != 0 || s.Config.RogueOpeningCurse)
+        {
+            Mix(ref h, s.Config.RogueFloor);
+            MixBool(ref h, s.Config.RogueOpeningCurse);
+        }
 
         Mix(ref h, s.Players.Length);
         for (int i = 0; i < s.Players.Length; i++)

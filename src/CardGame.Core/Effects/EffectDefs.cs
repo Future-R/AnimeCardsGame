@@ -45,6 +45,8 @@ public enum Trigger
     OnDormantWake,
     /// <summary>己方弃置任意一张手牌时（队列携带被弃牌实体 ID，如「玛克扎尔的小鬼」）。</summary>
     OnFriendlyDiscard,
+    /// <summary>己方回合结束时，这张牌仍在手牌中。</summary>
+    TurnEndInHand,
 }
 
 public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }

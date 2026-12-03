@@ -60,8 +60,8 @@ public class S3MechanicTests
         var collectible = Db.Value.All.Where(c => c.Set == "S3" && c.Collectible).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
         var tokens = Db.Value.All.Where(c => c.Set == "S3" && !c.Collectible).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
         Assert.Equal(32, collectible.Count);
-        Assert.Equal(8, tokens.Count);
-        // 5 张造物衍生物（影之诗体系） + 超进化药 / 究极进化药 / 绵羊
+        Assert.Equal(9, tokens.Count);
+        // 5 张造物衍生物（影之诗体系） + 超进化药 / 究极进化药 / 绵羊 / 诅咒
         Assert.Equal(5, tokens.Count(t => t.Tribes.Contains("Artifact")));
         Assert.All(tokens.Where(t => t.Tribes.Contains("Artifact")), t => Assert.Contains("Artifact", t.Tribes));
 

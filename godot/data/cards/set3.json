@@ -1534,5 +1534,36 @@
     "artSource": "",
     "collectible": false,
     "effects": []
+  },
+  {
+    "id": "S3-T09",
+    "name": "诅咒",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Common",
+    "cost": 0,
+    "text": "法力消耗变为当前关卡数。你的回合结束时，若此牌在你的手牌中，对你的英雄造成3点伤害。",
+    "art": "",
+    "artSource": "",
+    "effects": [
+      {
+        "trigger": "TurnEndInHand",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 3,
+            "target": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Hero"
+            }
+          }
+        ]
+      }
+    ],
+    "collectible": false,
+    "tribes": [],
+    "keywords": []
   }
 ]

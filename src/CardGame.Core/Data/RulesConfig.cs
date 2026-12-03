@@ -22,6 +22,8 @@ public sealed class RulesConfig
     public int DefaultHeroPowerCost { get; init; } = 2;
     public int TradeCost { get; init; } = 1;
     public int TurnDurationSeconds { get; init; } = 75;
+    public int RogueFloor { get; init; }
+    public bool RogueOpeningCurse { get; init; }
 
     /// <summary>待确认 #2：2v2 中嘲讽是否保护整个敌方阵营（默认 true）。</summary>
     public bool TauntProtectsWholeTeam { get; init; } = true;

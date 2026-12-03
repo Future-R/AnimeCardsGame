@@ -724,6 +724,8 @@ public sealed class GameEngine
     {
         if (state.ReplayStats is { } recorded) return recorded[cardEntity.Id - 1].Cost;
         var def = GetCardDef(cardEntity.CardId);
+        if (def.Id == RogueAscension.CurseCardId && state.Config.RogueFloor > 0)
+            return state.Config.RogueFloor;
         int cost = cardEntity.BaseCost;
         cost -= def.CostPerHandCard * state.Players[cardEntity.OwnerSeat].Hand.Count;
         foreach (var cardId in cardEntity.InheritedCardIds)
@@ -1866,6 +1868,17 @@ public sealed class GameEngine
         state.CurrentTeam = team;
         state.TurnNumber++;
         events.Add(new TurnStartedEvt(team, state.TurnNumber));
+        if (state.TurnNumber == 1 && state.Config.RogueOpeningCurse)
+        {
+            var player = state.Players[0];
+            if (player.IsAlive && player.Hand.Count < state.Config.MaxHandSize)
+            {
+                var curse = CreateCardEntity(state, GetCardDef(RogueAscension.CurseCardId), player.Seat, Zone.Hand);
+                player.Hand.Add(curse.Id);
+                events.Add(new CardDrawnEvt(player.Seat, curse.Id, curse.CardId));
+                Effects.OnCardAddedToHand(state, player.Seat, curse.Id, events);
+            }
+        }
 
         // 被动技能“每回合一次”（如城之内强运）在每个新回合开始时对所有存活玩家刷新
         for (int s = 0; s < state.Players.Length; s++)
@@ -2383,6 +2396,12 @@ public sealed class GameEngine
             if (id == 0) continue;
             var spell = state.GetEntity(id);
             Effects.EnqueueEffectsForTrigger(state, GetEffects(state, spell), Trigger.TurnEndSelf, p.Seat, id, spell.CardId);
+        }
+
+        for (int i = 0; i < p.Hand.Count; i++)
+        {
+            var card = state.GetEntity(p.Hand[i]);
+            Effects.EnqueueEffectsForTrigger(state, GetEffects(state, card), Trigger.TurnEndInHand, p.Seat, card.Id, card.CardId);
         }
 
         // 任意一方回合结束触发（如危险机器6型：双方回合结束都转盘）

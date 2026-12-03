@@ -20,6 +20,7 @@ public partial class RogueScene : Control
     private Control _topBar = null!;
     private Label _topHeroLbl = null!;
     private Label _topFloorLbl = null!;
+    private Label _topAscensionLbl = null!;
     private Label _topDpLbl = null!;
     private HBoxContainer _topRelicRow = null!;
     private Button _topDeckBtn = null!;
@@ -99,6 +100,7 @@ public partial class RogueScene : Control
             if (_inspectOverlay.IsOpen) { _inspectOverlay.HideOverlay(); return; }
             if (_packPoolOverlay.Visible) { _packPoolOverlay.Visible = false; return; }
             if (_deckOverlay.Visible) { CloseRogueDeckOverlay(); return; }
+            if (_choosingAscension) { RenderHeroSelection(); return; }
             GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
         }
     }
@@ -158,6 +160,9 @@ public partial class RogueScene : Control
         _topFloorLbl = MakeBadgeLabel("8 关闯关", new Color("1E293B"), StudioMaterials.TeamACyan);
         topRow.AddChild(_topFloorLbl);
 
+        _topAscensionLbl = MakeBadgeLabel("进阶 0", new Color("1E293B"), StudioMaterials.TeamACyan);
+        topRow.AddChild(_topAscensionLbl);
+
         _topDpLbl = MakeBadgeLabel("◆ 0 DP", new Color("2B2108"), StudioMaterials.PopYellow);
         topRow.AddChild(_topDpLbl);
 
@@ -179,6 +184,11 @@ public partial class RogueScene : Control
         _topBackBtn = MainMenu.MakePopActionBtn("← 主菜单", new Color("1E293B"), Colors.White, new Color("475569"), height: 46f, fontSize: 19);
         _topBackBtn.Pressed += () =>
         {
+            if (_choosingAscension)
+            {
+                RenderHeroSelection();
+                return;
+            }
             GameApp.SaveRogueRun();
             GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
         };
@@ -217,12 +227,14 @@ public partial class RogueScene : Control
     private void RefreshTopBar(bool forceHeroSelect = false)
     {
         var run = forceHeroSelect ? null : Run;
+        _topBackBtn.Text = _choosingAscension ? "← 英雄选择" : "← 主菜单";
         foreach (var ch in _topRelicRow.GetChildren()) ch.QueueFree();
 
         if (run == null)
         {
             _topHeroLbl.Text = "英雄选择";
             _topFloorLbl.Visible = false;
+            _topAscensionLbl.Visible = false;
             _topDpLbl.Visible = false;
             _topDeckBtn.Visible = false;
             return;
@@ -233,6 +245,8 @@ public partial class RogueScene : Control
         _topHeroLbl.Text = run.HeroHealthBonus > 0 ? $"{hero.Name}（生命上限 +{run.HeroHealthBonus}）" : hero.Name;
         _topFloorLbl.Visible = true;
         _topFloorLbl.Text = $"第 {run.CurrentFloor}/8 关";
+        _topAscensionLbl.Visible = true;
+        _topAscensionLbl.Text = $"进阶 {run.Ascension}";
         _topDpLbl.Visible = true;
         _topDpLbl.Text = $"◆ {run.DuelPoints} DP";
         _topDeckBtn.Visible = run.Phase is RunPhase.ChooseEnemy or RunPhase.Shop;
@@ -278,6 +292,7 @@ public partial class RogueScene : Control
 
     private void RenderCurrentPhase()
     {
+        _choosingAscension = false;
         RefreshTopBar();
         var run = Run;
         if (run == null) { RenderHeroSelection(); return; }
@@ -310,6 +325,7 @@ public partial class RogueScene : Control
 
     private void RenderHeroSelection()
     {
+        _choosingAscension = false;
         ClearContent();
         RefreshTopBar(forceHeroSelect: true);
 
@@ -426,15 +442,11 @@ public partial class RogueScene : Control
 
             col.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
 
-            string chosenHeroId = hCfg.HeroId;
-            var startBtn = MainMenu.MakePopActionBtn($"选择 {hero.Name} 出发", accent, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 56f, fontSize: 23);
+            var startBtn = MainMenu.MakePopActionBtn($"选择 {hero.Name}", accent, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 56f, fontSize: 23);
             startBtn.Pressed += () =>
             {
                 SoundManager.Play(this, SfxId.UiClick);
-                ulong seed = (ulong)Time.GetTicksUsec() ^ 0xA5A55A5AF00DBABEU;
-                GameApp.ActiveRogueRun = Ctrl.StartNewRun(chosenHeroId, seed);
-                GameApp.SaveRogueRun();
-                RenderCurrentPhase();
+                RenderAscensionSelection(hCfg, hero, accent);
             };
             col.AddChild(startBtn);
         }
@@ -950,7 +962,8 @@ public partial class RogueScene : Control
 
             var statRow = new HBoxContainer();
             statRow.AddThemeConstantOverride("separation", 10);
-            statRow.AddChild(MakeBadgeLabel($"♥ 生命 {en.HeroHealth}", new Color("3B1020"), new Color("FDA4AF")));
+            int enemyHealth = en.HeroHealth + RogueAscension.GetEnemyHealthBonus(run.Ascension, floor);
+            statRow.AddChild(MakeBadgeLabel($"♥ 生命 {enemyHealth}", new Color("3B1020"), new Color("FDA4AF")));
             statRow.AddChild(MakeBadgeLabel($"牌库 {en.Deck.Count} 张", new Color("15243A"), StudioMaterials.TeamACyan));
             infoCol.AddChild(statRow);
             topE.AddChild(infoCol);
@@ -1431,7 +1444,7 @@ public partial class RogueScene : Control
             var r = new HBoxContainer();
             r.AddChild(MakeBodyLabel(item.Label, 17, Colors.White));
             r.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-            r.AddChild(MakeHeavyLabel($"+{item.Amount} DP", 18, StudioMaterials.PopYellow));
+            r.AddChild(MakeHeavyLabel($"{item.Amount:+#;-#;0} DP", 18, StudioMaterials.PopYellow));
             lv.AddChild(r);
         }
 
@@ -1841,6 +1854,10 @@ public partial class RogueScene : Control
         v.AddChild(MakeBodyLabel(
             $"英雄：{GameApp.Db.GetHero(run.HeroId).Name}  ·  胜场：{run.BattlesWon}/8  ·  本轮累计 DP：{run.TotalDpEarned}",
             20, Colors.White, HorizontalAlignment.Center));
+
+        int unlockedAscension = meta.GetUnlockedAscension(run.HeroId);
+        if (unlockedAscension > run.Ascension)
+            v.AddChild(MakeHeavyLabel($"该英雄已解锁至进阶 {unlockedAscension}", 24, StudioMaterials.PopYellow, HorizontalAlignment.Center));
 
         string relicStr = run.OwnedRelicIds.Count > 0
             ? string.Join(" / ", run.OwnedRelicIds.Select(id => Cat.TryGetRelic(id)?.Name ?? id))

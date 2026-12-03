@@ -156,11 +156,16 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
     card["text"] = text;
     string artSource = kv.GetValueOrDefault("卡图") ?? "";
     string artExt = "webp";
-    bool absoluteLocalPng = artSource.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
-        && (artSource.StartsWith("C:", StringComparison.OrdinalIgnoreCase)
+    // 本地绝对路径（C:/D:/ 开头）按真实扩展名落盘，png/jpg 都要认，否则 art 与文件扩展名对不上
+    bool absoluteLocalImage = (artSource.StartsWith("C:", StringComparison.OrdinalIgnoreCase)
             || artSource.StartsWith("D:", StringComparison.OrdinalIgnoreCase)
-            || artSource.StartsWith("/", StringComparison.Ordinal));
-    if (absoluteLocalPng) artExt = "png";
+            || artSource.StartsWith("/", StringComparison.Ordinal))
+        && Regex.IsMatch(artSource, @"\.(png|jpe?g|webp)$", RegexOptions.IgnoreCase);
+    if (absoluteLocalImage)
+    {
+        artExt = Path.GetExtension(artSource).TrimStart('.').ToLowerInvariant();
+        if (artExt == "jpeg") artExt = "jpg";
+    }
     card["art"] = $"res://assets/cards/{cardId}.{artExt}";
     card["artSource"] = artSource;
     card["collectible"] = true;
@@ -273,7 +278,7 @@ partial class Program
         ["龙"] = "Dragon", ["亡灵"] = "Undead", ["魔法使"] = "Spellcaster", ["恶魔"] = "Demon",
         ["战士"] = "Warrior", ["机械"] = "Mech", ["岩石"] = "Rock",
         ["水生"] = "Aquatic", ["元素"] = "Elemental", ["野兽"] = "Beast",
-        ["爬虫"] = "Reptile", ["神"] = "Divine", ["超能"] = "Psychic", ["恐龙"] = "Dinosaur",
+        ["爬虫"] = "Reptile", ["神"] = "Divine", ["超能"] = "Psychic",
         ["造物"] = "Artifact",
     };
 

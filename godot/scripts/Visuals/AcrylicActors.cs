@@ -12,6 +12,8 @@ namespace AnimeCardsGame.Visuals;
 public static class AcrylicActors
 {
     private static readonly Dictionary<string, Texture2D?> ArtCache = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, Texture2D?> ReplayArtCache = new(StringComparer.Ordinal);
+    private static IReadOnlyDictionary<string, byte[]>? _replayArtwork;
     private static StandardMaterial3D? _sharedContactShadow;
     private static Font? _heavyDisplayFont;
     private static Font? _cjkBadgeFont;
@@ -29,6 +31,15 @@ public static class AcrylicActors
     public static Texture2D? LoadCardArt(string resPath)
     {
         if (string.IsNullOrEmpty(resPath)) return null;
+        if (_replayArtwork != null)
+        {
+            if (ReplayArtCache.TryGetValue(resPath, out var snapshot)) return snapshot;
+            if (!_replayArtwork.TryGetValue(resPath, out var bytes)) return null;
+
+            snapshot = ReplayArtwork.Load(bytes);
+            ReplayArtCache[resPath] = snapshot;
+            return snapshot;
+        }
         if (ArtCache.TryGetValue(resPath, out var cached)) return cached;
 
         Texture2D? tex = null;
@@ -45,6 +56,12 @@ public static class AcrylicActors
 
         ArtCache[resPath] = tex;
         return tex;
+    }
+
+    public static void SetReplayArtwork(IReadOnlyDictionary<string, byte[]>? artwork)
+    {
+        _replayArtwork = artwork;
+        ReplayArtCache.Clear();
     }
 
     public static Node3D CreateHandSlab(

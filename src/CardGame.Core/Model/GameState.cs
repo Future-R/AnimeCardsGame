@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using CardGame.Core.Data;
 using CardGame.Core.Effects;
+using CardGame.Core.Replay;
 using CardGame.Core.Rogue;
 using CardGame.Core.Util;
 
@@ -123,18 +124,25 @@ public sealed class Entity
     public int AttachedToId { get; set; }
     public AttachmentKind AttachmentKind { get; set; }
     /// <summary>宿主身上的协同后援，按附着先后排序（先挂先死）。</summary>
+    [JsonInclude]
     public List<int> SupportIds { get; private set; } = new();
     /// <summary>正在攻击的瞬间标记，用于「攻击时免疫伤害」。</summary>
     public bool IsAttacking { get; set; }
 
+    [JsonInclude]
     public List<Enchantment> Enchantments { get; private set; } = new();
     /// <summary>融合继承的效果来源；保留重复项，使同名素材的效果分别触发。</summary>
+    [JsonInclude]
     public List<string> InheritedCardIds { get; private set; } = new();
+    /// <summary>被本牌效果弃置并记住的牌（如「过期货物专卖商」，供亡语取用）。</summary>
+    [JsonInclude]
+    public List<string> StoredCardIds { get; private set; } = new();
 
     public Entity Clone()
     {
         var copy = (Entity)MemberwiseClone();
         copy.InheritedCardIds = new List<string>(InheritedCardIds);
+        copy.StoredCardIds = new List<string>(StoredCardIds);
         copy.SupportIds = new List<int>(SupportIds);
         copy.Enchantments = new List<Enchantment>(Enchantments.Count);
         for (int i = 0; i < Enchantments.Count; i++)
@@ -192,27 +200,30 @@ public sealed class PlayerState
     public int LastHeroDamageAmount { get; set; }
     public int LastHeroDamageTurn { get; set; }
 
-    public List<int> Deck { get; private set; } = new();
-    public List<int> ExtraDeck { get; private set; } = new();
-    public List<int> Hand { get; private set; } = new();
-    public int[] MinionSlots { get; private set; } = new int[5];
-    public int[] SpellSlots { get; private set; } = new int[5];
-    public List<int> Graveyard { get; private set; } = new();
-    public List<string> SpellsCastHistory { get; private set; } = new();
+    [JsonInclude] public List<int> Deck { get; private set; } = new();
+    [JsonInclude] public List<int> ExtraDeck { get; private set; } = new();
+    [JsonInclude] public List<int> Hand { get; private set; } = new();
+    [JsonInclude] public int[] MinionSlots { get; private set; } = new int[5];
+    [JsonInclude] public int[] SpellSlots { get; private set; } = new int[5];
+    [JsonInclude] public List<int> Graveyard { get; private set; } = new();
+    [JsonInclude] public List<string> SpellsCastHistory { get; private set; } = new();
 
     /// <summary>肉鸽神器列表（如 R-01..R-12）。</summary>
-    public List<string> RelicIds { get; private set; } = new();
+    [JsonInclude] public List<string> RelicIds { get; private set; } = new();
     /// <summary>已触发过的一次性神器（如 R-04 绯红之王）。</summary>
-    public List<string> TriggeredOnceRelics { get; private set; } = new();
+    [JsonInclude] public List<string> TriggeredOnceRelics { get; private set; } = new();
     /// <summary>肉鸽敌方或 Boss 专属战场规则。</summary>
-    public List<BattleSpecialRule> SpecialRules { get; private set; } = new();
+    [JsonInclude] public List<BattleSpecialRule> SpecialRules { get; private set; } = new();
     /// <summary>可选覆盖英雄技能（用于肉鸽 24 名独立敌人）。</summary>
     public HeroPowerDef? CustomHeroPower { get; set; }
     public string? DisplayNameOverride { get; set; }
     public string? HeroArtOverride { get; set; }
     /// <summary>由「神·强夺」在本局中永久收入肉鸽收藏的卡牌 ID 列表。</summary>
-    public List<string> StolenToCollectionCardIds { get; private set; } = new();
-    public BattleMetrics Metrics { get; private set; } = new();
+    [JsonInclude] public List<string> StolenToCollectionCardIds { get; private set; } = new();
+    [JsonInclude] public BattleMetrics Metrics { get; private set; } = new();
+
+    [JsonConstructor]
+    public PlayerState() { }
 
     public PlayerState(int minionSlots = 5, int spellSlots = 5)
     {
@@ -338,6 +349,29 @@ public sealed class GameState
     public List<string> DeadMinionCardIds { get; private set; } = new();
 
     public IReadOnlyList<Entity> Entities => _entities;
+    internal ReplayEntityStats[]? ReplayStats { get; private set; }
+    internal bool[]? ReplayHiddenZones { get; private set; }
+
+    internal static GameState FromReplay(RulesConfig config, ReplayFrame frame) => new(
+        config,
+        new DeterministicRng(frame.RngState[0], frame.RngState[1], frame.RngState[2], frame.RngState[3]),
+        frame.Players.Select(p => p.Clone()).ToArray())
+    {
+        Phase = frame.Phase,
+        FirstTeam = frame.FirstTeam,
+        CurrentTeam = frame.CurrentTeam,
+        TurnNumber = frame.TurnNumber,
+        WinningTeam = frame.WinningTeam,
+        WinReason = frame.WinReason,
+        NextPlayOrder = frame.NextPlayOrder,
+        NextEnchantmentId = frame.NextEnchantmentId,
+        PendingChoice = frame.PendingChoice?.Clone(),
+        ActionQueue = frame.ActionQueue.Select(action => action.Clone()).ToList(),
+        DeadMinionCardIds = new List<string>(frame.DeadMinionCardIds),
+        _entities = frame.Entities.Select(e => e.Clone()).ToList(),
+        ReplayStats = frame.Stats,
+        ReplayHiddenZones = frame.RevealEnemyHiddenZones,
+    };
 
     public GameState(RulesConfig config, ulong seed, PlayerState[] players)
     {

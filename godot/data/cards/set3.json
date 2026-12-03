@@ -10,8 +10,6 @@
     "health": 5,
     "tribes": [],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "登场：将你的英雄技能替换为「机械降神」。",
     "art": "res://assets/cards/S3-001.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\机械降神.png",
@@ -36,14 +34,12 @@
     "name": "加速装置",
     "set": "S3",
     "type": "Spell",
-    "spellKind": "Amulet",
-    "durability": 3,
     "rarity": "Rare",
     "cost": 1,
+    "spellKind": "Amulet",
+    "durability": 3,
     "tribes": [],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "护符3。我方造物随从具有突袭。打出造物随从时，恢复一点法力。",
     "art": "res://assets/cards/S3-002.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\加速装置.png",
@@ -87,13 +83,11 @@
     "name": "创造术",
     "set": "S3",
     "type": "Spell",
-    "spellKind": "Normal",
     "rarity": "Common",
     "cost": 1,
+    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "将一张「解析的创造物」洗入牌库。回合结束时，抽一张牌。",
     "art": "res://assets/cards/S3-003.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\创造术.png",
@@ -132,8 +126,6 @@
     "health": 4,
     "tribes": [],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "登场：抽一张造物牌，共鸣：再抽一张。",
     "art": "res://assets/cards/S3-004.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\哈克菈比.png",
@@ -190,8 +182,6 @@
       "Beast"
     ],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "登场：将两张「解析的创造物」洗入牌库。",
     "art": "res://assets/cards/S3-005.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\魔铁狂狮.png",
@@ -225,8 +215,6 @@
       "Warrior"
     ],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "登场：从「解析/古老/神秘/绚烂的创造物」中，随机将两张不重复的牌洗入牌库。",
     "art": "res://assets/cards/S3-006.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\机动翼剑士.png",
@@ -264,8 +252,6 @@
     "health": 2,
     "tribes": [],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "登场：将两张「古老的创造物」洗入牌库。",
     "art": "res://assets/cards/S3-007.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\伊卡洛斯.png",
@@ -297,8 +283,6 @@
     "health": 1,
     "tribes": [],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "抉择：将一张「绚烂的创造物」与一张「精奥的创造物」洗入牌库；或抽一张造物牌。",
     "art": "res://assets/cards/S3-008.webp",
     "artSource": "",
@@ -351,13 +335,11 @@
     "name": "火箭喷射拳",
     "set": "S3",
     "type": "Spell",
-    "spellKind": "Normal",
     "rarity": "Common",
     "cost": 2,
+    "spellKind": "Normal",
     "tribes": [],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "对一个随从造成3点伤害。若你手牌中有衍生物，随机弃一张变为6点伤害。",
     "art": "res://assets/cards/S3-009.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\火箭喷射拳.png",
@@ -393,8 +375,6 @@
     "health": 3,
     "tribes": [],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "登场：抽一张造物牌。",
     "art": "res://assets/cards/S3-010.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\狂热的机械兵.png",
@@ -432,8 +412,6 @@
       "Warrior"
     ],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "登场：从「解析/古老/神秘/绚烂的创造物」中，随机将两张不重复的牌洗入牌库。",
     "art": "res://assets/cards/S3-011.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\重力战士.png",
@@ -473,8 +451,6 @@
       "Mech"
     ],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "登场：将两张「绚烂的创造物」洗入牌库。",
     "art": "res://assets/cards/S3-012.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\钢铁拳斗士.png",
@@ -506,8 +482,6 @@
     "health": 6,
     "tribes": [],
     "keywords": [],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "登场：对所有敌方随从造成本局我方造物死亡次数的伤害。",
     "art": "res://assets/cards/S3-013.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\神伟的遗物.png",
@@ -551,8 +525,6 @@
       "Rush"
     ],
     "burst": 10,
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "突袭。爆裂10：+4生命，获得潜行，攻击力变为本局我方造物死亡次数。",
     "art": "res://assets/cards/S3-014.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\被赋生的兽人·纱妃拉.png",
@@ -585,8 +557,6 @@
     "keywords": [
       "Stealth"
     ],
-    "fusionMaterials": [],
-    "fusionRules": [],
     "text": "潜行。你从非共鸣变为共鸣时，对所有敌人造成1点伤害。",
     "art": "res://assets/cards/S3-015.png",
     "artSource": "C:\\Users\\Administrator\\Downloads\\影之诗\\暗云巫女·叶涅司.png",
@@ -604,6 +574,573 @@
               "kind": "Character",
               "excludeSelf": false
             },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-016",
+    "name": "大进化药",
+    "set": "S3",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 2,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "使一个随从获得两次进化。将一张「超进化药」洗入牌库。",
+    "art": "res://assets/cards/S3-016.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/6819.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Chosen",
+              "kind": "Minion"
+            },
+            "count": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "ShuffleIntoDeck",
+            "cardName": "超进化药",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-017",
+    "name": "血之代偿",
+    "set": "S3",
+    "type": "Spell",
+    "rarity": "Legendary",
+    "cost": 4,
+    "spellKind": "Amulet",
+    "durability": 4,
+    "tribes": [],
+    "keywords": [],
+    "text": "护符4：你消耗生命而非法力来召唤随从。",
+    "art": "res://assets/cards/S3-017.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/4851.webp",
+    "collectible": true,
+    "effects": [],
+    "bloodPayment": true
+  },
+  {
+    "id": "S3-018",
+    "name": "女看守 迦南",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 3,
+    "attack": 2,
+    "health": 7,
+    "tribes": [],
+    "keywords": [],
+    "text": "受伤时无法攻击。",
+    "art": "res://assets/cards/S3-018.png",
+    "artSource": "C:/Users/5000PC/OneDrive/Rush Duel 最强混战/16312.png",
+    "collectible": true,
+    "effects": [],
+    "cannotAttackWhileDamaged": true
+  },
+  {
+    "id": "S3-019",
+    "name": "混沌法球",
+    "set": "S3",
+    "type": "Spell",
+    "rarity": "Epic",
+    "cost": 8,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "使用或弃置：消灭对方场上（转盘1~8）张随机牌。",
+    "art": "res://assets/cards/S3-019.png",
+    "artSource": "D:/Users/5000PC/Downloads/混沌法球.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "ChaosOrb",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "OnDiscard",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "ChaosOrb",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-020",
+    "name": "真言术：盾",
+    "set": "S3",
+    "type": "Spell",
+    "rarity": "Rare",
+    "cost": 1,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "使一个随从获得+2生命值。抽一张牌。",
+    "art": "res://assets/cards/S3-020.png",
+    "artSource": "D:/Users/5000PC/Downloads/真言术·盾.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Buff",
+            "target": {
+              "who": "Chosen",
+              "kind": "Minion"
+            },
+            "hp": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-021",
+    "name": "强效治疗药水",
+    "set": "S3",
+    "type": "Spell",
+    "rarity": "Rare",
+    "cost": 4,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "为一个角色恢复12点生命。",
+    "art": "res://assets/cards/S3-021.png",
+    "artSource": "D:/Users/5000PC/Downloads/强效治疗药水.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Character",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Heal",
+            "amount": 12,
+            "target": {
+              "who": "Chosen",
+              "kind": "Character"
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-022",
+    "name": "爆晶药水",
+    "set": "S3",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 3,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "消灭一个随从，和你的一个法力水晶。",
+    "art": "res://assets/cards/S3-022.jpg",
+    "artSource": "D:/Users/5000PC/Downloads/爆晶药水.jpg",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "Chosen",
+              "kind": "Minion"
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Script",
+            "name": "CrystalPotion",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-023",
+    "name": "幻觉药水",
+    "set": "S3",
+    "type": "Spell",
+    "rarity": "Epic",
+    "cost": 3,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "将你所有随从的1/1的复制置入你的手牌，并使其法力消耗变为1点。",
+    "art": "res://assets/cards/S3-023.jpg",
+    "artSource": "D:/Users/5000PC/Downloads/幻觉药水.jpg",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "IllusionPotion",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-024",
+    "name": "龙息药水",
+    "set": "S3",
+    "type": "Spell",
+    "rarity": "Epic",
+    "cost": 6,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "对所有非龙随从造成6点伤害。",
+    "art": "res://assets/cards/S3-024.jpg",
+    "artSource": "D:/Users/5000PC/Downloads/龙息药水.jpg",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 6,
+            "target": {
+              "who": "All",
+              "side": "Any",
+              "kind": "Minion",
+              "excludeTribe": "Dragon"
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-025",
+    "name": "血怒药水",
+    "set": "S3",
+    "type": "Spell",
+    "rarity": "Common",
+    "cost": 3,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "使一个随从获得+4攻击。如果该随从是恶魔，还会获得+4生命。",
+    "art": "res://assets/cards/S3-025.png",
+    "artSource": "D:/Users/5000PC/Downloads/血怒药水.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "name": "BloodFuryPotion",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-026",
+    "name": "变形药水",
+    "set": "S3",
+    "type": "Spell",
+    "rarity": "Rare",
+    "cost": 3,
+    "spellKind": "Trap",
+    "tribes": [],
+    "keywords": [],
+    "text": "陷阱：在你的对手使用一张随从牌后，将其变形成为1/1的绵羊。",
+    "art": "res://assets/cards/S3-026.jpg",
+    "artSource": "D:/Users/5000PC/Downloads/变形药水.jpg",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionPlayed",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "PolymorphPotion",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-027",
+    "name": "堕天使护士 蕾菲库儿",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 4,
+    "attack": 3,
+    "health": 5,
+    "tribes": [],
+    "keywords": [],
+    "text": "你的恢复牌和技能改为造成等量的伤害。",
+    "art": "res://assets/cards/S3-027.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/7352.webp",
+    "collectible": true,
+    "effects": [],
+    "healsBecomeDamage": true
+  },
+  {
+    "id": "S3-028",
+    "name": "玛克扎尔的小鬼",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 1,
+    "attack": 1,
+    "health": 3,
+    "tribes": [
+      "Demon"
+    ],
+    "keywords": [],
+    "text": "每当你弃掉一张牌时，抽一张牌。",
+    "art": "res://assets/cards/S3-028.jpg",
+    "artSource": "D:/Users/5000PC/Downloads/玛克扎尔的小鬼.jpg",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnFriendlyDiscard",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-029",
+    "name": "过期货物专卖商",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 2,
+    "attack": 2,
+    "health": 1,
+    "tribes": [],
+    "keywords": [],
+    "text": "登场：弃掉法力消耗最高的牌。亡语：将弃牌的两张复制置入你的手牌。",
+    "art": "res://assets/cards/S3-029.jpg",
+    "artSource": "D:/Users/5000PC/Downloads/过期货物专卖商.jpg",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "ExpiredGoodsDiscard",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "ExpiredGoodsRecall",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-030",
+    "name": "暗黑界的交易",
+    "set": "S3",
+    "type": "Spell",
+    "rarity": "Rare",
+    "cost": 2,
+    "spellKind": "Normal",
+    "tribes": [],
+    "keywords": [],
+    "text": "发现你的手牌，那张手牌弃掉，然后抽一张牌。",
+    "art": "res://assets/cards/S3-030.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/7002.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "zone": "Hand"
+            },
+            "then": "Discard",
+            "thenActions": [
+              {
+                "op": "Draw",
+                "count": 1,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ],
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-031",
+    "name": "强能雷象",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Epic",
+    "cost": 3,
+    "attack": 3,
+    "health": 4,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "text": "你将牌洗入牌库时，数量+1。",
+    "art": "res://assets/cards/S3-031.png",
+    "artSource": "D:/Users/5000PC/Downloads/强能雷象.png",
+    "collectible": true,
+    "effects": [],
+    "shuffleBonus": true
+  },
+  {
+    "id": "S3-032",
+    "name": "大主教本尼迪塔斯",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Legendary",
+    "cost": 7,
+    "attack": 4,
+    "health": 6,
+    "tribes": [],
+    "keywords": [],
+    "text": "复制对手的牌库，洗入你的牌库。",
+    "art": "res://assets/cards/S3-032.png",
+    "artSource": "D:/Users/5000PC/Downloads/大主教本尼迪塔斯.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "Benedictus",
             "spell": false,
             "temporary": false,
             "keepEnchantments": false
@@ -814,5 +1351,116 @@
         ]
       }
     ]
+  },
+  {
+    "id": "S3-T06",
+    "name": "超进化药",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Rare",
+    "cost": 3,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "使一个随从获得四次进化。将一张「究极进化药」洗入牌库。",
+    "art": "res://assets/cards/S3-T06.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/5909.webp",
+    "collectible": false,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Chosen",
+              "kind": "Minion"
+            },
+            "count": 4,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "ShuffleIntoDeck",
+            "cardName": "究极进化药",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-T07",
+    "name": "究极进化药",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Epic",
+    "cost": 4,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "使一个随从获得八次进化。",
+    "art": "res://assets/cards/S3-T07.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/6839.webp",
+    "collectible": false,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Chosen",
+              "kind": "Minion"
+            },
+            "count": 8,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-T08",
+    "name": "绵羊",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 1,
+    "attack": 1,
+    "health": 1,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "",
+    "art": "",
+    "artSource": "",
+    "collectible": false,
+    "effects": []
   }
 ]

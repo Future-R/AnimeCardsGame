@@ -55,13 +55,15 @@ public class S3MechanicTests
     }
 
     [Fact]
-    public void S3_Data_HasFifteenCollectibleAndFiveArtifactTokens()
+    public void S3_Data_HasCollectibleCardsAndTokens()
     {
         var collectible = Db.Value.All.Where(c => c.Set == "S3" && c.Collectible).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
         var tokens = Db.Value.All.Where(c => c.Set == "S3" && !c.Collectible).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
-        Assert.Equal(15, collectible.Count);
-        Assert.Equal(5, tokens.Count);
-        Assert.All(tokens, t => Assert.Contains("Artifact", t.Tribes));
+        Assert.Equal(32, collectible.Count);
+        Assert.Equal(8, tokens.Count);
+        // 5 张造物衍生物（影之诗体系） + 超进化药 / 究极进化药 / 绵羊
+        Assert.Equal(5, tokens.Count(t => t.Tribes.Contains("Artifact")));
+        Assert.All(tokens.Where(t => t.Tribes.Contains("Artifact")), t => Assert.Contains("Artifact", t.Tribes));
 
         var accel = Db.Value.FindByName("加速装置")!;
         Assert.Equal(SpellKind.Amulet, accel.SpellKind);

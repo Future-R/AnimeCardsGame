@@ -43,6 +43,8 @@ public enum Trigger
     OnResonanceGained,
     /// <summary>己方休眠随从苏醒时。</summary>
     OnDormantWake,
+    /// <summary>己方弃置任意一张手牌时（队列携带被弃牌实体 ID，如「玛克扎尔的小鬼」）。</summary>
+    OnFriendlyDiscard,
 }
 
 public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }
@@ -52,7 +54,7 @@ public enum ZoneFilter { Board, Hand, Deck, Graveyard, SpellZone, Anywhere, Atta
 public enum Pool { SpellsCastThisGame, DeadMinionsThisGame, AllCards }
 public enum Pick { Random, LowestCost, Chosen, HandOrder }
 public enum Scope { Friendly, Enemy, Both }
-public enum DiscoverThen { AddCopyToHand, AddToHand, Summon, SummonCopy, ShuffleCopiesIntoDeck, SetTrap, ShuffleIntoDeck }
+public enum DiscoverThen { AddCopyToHand, AddToHand, Summon, SummonCopy, ShuffleCopiesIntoDeck, SetTrap, ShuffleIntoDeck, Discard }
 
 public enum ActionOp
 {
@@ -94,6 +96,8 @@ public sealed class SelectorDef
     public ZoneFilter? Zone { get; init; }
     public Pool? Pool { get; init; }
     public string? Tribe { get; init; }
+    /// <summary>排除指定种族（如「对所有非龙随从造成 6 点伤害」）。</summary>
+    public string? ExcludeTribe { get; init; }
     public Keyword? Keyword { get; init; }
     public string? CardName { get; init; }
     public string? ExcludeCardName { get; init; }

@@ -10,7 +10,7 @@ namespace CardGame.Core.Data;
 /// </summary>
 public sealed class CardDatabase
 {
-    public static readonly string[] KnownTribes = { "Dragon", "Undead", "Spellcaster", "Demon", "Warrior", "Mech", "Rock", "Aquatic", "Elemental", "Beast", "Reptile", "Divine", "Psychic", "Dinosaur", "Artifact" };
+    public static readonly string[] KnownTribes = { "Dragon", "Undead", "Spellcaster", "Demon", "Warrior", "Mech", "Rock", "Aquatic", "Elemental", "Beast", "Reptile", "Divine", "Psychic", "Artifact" };
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -32,24 +32,21 @@ public sealed class CardDatabase
     public IReadOnlyList<HeroDef> SelectableHeroes { get; private set; } = Array.Empty<HeroDef>();
 
     public static CardDatabase Load(IEnumerable<string> cardJsonArrays, string? heroesJson = null)
+        => FromDefinitions(
+            cardJsonArrays.SelectMany(json => JsonSerializer.Deserialize<List<CardDef>>(json, JsonOptions) ?? new()),
+            heroesJson == null ? Array.Empty<HeroDef>() : JsonSerializer.Deserialize<List<HeroDef>>(heroesJson, JsonOptions) ?? new());
+
+    internal static CardDatabase FromDefinitions(IEnumerable<CardDef> cards, IEnumerable<HeroDef> heroes)
     {
         var db = new CardDatabase();
-        foreach (var json in cardJsonArrays)
-        {
-            var cards = JsonSerializer.Deserialize<List<CardDef>>(json, JsonOptions) ?? new();
-            foreach (var c in cards)
-                if (!db._byId.TryAdd(c.Id, c)) throw new InvalidDataException($"重复的卡牌 ID：{c.Id}");
-        }
+        foreach (var c in cards)
+            if (!db._byId.TryAdd(c.Id, c)) throw new InvalidDataException($"重复的卡牌 ID：{c.Id}");
         db.All = db._byId.Values.OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
 
-        if (heroesJson != null)
-        {
-            var heroes = JsonSerializer.Deserialize<List<HeroDef>>(heroesJson, JsonOptions) ?? new();
-            foreach (var h in heroes)
-                if (!db._heroes.TryAdd(h.Id, h)) throw new InvalidDataException($"重复的英雄 ID：{h.Id}");
-            db.Heroes = db._heroes.Values.OrderBy(h => h.Id, StringComparer.Ordinal).ToList();
-            db.SelectableHeroes = db.Heroes.Where(h => h.Selectable).ToList();
-        }
+        foreach (var h in heroes)
+            if (!db._heroes.TryAdd(h.Id, h)) throw new InvalidDataException($"重复的英雄 ID：{h.Id}");
+        db.Heroes = db._heroes.Values.OrderBy(h => h.Id, StringComparer.Ordinal).ToList();
+        db.SelectableHeroes = db.Heroes.Where(h => h.Selectable).ToList();
         return db;
     }
 

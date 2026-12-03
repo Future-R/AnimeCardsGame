@@ -39,6 +39,14 @@ public sealed class EditableCardDto
     public bool FreezeOnDamage { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool OnlyDiedByDamage { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool BloodPayment { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CannotAttackWhileDamaged { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HealsBecomeDamage { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ShuffleBonus { get; set; }
     public List<string> FusionMaterials { get; set; } = new();
     public List<FusionMaterialRule> FusionRules { get; set; } = new();
     public string? EquipRequireTribe { get; set; }
@@ -63,7 +71,7 @@ public sealed class CardRepository
         ["Dragon"] = "龙", ["Undead"] = "亡灵", ["Spellcaster"] = "魔法使", ["Demon"] = "恶魔",
         ["Warrior"] = "战士", ["Mech"] = "机械", ["Rock"] = "岩石", ["Aquatic"] = "水生",
         ["Elemental"] = "元素", ["Beast"] = "野兽", ["Reptile"] = "爬虫", ["Divine"] = "神",
-        ["Psychic"] = "超能", ["Dinosaur"] = "恐龙",
+        ["Psychic"] = "超能",
     };
 
     public static readonly Dictionary<Keyword, string> KeywordToZh = new()
@@ -348,7 +356,8 @@ public sealed class CardRepository
             bool hasEffects = c.Effects is { Count: > 0 };
             bool hasFusionRules = c.FusionRules is { Count: > 0 };
             bool hasFusionMaterials = c.FusionMaterials is { Count: > 0 };
-            bool hasExtra = c.CostPerHandCard != 0 || c.CostPerEnemyMinionLead != 0 || c.CostPerEnemyMinion != 0 || c.TrapProof || c.FreezeOnDamage || c.OnlyDiedByDamage || hasFusionRules || hasFusionMaterials
+            bool hasExtra = c.CostPerHandCard != 0 || c.CostPerEnemyMinionLead != 0 || c.CostPerEnemyMinion != 0 || c.TrapProof || c.FreezeOnDamage || c.OnlyDiedByDamage
+                || c.BloodPayment || c.CannotAttackWhileDamaged || c.HealsBecomeDamage || c.ShuffleBonus || hasFusionRules || hasFusionMaterials
                 || !string.IsNullOrEmpty(c.Script) || c.Synergy != null || c.EquipRequireTribe != null || c.CanEquipHero == false;
 
             // 检查静态关键词与导入器从文本自动提取的结果是否一致；若手动附加了额外关键词，也写入覆盖层
@@ -364,6 +373,10 @@ public sealed class CardRepository
             if (c.TrapProof) entry["trapProof"] = true;
             if (c.FreezeOnDamage) entry["freezeOnDamage"] = true;
             if (c.OnlyDiedByDamage) entry["onlyDiedByDamage"] = true;
+            if (c.BloodPayment) entry["bloodPayment"] = true;
+            if (c.CannotAttackWhileDamaged) entry["cannotAttackWhileDamaged"] = true;
+            if (c.HealsBecomeDamage) entry["healsBecomeDamage"] = true;
+            if (c.ShuffleBonus) entry["shuffleBonus"] = true;
             if (hasFusionRules) entry["fusionRules"] = JsonSerializer.SerializeToNode(c.FusionRules, PrettyJson);
             if (hasFusionMaterials) entry["fusionMaterials"] = JsonSerializer.SerializeToNode(c.FusionMaterials, PrettyJson);
             if (!string.IsNullOrEmpty(c.EquipRequireTribe)) entry["equipRequireTribe"] = c.EquipRequireTribe;

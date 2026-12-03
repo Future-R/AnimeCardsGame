@@ -233,6 +233,7 @@ public sealed class EffectExecutor
         var def = _engine.GetCardDef(e.CardId);
         if (sel.Type is { } reqType && def.Type != reqType) return false;
         if (sel.Tribe is { } tribe && !def.HasTribe(tribe)) return false;
+        if (sel.ExcludeTribe is { } notTribe && def.HasTribe(notTribe)) return false;
         if (sel.Keyword is { } kw && !_engine.HasKeyword(state, e, kw.ToFlag())) return false;
         if (sel.CardName is { } cn && def.Name != cn) return false;
         if (sel.ExcludeCardName is { } excluded && def.Name == excluded) return false;
@@ -640,6 +641,14 @@ public sealed class EffectExecutor
                 int amt = EvaluateValue(state, act.Amount!, qa, false);
                 if (amt <= 0 || act.Target == null) break;
                 var targets = ResolveEntities(state, act.Target, qa.OwnerSeat, qa.SourceEntityId, qa.ChosenTargetId, qa.DrawnEntityId);
+                // 堕天使护士 蕾菲库儿：己方的恢复牌与技能改为造成等量伤害
+                if (HealsBecomeDamage(state, qa.OwnerSeat))
+                {
+                    var healSource = state.TryGetEntity(qa.SourceEntityId);
+                    for (int i = 0; i < targets.Count; i++)
+                        _engine.DealDamage(state, targets[i], amt, events, healSource, qa.OwnerSeat);
+                    break;
+                }
                 for (int i = 0; i < targets.Count; i++)
                 {
                     int healed = Math.Min(targets[i].Damage, amt);
@@ -770,10 +779,13 @@ public sealed class EffectExecutor
                 targets.RemoveAll(t => !IsValidEvolveTarget(state, t));
                 if (targets.Count == 0) break;
 
-                if (targets.Count > 1)
+                // 「获得两次进化」= 同一个随从连续转两次盘（同一格可以重复抽到并叠加）
+                int times = Math.Max(1, act.Count ?? 1);
+                var rest = new List<QueuedAction>(targets.Count * times);
+                for (int i = 0; i < targets.Count; i++)
                 {
-                    var rest = new List<QueuedAction>(targets.Count - 1);
-                    for (int i = 1; i < targets.Count; i++)
+                    int repeats = i == 0 ? times - 1 : times;
+                    for (int r = 0; r < repeats; r++)
                     {
                         rest.Add(new QueuedAction
                         {
@@ -784,8 +796,8 @@ public sealed class EffectExecutor
                             ChosenTargetId = targets[i].Id,
                         });
                     }
-                    state.ActionQueue.InsertRange(0, rest);
                 }
+                if (rest.Count > 0) state.ActionQueue.InsertRange(0, rest);
 
                 var primary = targets[0];
                 int rolled = state.Rng.NextInt(EvolveWheel.OptionCount);
@@ -927,15 +939,18 @@ public sealed class EffectExecutor
                 if (!string.IsNullOrEmpty(act.CardId)) names.Add(act.CardId!);
                 if (names.Count == 0) break;
 
-                int copies = act.Count ?? 1;
+                int copies = (act.Count ?? 1) + GetShuffleBonus(state, qa.OwnerSeat);
                 // 多种候选时按「不重复」随机取（如机动翼剑士：4 种里随机 2 种）
                 if (names.Count > 1 && act.Pick == Pick.Random)
                 {
                     state.Rng.Shuffle(names);
-                    copies = Math.Min(copies, names.Count);
+                    int baseCopies = Math.Min(act.Count ?? 1, names.Count);
+                    int extra = copies - baseCopies;
+                    copies = baseCopies + extra;
                     for (int i = 0; i < copies; i++)
                     {
-                        var d = !string.IsNullOrEmpty(names[i]) && _engine.Db.TryGet(names[i], out var byId) ? byId : _engine.Db.FindByName(names[i]);
+                        string nameI = names[i < names.Count ? i : state.Rng.NextInt(names.Count)];
+                        var d = !string.IsNullOrEmpty(nameI) && _engine.Db.TryGet(nameI, out var byId) ? byId : _engine.Db.FindByName(nameI);
                         if (d == null) continue;
                         var copy = _engine.CreateCardEntity(state, d, owner.Seat, Zone.Deck);
                         owner.Deck.Add(copy.Id);
@@ -1128,6 +1143,57 @@ public sealed class EffectExecutor
 
         var def = _engine.GetCardDef(ent.CardId);
         EnqueueEffectsForTrigger(state, _engine.GetEffects(state, ent), Trigger.OnDiscard, owner.Seat, ent.Id, def.Id, insertFront: true);
+        TriggerFriendlyDiscard(state, owner, ent.Id, events);
+    }
+
+    /// <summary>己方弃置一张手牌后，扫描己方战场上的被动（如「玛克扎尔的小鬼」：每弃一张牌抽一张）。</summary>
+    public void TriggerFriendlyDiscard(GameState state, PlayerState owner, int discardedEntityId, List<GameEvent> events)
+    {
+        for (int slot = 0; slot < owner.MinionSlots.Length; slot++)
+        {
+            int mid = owner.MinionSlots[slot];
+            if (mid == 0) continue;
+            var minion = state.GetEntity(mid);
+            if (minion.IsDestroyed || minion.IsDormant) continue;
+            var effects = _engine.GetEffects(state, minion);
+            bool any = false;
+            for (int i = 0; i < effects.Count; i++)
+                if (effects[i].Trigger.Contains(Trigger.OnFriendlyDiscard)) { any = true; break; }
+            if (!any) continue;
+            EnqueueEffectsForTrigger(state, effects, Trigger.OnFriendlyDiscard, owner.Seat, minion.Id, minion.CardId,
+                chosenTargetId: discardedEntityId, events: events);
+        }
+    }
+
+    /// <summary>己方场上是否有「治疗改为伤害」的被动（堕天使护士 蕾菲库儿）。</summary>
+    public bool HealsBecomeDamage(GameState state, int seat)
+    {
+        var p = state.Players[seat];
+        for (int slot = 0; slot < p.MinionSlots.Length; slot++)
+        {
+            int mid = p.MinionSlots[slot];
+            if (mid == 0) continue;
+            var m = state.GetEntity(mid);
+            if (m.IsDestroyed || m.IsDormant) continue;
+            if (_engine.GetCardDef(m.CardId).HealsBecomeDamage) return true;
+        }
+        return false;
+    }
+
+    /// <summary>「强能雷象」：己方将牌洗入牌库时数量 +1（场上多个则叠加）。</summary>
+    public int GetShuffleBonus(GameState state, int seat)
+    {
+        var p = state.Players[seat];
+        int bonus = 0;
+        for (int slot = 0; slot < p.MinionSlots.Length; slot++)
+        {
+            int mid = p.MinionSlots[slot];
+            if (mid == 0) continue;
+            var m = state.GetEntity(mid);
+            if (m.IsDestroyed || m.IsDormant) continue;
+            if (_engine.GetCardDef(m.CardId).ShuffleBonus) bonus++;
+        }
+        return bonus;
     }
 
     private static string GetEntityDiscoverySignature(Entity e)
@@ -1564,6 +1630,14 @@ public sealed class EffectExecutor
                 GrantExtraKeywordsEnchantment(state, copy, pc.GiveKeywords, pc.SourceCardId);
                 PlaceMinionIntoSlot(state, owner, copy, copySlot, events);
                 OnMinionSummoned(state, copy, events);
+                break;
+            }
+
+            case DiscoverThen.Discard:
+            {
+                // 「发现你的手牌，那张手牌弃掉」：弃置选中的那张手牌实体
+                if (srcEntity == null || srcEntity.Zone != Zone.Hand) break;
+                DiscardSpecificCard(state, owner, srcEntity.Id, events);
                 break;
             }
 
@@ -2874,6 +2948,155 @@ public sealed class EffectExecutor
                     owner.Deck.Add(ge.Id);
                 }
                 state.Rng.Shuffle(owner.Deck);
+                break;
+            }
+
+            case "ChaosOrb":
+            {
+                // 混沌法球：使用或弃置时转盘 1~8，消灭对手场上（随从 + 后援）随机对应张数的牌
+                var orbOwner = state.Players[qa.OwnerSeat];
+                int orbN = state.Rng.NextInt(8) + 1;
+                events.Add(new WheelSpunEvt(orbOwner.Seat, orbN - 1, $"{orbN} 张牌", "混沌法球"));
+                EnqueueScriptActions(state, qa, new ActionDef
+                {
+                    Op = ActionOp.Destroy,
+                    Target = new SelectorDef { Who = Who.Random, Count = orbN, Side = Side.Enemy, Zone = ZoneFilter.BoardAll },
+                });
+                break;
+            }
+
+            case "CrystalPotion":
+            {
+                // 爆晶药水：消灭自己的一个法力水晶（法力上限 -1，当前法力夹取）
+                var cpOwner = state.Players[qa.OwnerSeat];
+                if (cpOwner.MaxMana > 0)
+                {
+                    cpOwner.MaxMana--;
+                    if (cpOwner.Mana > cpOwner.MaxMana) cpOwner.Mana = cpOwner.MaxMana;
+                    events.Add(new ManaUpdatedEvt(cpOwner.Seat, cpOwner.Mana, cpOwner.MaxMana, cpOwner.OverloadLocked, cpOwner.OverloadNext));
+                }
+                break;
+            }
+
+            case "IllusionPotion":
+            {
+                // 幻觉药水：己方所有随从的 1/1 复制置入手牌，法力消耗变为 1（保留原卡效果，不带强化）
+                var ipOwner = state.Players[qa.OwnerSeat];
+                for (int slot = 0; slot < ipOwner.MinionSlots.Length; slot++)
+                {
+                    int mid = ipOwner.MinionSlots[slot];
+                    if (mid == 0) continue;
+                    var m = state.GetEntity(mid);
+                    if (m.IsDestroyed || m.IsDormant) continue;
+                    if (ipOwner.Hand.Count >= state.Config.MaxHandSize) break;
+                    var copy = _engine.CloneCardEntityAsCopy(state, m, ipOwner.Seat, Zone.Hand);
+                    copy.Enchantments.Clear();
+                    copy.BaseAtk = 1;
+                    copy.BaseHp = 1;
+                    copy.BaseCost = 1;
+                    ipOwner.Hand.Add(copy.Id);
+                    events.Add(new CardDrawnEvt(ipOwner.Seat, copy.Id, copy.CardId));
+                    OnCardAddedToHand(state, ipOwner.Seat, copy.Id, events);
+                }
+                break;
+            }
+
+            case "PolymorphPotion":
+            {
+                // 变形药水：把对手刚打出的随从变成 1/1 绵羊（原地替换，不触发亡语）
+                var ppTarget = state.TryGetEntity(qa.ChosenTargetId);
+                if (ppTarget == null || ppTarget.Zone != Zone.Board) break;
+                var ppOwner = state.Players[ppTarget.OwnerSeat];
+                int ppSlot = ppTarget.SlotIndex;
+                if (ppSlot < 0 || ppSlot >= ppOwner.MinionSlots.Length || ppOwner.MinionSlots[ppSlot] != ppTarget.Id) break;
+                var sheepDef = _engine.Db.FindByName("绵羊");
+                if (sheepDef == null) break;
+
+                int oldOrder = ppTarget.PlayOrder;
+                ppOwner.MinionSlots[ppSlot] = 0;
+                _engine.DestroyAttachmentsOnLeave(state, ppTarget, events);
+                ppTarget.Zone = Zone.Graveyard;
+                ppTarget.SlotIndex = -1;
+                ppOwner.Graveyard.Add(ppTarget.Id);
+                events.Add(new DestroyedEvt(ppTarget.Id));
+
+                var sheep = _engine.CreateCardEntity(state, sheepDef, ppOwner.Seat, Zone.Board);
+                PlaceMinionIntoSlot(state, ppOwner, sheep, ppSlot, events);
+                sheep.PlayOrder = oldOrder;
+                OnMinionSummoned(state, sheep, events);
+                break;
+            }
+
+            case "BloodFuryPotion":
+            {
+                // 血怒药水：+4 攻击；若目标是恶魔，再 +4 生命
+                var bfTarget = state.TryGetEntity(qa.ChosenTargetId);
+                if (bfTarget == null) break;
+                var bfActions = new List<ActionDef>
+                {
+                    new() { Op = ActionOp.Buff, Target = new SelectorDef { Who = Who.Chosen }, Atk = 4 },
+                };
+                if (_engine.GetCardDef(bfTarget.CardId).HasTribe("Demon"))
+                    bfActions.Add(new ActionDef { Op = ActionOp.Buff, Target = new SelectorDef { Who = Who.Chosen }, Hp = 4 });
+                EnqueueScriptActions(state, qa, bfActions.ToArray());
+                break;
+            }
+
+            case "ExpiredGoodsDiscard":
+            {
+                // 过期货物专卖商：登场弃掉法力消耗最高的牌，并记住它（同名多张取最左）
+                var egOwner = state.Players[qa.OwnerSeat];
+                var egSelf = state.TryGetEntity(qa.SourceEntityId);
+                if (egOwner.Hand.Count == 0) break;
+                int bestId = 0, bestCost = -1;
+                for (int i = 0; i < egOwner.Hand.Count; i++)
+                {
+                    int cost = _engine.GetCost(state, state.GetEntity(egOwner.Hand[i]));
+                    if (cost > bestCost) { bestCost = cost; bestId = egOwner.Hand[i]; }
+                }
+                if (bestId == 0) break;
+                string storedCardId = state.GetEntity(bestId).CardId;
+                egSelf?.StoredCardIds.Add(storedCardId);
+                DiscardSpecificCard(state, egOwner, bestId, events);
+                break;
+            }
+
+            case "ExpiredGoodsRecall":
+            {
+                // 亡语：把弃掉的那张牌的两张复制置入手牌
+                var rgSelf = state.TryGetEntity(qa.SourceEntityId);
+                if (rgSelf == null || rgSelf.StoredCardIds.Count == 0) break;
+                var rgOwner = state.Players[rgSelf.OwnerSeat];
+                if (!_engine.Db.TryGet(rgSelf.StoredCardIds[0], out var rgDef)) break;
+                for (int i = 0; i < 2; i++)
+                {
+                    if (rgOwner.Hand.Count >= state.Config.MaxHandSize) break;
+                    var copy = _engine.CreateCardEntity(state, rgDef, rgOwner.Seat, Zone.Hand);
+                    rgOwner.Hand.Add(copy.Id);
+                    events.Add(new CardDrawnEvt(rgOwner.Seat, copy.Id, rgDef.Id));
+                    OnCardAddedToHand(state, rgOwner.Seat, copy.Id, events);
+                }
+                break;
+            }
+
+            case "Benedictus":
+            {
+                // 大主教本尼迪塔斯：复制对手的牌库，洗入你的牌库
+                var bnOwner = state.Players[qa.OwnerSeat];
+                for (int s = 0; s < state.Players.Length; s++)
+                {
+                    var opp = state.Players[s];
+                    if (!opp.IsAlive || opp.Team == bnOwner.Team) continue;
+                    var deckIds = new List<int>(opp.Deck);
+                    for (int i = 0; i < deckIds.Count; i++)
+                    {
+                        var card = state.GetEntity(deckIds[i]);
+                        if (!_engine.Db.TryGet(card.CardId, out var d)) continue;
+                        var copy = _engine.CreateCardEntity(state, d, bnOwner.Seat, Zone.Deck);
+                        bnOwner.Deck.Add(copy.Id);
+                    }
+                }
+                state.Rng.Shuffle(bnOwner.Deck);
                 break;
             }
 

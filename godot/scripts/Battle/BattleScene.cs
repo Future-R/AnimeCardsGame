@@ -10,6 +10,7 @@ using CardGame.Core.Effects;
 using CardGame.Core.Events;
 using CardGame.Core.Model;
 using CardGame.Core.Net;
+using CardGame.Core.Replay;
 using CardGame.Core.Rogue;
 using CardGame.Core.Rules;
 using Godot;
@@ -229,15 +230,32 @@ public partial class BattleScene : Node3D
 
     public override void _Ready()
     {
-        _db = GameApp.Db;
+        if (GameApp.PendingReplay is { } document)
+        {
+            GameApp.PendingReplay = null;
+            _replay = new ReplayPlaybackSession(document);
+            _session = _replay;
+            _db = _replay.Database;
+            AcrylicActors.SetReplayArtwork(document.Artwork);
+        }
+        else
+        {
+            _db = GameApp.Db;
+        }
         BuildStage3D();
         BuildHud2D();
         ApplyQuality(GameApp.Save.Quality);
+        if (_replay != null)
+        {
+            RebuildAllVisuals();
+            return;
+        }
         _online = GameApp.PendingOnlineBattle;
         if (_online != null)
         {
             GameApp.PendingOnlineBattle = null;
             _session = _online.Session;
+            BeginReplayRecording();
             _session.CommandApplied += QueueOnlineAnimation;
             _online.Session.Closed += OnOnlineClosed;
             _online.Session.Rejected += OnOnlineRejected;
@@ -261,6 +279,8 @@ public partial class BattleScene : Node3D
 
     public override void _ExitTree()
     {
+        _replayRecorder?.Dispose();
+        if (_replay != null) AcrylicActors.SetReplayArtwork(null);
         if (_online is not { } online) return;
         _session.CommandApplied -= QueueOnlineAnimation;
         online.Session.Closed -= OnOnlineClosed;
@@ -311,6 +331,7 @@ public partial class BattleScene : Node3D
         }
 
         _session = new LocalBattleSession(engine, state, localSeat: 0);
+        BeginReplayRecording();
         _session.CommandApplied += OnCommandApplied;
 
         ClearSelection();
@@ -848,6 +869,7 @@ public partial class BattleScene : Node3D
         if (_chooseOneOpen) { CancelChooseOne(); return; }
         if (_fusionOverlay.Visible) { _fusionOverlay.Visible = false; return; }
         if (_graveyardOverlay.Visible) { _graveyardOverlay.Visible = false; return; }
+        if (_replay != null) { LeaveReplay(); return; }
         if (_menuOverlay.Visible) { _menuOverlay.Visible = false; return; }
         if (_choiceOverlay.Visible || _evolveOverlay.Visible) return;
         if (_selectedHandCardId > 0 || _selectedAttackerId > 0 || _selectedSupportId > 0 || _selectedHeroPower)
@@ -915,6 +937,12 @@ public partial class BattleScene : Node3D
                 _touchHoldShowing = true;
                 TryOpenInspectAtScreen(_touchHoldScreenPos);
             }
+        }
+
+        if (_replay != null)
+        {
+            UpdateReplay(dt);
+            return;
         }
 
         if (_turnOrderOverlay.Visible && _turnOrderAutoTimer > 0f)
@@ -1277,6 +1305,7 @@ public partial class BattleScene : Node3D
         float hudScale = isMobile ? 1.28f : 1.0f;
 
         var menuBtn = MainMenu.MakePopActionBtn("≡ 菜单", StudioMaterials.InkBlack, Colors.White, StudioMaterials.TeamACyan, height: 54f, fontSize: 23);
+        menuBtn.Visible = _replay == null;
         menuBtn.AnchorLeft = 1f; menuBtn.AnchorRight = 1f;
         menuBtn.OffsetLeft = -(Mathf.Round(156f * hudScale) + safeX);
         menuBtn.OffsetTop = 20f;
@@ -1394,6 +1423,7 @@ public partial class BattleScene : Node3D
         _relicBarRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         _relicBarRow.AddThemeConstantOverride("separation", 8);
         _relicBarPanel.AddChild(_relicBarRow);
+        if (_replay != null) BuildReplayControls(hud, safeX);
 
         // 独立神器详情浮窗（不受 3D UpdateHoverTooltip 每帧隐藏干扰，PC 悬停/点击与移动端点击/长按均可稳定阅读）
         _relicTooltipPanel = new PanelContainer
@@ -2333,7 +2363,7 @@ public partial class BattleScene : Node3D
         var box = new PanelContainer
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -280f, OffsetRight = 280f, OffsetTop = -170f, OffsetBottom = 170f,
+            OffsetLeft = -280f, OffsetRight = 280f, OffsetTop = -210f, OffsetBottom = 210f,
         };
         box.AddThemeStyleboxOverride("panel", MakePopBox(StudioMaterials.InkBlack, StudioMaterials.PopYellow, pad: 32));
         _gameOverOverlay.AddChild(box);
@@ -2376,6 +2406,7 @@ public partial class BattleScene : Node3D
             GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
         };
         vbox.AddChild(_gameOverHomeBtn);
+        BuildReplaySaveAction(vbox);
     }
 
     // ======================== 状态渲染与无闪烁节点替换 ========================
@@ -2395,7 +2426,6 @@ public partial class BattleScene : Node3D
     private void RebuildAllVisuals()
     {
         if (_onlineEndMessage != null) return;
-        if (_onlineEndMessage != null) return;
         ClearChildrenImmediate(_boardActors);
         _entityNodes.Clear();
         _windSwirlNodes.Clear();
@@ -2408,7 +2438,8 @@ public partial class BattleScene : Node3D
         bool refract = GameApp.Save.Quality == QualityTier.High;
         var p0 = st.Players[LocalSeat];
         var p1 = st.Players[OpponentSeat];
-        bool isMyActiveMain = st.Phase == GamePhase.Main && st.PendingChoice == null && st.CurrentTeam == LocalTeam && !p0.TurnEnded;
+        bool isMyActiveMain = _replay == null && st.Phase == GamePhase.Main
+            && st.PendingChoice == null && st.CurrentTeam == LocalTeam && !p0.TurnEnded;
         var myLegalCmds = isMyActiveMain ? eng.GetLegalCommands(st, LocalSeat) : new List<GameCommand>();
 
         var highlightedTargets = ComputeHighlightedTargetIds();
@@ -2480,10 +2511,13 @@ public partial class BattleScene : Node3D
             : hasExecutableAction
                 ? EndTurnVisualState.PlayerHasActions
                 : EndTurnVisualState.PlayerNoActions;
-        var endTurn3D = AcrylicActors.CreateEndTurnButton3D(endTurnState);
-        endTurn3D.Position = EndTurnButtonPos;
-        _boardActors.AddChild(endTurn3D);
-        _endTurnGlowNode = endTurn3D.GetNodeOrNull<Node3D>("EndTurnGreenGlow");
+        if (_replay == null)
+        {
+            var endTurn3D = AcrylicActors.CreateEndTurnButton3D(endTurnState);
+            endTurn3D.Position = EndTurnButtonPos;
+            _boardActors.AddChild(endTurn3D);
+            _endTurnGlowNode = endTurn3D.GetNodeOrNull<Node3D>("EndTurnGreenGlow");
+        }
 
         for (int slot = 0; slot < 5; slot++)
         {
@@ -2691,7 +2725,7 @@ public partial class BattleScene : Node3D
         }
 
         int handCount = p0.Hand.Count;
-        if (handCount > 0 && st.Phase != GamePhase.Mulligan)
+        if (handCount > 0 && (_replay != null || st.Phase != GamePhase.Mulligan))
         {
             float totalSpan = Math.Min(11.4f, (handCount - 1) * 1.48f);
             for (int i = 0; i < handCount; i++)
@@ -2732,6 +2766,7 @@ public partial class BattleScene : Node3D
 
     private string GetHeroFallbackArt(string heroId)
     {
+        if (_replay != null) return ReplayDocument.HeroFallbackArtworkPath(heroId);
         string sigName = heroId switch
         {
             "H-KAIBA" => "青眼白龙",
@@ -2860,7 +2895,7 @@ public partial class BattleScene : Node3D
         var set = new HashSet<int>();
         var st = _session.State;
         var eng = _session.Engine;
-        if (st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != LocalTeam) return set;
+        if (_replay != null || st.Phase != GamePhase.Main || st.PendingChoice != null || st.CurrentTeam != LocalTeam) return set;
 
         if (_selectedAttackerId > 0)
         {
@@ -2906,7 +2941,7 @@ public partial class BattleScene : Node3D
         _spellCastZoneActive = false;
         _tradeActive = false;
 
-        if (_session == null) return;
+        if (_session == null || _replay != null) return;
         var st = _session.State;
         if (_selectedSupportId > 0)
         {
@@ -2972,10 +3007,9 @@ public partial class BattleScene : Node3D
         ClearChildrenImmediate(_relicBarRow);
         _relicChipNodes.Clear();
 
-        var cat = GameApp.RogueCatalog;
         foreach (var rid in p0.RelicIds)
         {
-            var rel = cat.TryGetRelic(rid);
+            var rel = FindBattleRelic(rid);
             if (rel == null) continue;
             var chip = new Button
             {
@@ -3050,7 +3084,7 @@ public partial class BattleScene : Node3D
             _relicTooltipPanel.Visible = false;
             return;
         }
-        var rel = GameApp.RogueCatalog.TryGetRelic(activeId);
+        var rel = FindBattleRelic(activeId);
         if (rel == null)
         {
             _relicTooltipPanel.Visible = false;
@@ -3068,11 +3102,12 @@ public partial class BattleScene : Node3D
         if (_relicChipNodes.TryGetValue(activeId, out var chip) && IsInstanceValid(chip))
             centerX = chip.GlobalPosition.X + chip.Size.X * 0.5f;
         float px = Mathf.Clamp(centerX - panelW * 0.5f, 20f, Math.Max(20f, vpSize.X - panelW - 20f));
-        _relicTooltipPanel.Position = new Vector2(px, 64f);
+        _relicTooltipPanel.Position = new Vector2(px, _replay == null ? 64f : 150f);
     }
 
     private void SyncPopupsWithState()
     {
+        if (_replay != null) return;
         var st = _session.State;
         if (st.Phase != GamePhase.Main || st.PendingChoice != null) _fusionOverlay.Visible = false;
         if (st.PendingChoice?.Seat == LocalSeat)
@@ -3270,6 +3305,12 @@ public partial class BattleScene : Node3D
         {
             bool wasHidden = !_gameOverOverlay.Visible;
             _gameOverOverlay.Visible = true;
+            _saveReplayButton.Visible = _replayRecorder?.IsComplete == true;
+            if (wasHidden && _replayRecorder is { IsComplete: false })
+            {
+                _saveReplayStatus.Text = "本局录像不可用";
+                _saveReplayStatus.Visible = true;
+            }
             if (_online != null)
             {
                 _gameOverPrimaryBtn.Text = "返回联机大厅";
@@ -3377,6 +3418,7 @@ public partial class BattleScene : Node3D
             if (_chooseOneOpen) { CancelChooseOne(); GetViewport().SetInputAsHandled(); return; }
             if (_fusionOverlay.Visible) { _fusionOverlay.Visible = false; return; }
             if (_graveyardOverlay.Visible) { _graveyardOverlay.Visible = false; return; }
+            if (_replay != null) { LeaveReplay(); GetViewport().SetInputAsHandled(); return; }
             if (_menuOverlay.Visible) { _menuOverlay.Visible = false; return; }
         }
 
@@ -3445,12 +3487,19 @@ public partial class BattleScene : Node3D
                 OpenGraveyardInspector(hit.EntityId);
                 return;
             }
-            if (hit is { Kind: PickTargetKind.ExtraDeckZone } && _animBusyTimer <= 0f)
+            if (_replay == null && hit is { Kind: PickTargetKind.ExtraDeckZone } && _animBusyTimer <= 0f)
             {
                 SoundManager.Play(this, SfxId.UiClick);
                 OpenFusionInspector();
                 return;
             }
+        }
+
+        if (_replay != null)
+        {
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } click)
+                TryOpenInspectAtScreen(click.Position);
+            return;
         }
 
         if (_animBusyTimer > 0f || OnlineInputBusy) return;
@@ -4295,7 +4344,7 @@ public partial class BattleScene : Node3D
 
                 case RelicTriggeredEvt rt:
                 {
-                    var rel = GameApp.RogueCatalog.TryGetRelic(rt.RelicId);
+                    var rel = FindBattleRelic(rt.RelicId);
                     string rName = rel?.Name ?? rt.RelicId;
                     AppendLog($"✦ 神器触发：【{rName}】！");
                     int heroEid = _session.State.Players[rt.Seat].HeroEntityId;
@@ -4889,6 +4938,7 @@ public partial class BattleScene : Node3D
         _gameOverTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _gameOverTitle.AddThemeFontSizeOverride("font_size", 28);
         _gameOverPrimaryBtn.Text = "返回联机大厅";
+        _saveReplayButton.Visible = _saveReplayStatus.Visible = false;
         _gameOverOverlay.Visible = true;
     }
 
@@ -5174,7 +5224,6 @@ public partial class BattleScene : Node3D
         "Demon" or "Fiend" => "恶魔",
         "Beast" => "野兽",
         "Undead" or "Zombie" => "亡灵",
-        "Dinosaur" => "恐龙",
         "Psychic" => "超能",
         "Aquatic" or "Aqua" => "水生",
         "Elemental" => "元素",

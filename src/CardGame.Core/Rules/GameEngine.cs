@@ -51,7 +51,7 @@ public sealed class GameEngine
     }
 
     public CardDef GetCardDef(string cardId) =>
-        cardId == RulesConfig.CoinCardId ? CoinDef : Db.Get(cardId);
+        cardId == RulesConfig.CoinCardId && !Db.TryGet(cardId, out _) ? CoinDef : Db.Get(cardId);
 
     // ======================== 对局初始化 ========================
 
@@ -367,6 +367,7 @@ public sealed class GameEngine
 
     public int GetMaxAttacks(GameState state, Entity e)
     {
+        if (state.ReplayStats is { } recorded) return recorded[e.Id - 1].MaxAttacks;
         int max = Math.Max(1, Math.Max(e.BaseMultiStrike, e.InheritedMultiStrike));
         if (HasKeyword(state, e, KeywordFlags.Windfury)) max = Math.Max(max, 2);
         for (int i = 0; i < e.Enchantments.Count; i++)
@@ -521,7 +522,7 @@ public sealed class GameEngine
 
     /// <summary>神器「千年眼」：对方的手牌和陷阱始终对拥有者展示。</summary>
     public bool CanSeeEnemyHiddenZones(GameState state, int viewerSeat) =>
-        HasRelic(state, viewerSeat, RelicEffectKind.MillenniumEye);
+        state.ReplayHiddenZones is { } recorded ? recorded[viewerSeat] : HasRelic(state, viewerSeat, RelicEffectKind.MillenniumEye);
 
     /// <summary>判断在当前神器状态下，打出指定手牌是否需要玩家手动点选目标（有「超载」时免选目标，自动对全体合法目标生效）。</summary>
     public bool NeedsManualTargetForCard(GameState state, int seat, Entity ent, int? chooseIndex = null)
@@ -556,6 +557,7 @@ public sealed class GameEngine
 
     public int GetAttack(GameState state, Entity e)
     {
+        if (state.ReplayStats is { } recorded) return recorded[e.Id - 1].Attack;
         int atk = e.BaseAtk;
         for (int i = 0; i < e.Enchantments.Count; i++) atk += e.Enchantments[i].AtkDelta;
         atk += GetEquipmentAttackBonus(state, e);
@@ -566,6 +568,7 @@ public sealed class GameEngine
 
     public int GetMaxHealth(GameState state, Entity e)
     {
+        if (state.ReplayStats is { } recorded) return recorded[e.Id - 1].MaxHealth;
         int hp = e.BaseHp;
         for (int i = 0; i < e.Enchantments.Count; i++) hp += e.Enchantments[i].HpDelta;
         hp += GetEquipmentHealthBonus(state, e);
@@ -629,10 +632,12 @@ public sealed class GameEngine
         return bonus;
     }
 
-    public int GetHealth(GameState state, Entity e) => GetMaxHealth(state, e) - e.Damage;
+    public int GetHealth(GameState state, Entity e) =>
+        state.ReplayStats is { } recorded ? recorded[e.Id - 1].Health : GetMaxHealth(state, e) - e.Damage;
 
     public bool HasKeyword(GameState state, Entity e, KeywordFlags flag)
     {
+        if (state.ReplayStats is { } recorded) return (recorded[e.Id - 1].Keywords & flag) != 0;
         if ((e.Keywords & flag) != 0) return true;
         for (int i = 0; i < e.Enchantments.Count; i++)
             if ((e.Enchantments[i].GrantedKeywords & flag) != 0) return true;
@@ -717,6 +722,7 @@ public sealed class GameEngine
 
     public int GetCost(GameState state, Entity cardEntity)
     {
+        if (state.ReplayStats is { } recorded) return recorded[cardEntity.Id - 1].Cost;
         var def = GetCardDef(cardEntity.CardId);
         int cost = cardEntity.BaseCost;
         cost -= def.CostPerHandCard * state.Players[cardEntity.OwnerSeat].Hand.Count;
@@ -933,6 +939,7 @@ public sealed class GameEngine
 
     public string? Validate(GameState state, GameCommand cmd)
     {
+        if (state.ReplayStats != null) return "录像回放中";
         if (state.Phase == GamePhase.GameOver) return "对局已结束";
         if (cmd.Seat < 0 || cmd.Seat >= state.Players.Length) return "无效座位";
         var p = state.Players[cmd.Seat];
@@ -994,7 +1001,16 @@ public sealed class GameEngine
         else
         {
             int cost = GetCost(state, ent);
-            if (p.Mana < cost) return "法力值不足";
+            if (def.Type == CardType.Minion && IsBloodPayment(state, p))
+            {
+                // 血之代偿：用生命支付，生命必须高于消耗（支付后仍需存活）
+                var heroEnt = state.GetEntity(p.HeroEntityId);
+                if (GetHealth(state, heroEnt) <= cost) return "生命值不足以支付召唤代价";
+            }
+            else if (p.Mana < cost)
+            {
+                return "法力值不足";
+            }
         }
 
         // 抉择索引检查
@@ -1109,6 +1125,20 @@ public sealed class GameEngine
         return null;
     }
 
+    /// <summary>血之代偿：己方法术区是否有「消耗生命而非法力召唤随从」的护符。</summary>
+    public bool IsBloodPayment(GameState state, PlayerState p)
+    {
+        for (int slot = 0; slot < p.SpellSlots.Length; slot++)
+        {
+            int sid = p.SpellSlots[slot];
+            if (sid == 0) continue;
+            var se = state.GetEntity(sid);
+            if (se.IsDestroyed) continue;
+            if (GetCardDef(se.CardId).BloodPayment) return true;
+        }
+        return false;
+    }
+
     private string? ValidateAttack(GameState state, PlayerState p, AttackCmd cmd)
     {
         var attacker = state.TryGetEntity(cmd.AttackerId);
@@ -1121,6 +1151,8 @@ public sealed class GameEngine
         if (attacker.IsFrozen) return "被冻结的角色不能攻击";
         if (attacker.IsDormant) return "休眠中的随从不能攻击";
         if (HasKeyword(state, attacker, KeywordFlags.CannotAttack)) return "该角色无法攻击";
+        if (!isHero && GetCardDef(attacker.CardId).CannotAttackWhileDamaged && attacker.Damage > 0)
+            return "该随从受伤时无法攻击";
         if (GetAttack(state, attacker) <= 0)
             return isHero ? "英雄没有可攻击的装备" : "攻击力为 0 不能攻击";
 
@@ -1443,7 +1475,7 @@ public sealed class GameEngine
     public List<GameCommand> GetLegalCommands(GameState state, int seat)
     {
         var list = new List<GameCommand>();
-        if (state.Phase == GamePhase.GameOver || seat < 0 || seat >= state.Players.Length) return list;
+        if (state.ReplayStats != null || state.Phase == GamePhase.GameOver || seat < 0 || seat >= state.Players.Length) return list;
         var p = state.Players[seat];
         if (!p.IsAlive) return list;
 
@@ -1962,7 +1994,20 @@ public sealed class GameEngine
         var def = GetCardDef(ent.CardId);
 
         int manaPaid = cmd.UseBurst ? def.Burst!.Value : GetCost(state, ent);
-        p.Mana -= manaPaid;
+        bool bloodPaid = !cmd.UseBurst && def.Type == CardType.Minion && IsBloodPayment(state, p);
+        if (bloodPaid)
+        {
+            // 血之代偿：消耗生命而非法力来召唤随从
+            var heroForCost = state.GetEntity(p.HeroEntityId);
+            heroForCost.Damage += manaPaid;
+            SyncSharedTeamHeroPool(state, heroForCost);
+            p.Metrics.DamageTaken += manaPaid;
+            events.Add(new DamagedEvt(heroForCost.Id, manaPaid, 0, manaPaid));
+        }
+        else
+        {
+            p.Mana -= manaPaid;
+        }
         ent.PaidBurst = cmd.UseBurst;
         if (def.Overload is > 0) p.OverloadNext += def.Overload.Value;
         events.Add(new ManaUpdatedEvt(p.Seat, p.Mana, p.MaxMana, p.OverloadLocked, p.OverloadNext));

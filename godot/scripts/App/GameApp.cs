@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using AnimeCardsGame.Visuals;
 using CardGame.Core.Data;
 using CardGame.Core.Model;
+using CardGame.Core.Replay;
 using CardGame.Core.Rogue;
 using CardGame.Core.Rules;
 using Godot;
@@ -70,6 +71,8 @@ public static class GameApp
 
     /// <summary>大厅切入战斗时移交已连接的会话和传输。</summary>
     public static OnlineBattleConnection? PendingOnlineBattle { get; set; }
+
+    public static ReplayDocument? PendingReplay { get; set; }
 
     public static bool HasActiveRogueRun =>
         ActiveRogueRun is { Phase: not (RunPhase.Victory or RunPhase.Defeat) };

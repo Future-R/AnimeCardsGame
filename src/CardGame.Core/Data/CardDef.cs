@@ -42,6 +42,14 @@ public sealed class CardDef
     public bool FreezeOnDamage { get; init; }
     /// <summary>只能被伤害消灭：效果消灭/牺牲等“消灭”会被忽略，只有生命值降到 0 才进入墓地（如千年龙）。</summary>
     public bool OnlyDiedByDamage { get; init; }
+    /// <summary>血之代偿：拥有者召唤随从时用生命支付而非法力（生命消耗 = 该牌法力消耗）。</summary>
+    public bool BloodPayment { get; init; }
+    /// <summary>受伤时无法攻击（如女看守 迦南）。</summary>
+    public bool CannotAttackWhileDamaged { get; init; }
+    /// <summary>拥有者的恢复牌与技能改为造成等量伤害（如堕天使护士 蕾菲库儿）。</summary>
+    public bool HealsBecomeDamage { get; init; }
+    /// <summary>拥有者将牌洗入牌库时数量 +1（如强能雷象）。</summary>
+    public bool ShuffleBonus { get; init; }
     public List<string> FusionMaterials { get; init; } = new();
     /// <summary>条件型融合素材规则（如「3个法力消耗7以上的青眼随从融合」）。</summary>
     public List<FusionMaterialRule> FusionRules { get; init; } = new();

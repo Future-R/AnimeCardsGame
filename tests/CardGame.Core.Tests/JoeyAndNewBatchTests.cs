@@ -242,7 +242,7 @@ public class JoeyAndNewBatchTests
         engine.Apply(state, new PlayCardCmd(0, deckSummonedSkull.Id, SlotIndex: 1));
         Assert.True(engine.HasKeyword(state, deckSummonedSkull, KeywordFlags.Stealth));
 
-        // 4. 狂野迅猛龙：4-3-3 恐龙 突袭，对手每比我方多 1 个随从减 1 费
+        // 4. 狂野迅猛龙：4-3-4 野兽 突袭，对手每比我方多 1 个随从减 1 费
         for (int s = 0; s < 5; s++) state.Players[0].MinionSlots[s] = 0;
         Give(engine, state, 1, "独眼巨人", Zone.Board, slot: 0);
         Give(engine, state, 1, "独眼巨人", Zone.Board, slot: 1);

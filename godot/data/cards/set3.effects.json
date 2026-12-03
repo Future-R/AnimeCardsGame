@@ -202,6 +202,117 @@
           ]
         }
       ]
+    },
+    {
+      "id": "S3-T06",
+      "name": "超进化药",
+      "set": "S3",
+      "type": "Spell",
+      "spellKind": "Normal",
+      "rarity": "Rare",
+      "cost": 3,
+      "tribes": [],
+      "keywords": [],
+      "fusionMaterials": [],
+      "fusionRules": [],
+      "text": "使一个随从获得四次进化。将一张「究极进化药」洗入牌库。",
+      "art": "res://assets/cards/S3-T06.webp",
+      "artSource": "http://www.ygotoken.com/images/webp/5909.webp",
+      "collectible": false,
+      "effects": [
+        {
+          "trigger": "OnPlaySpell",
+          "target": {
+            "who": "Chosen",
+            "side": "Any",
+            "kind": "Minion",
+            "excludeSelf": false
+          },
+          "actions": [
+            {
+              "op": "Evolve",
+              "target": {
+                "who": "Chosen",
+                "kind": "Minion"
+              },
+              "count": 4,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            },
+            {
+              "op": "ShuffleIntoDeck",
+              "cardName": "究极进化药",
+              "count": 1,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S3-T07",
+      "name": "究极进化药",
+      "set": "S3",
+      "type": "Spell",
+      "spellKind": "Normal",
+      "rarity": "Epic",
+      "cost": 4,
+      "tribes": [],
+      "keywords": [],
+      "fusionMaterials": [],
+      "fusionRules": [],
+      "text": "使一个随从获得八次进化。",
+      "art": "res://assets/cards/S3-T07.webp",
+      "artSource": "http://www.ygotoken.com/images/webp/6839.webp",
+      "collectible": false,
+      "effects": [
+        {
+          "trigger": "OnPlaySpell",
+          "target": {
+            "who": "Chosen",
+            "side": "Any",
+            "kind": "Minion",
+            "excludeSelf": false
+          },
+          "actions": [
+            {
+              "op": "Evolve",
+              "target": {
+                "who": "Chosen",
+                "kind": "Minion"
+              },
+              "count": 8,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S3-T08",
+      "name": "绵羊",
+      "set": "S3",
+      "type": "Minion",
+      "rarity": "Common",
+      "cost": 1,
+      "attack": 1,
+      "health": 1,
+      "tribes": [
+        "Beast"
+      ],
+      "keywords": [],
+      "fusionMaterials": [],
+      "fusionRules": [],
+      "text": "",
+      "art": "",
+      "artSource": "",
+      "collectible": false,
+      "effects": []
     }
   ],
   "机械降神": {
@@ -558,6 +669,341 @@
               "kind": "Character",
               "excludeSelf": false
             },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "大进化药": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Evolve",
+            "target": {
+              "who": "Chosen",
+              "kind": "Minion"
+            },
+            "count": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "ShuffleIntoDeck",
+            "cardName": "超进化药",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "血之代偿": {
+    "effects": [],
+    "bloodPayment": true
+  },
+  "女看守 迦南": {
+    "effects": [],
+    "cannotAttackWhileDamaged": true
+  },
+  "混沌法球": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "ChaosOrb",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "OnDiscard",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "ChaosOrb",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "真言术：盾": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Buff",
+            "target": {
+              "who": "Chosen",
+              "kind": "Minion"
+            },
+            "hp": 2,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "强效治疗药水": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Character",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Heal",
+            "amount": 12,
+            "target": {
+              "who": "Chosen",
+              "kind": "Character"
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "爆晶药水": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Destroy",
+            "target": {
+              "who": "Chosen",
+              "kind": "Minion"
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Script",
+            "name": "CrystalPotion",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "幻觉药水": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "IllusionPotion",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "龙息药水": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 6,
+            "target": {
+              "who": "All",
+              "side": "Any",
+              "kind": "Minion",
+              "excludeTribe": "Dragon"
+            },
+            "spell": true,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "血怒药水": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "name": "BloodFuryPotion",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "变形药水": {
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionPlayed",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "PolymorphPotion",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "堕天使护士 蕾菲库儿": {
+    "effects": [],
+    "healsBecomeDamage": true
+  },
+  "玛克扎尔的小鬼": {
+    "effects": [
+      {
+        "trigger": "OnFriendlyDiscard",
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "过期货物专卖商": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "ExpiredGoodsDiscard",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "ExpiredGoodsRecall",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "暗黑界的交易": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "zone": "Hand"
+            },
+            "then": "Discard",
+            "thenActions": [
+              {
+                "op": "Draw",
+                "count": 1,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ],
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "强能雷象": {
+    "effects": [],
+    "shuffleBonus": true
+  },
+  "大主教本尼迪塔斯": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "name": "Benedictus",
             "spell": false,
             "temporary": false,
             "keepEnchantments": false

@@ -608,6 +608,14 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             Add("Deathrattle", "亡语", "该牌从战场进入墓地时触发。", new Color("C084FC"));
         if (card.OnlyDiedByDamage || allText.Contains("只能被伤害消灭", StringComparison.Ordinal))
             Add("OnlyDiedByDamage", "只能被伤害消灭", "效果消灭、牺牲等“消灭”对它无效，只有生命值降到 0 才会进入墓地。", new Color("FCA5A5"));
+        if (card.CannotAttackWhileDamaged || allText.Contains("受伤时无法攻击", StringComparison.Ordinal))
+            Add("CannotAttackWhileDamaged", "受伤时无法攻击", "生命值不满时不能发起攻击，回满后才能攻击。", new Color("94A3B8"));
+        if (card.HealsBecomeDamage || allText.Contains("改为造成等量的伤害", StringComparison.Ordinal))
+            Add("HealsBecomeDamage", "治疗转为伤害", "你打出的恢复牌与英雄技能不再治疗，改为对原目标造成等量伤害。", new Color("F472B6"));
+        if (card.ShuffleBonus || allText.Contains("洗入牌库时，数量+1", StringComparison.Ordinal))
+            Add("ShuffleBonus", "洗入牌库 +1", "你把牌洗入牌库时，洗入的数量 +1。", new Color("38BDF8"));
+        if (card.BloodPayment || allText.Contains("消耗生命而非法力", StringComparison.Ordinal))
+            Add("BloodPayment", "生命代替法力", "你召唤随从时用生命支付而非法力，支付量等于该牌的法力消耗；生命不足则无法打出。", new Color("F87171"));
 
         if (HasKw(Keyword.Taunt) || allText.Contains("守护", StringComparison.Ordinal))
             Add("Taunt", "守护", "角色必须优先攻击具有守护的敌人。", StudioMaterials.PopYellow);

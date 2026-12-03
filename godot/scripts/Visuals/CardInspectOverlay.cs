@@ -519,9 +519,9 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         };
         AddChild(_backdrop);
 
-        _topCloseBtn = MainMenu.MakePopActionBtn("✕ 关闭", StudioMaterials.InkBlack, Colors.White, StudioMaterials.PopYellow, height: 50f, fontSize: 22);
+        _topCloseBtn = ToyUiKit.MakeKeycapButton("✕ 关闭", ToyBtnVariant.PopYellow, height: 48f, fontSize: 21);
         _topCloseBtn.AnchorLeft = 1f; _topCloseBtn.AnchorRight = 1f;
-        _topCloseBtn.OffsetLeft = -168f; _topCloseBtn.OffsetTop = 24f; _topCloseBtn.OffsetRight = -28f; _topCloseBtn.OffsetBottom = 74f;
+        _topCloseBtn.OffsetLeft = -168f; _topCloseBtn.OffsetTop = 24f; _topCloseBtn.OffsetRight = -28f; _topCloseBtn.OffsetBottom = 72f;
         _topCloseBtn.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); HideOverlay(); };
         _backdrop.AddChild(_topCloseBtn);
 
@@ -685,13 +685,14 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         };
         box.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
-            BgColor = new Color("141C2E"),
+            BgColor = new Color("161D2E"),
             BorderColor = accent,
-            BorderWidthLeft = 5, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 3,
+            BorderWidthLeft = 6, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 4,
             CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
             ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 10, ContentMarginBottom = 10,
-            ShadowColor = new Color(0f, 0f, 0f, 0.42f),
-            ShadowSize = 10,
+            ShadowColor = new Color(0f, 0f, 0f, 0.52f),
+            ShadowSize = 2,
+            ShadowOffset = new Vector2(0f, 4f),
         });
 
         var v = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };

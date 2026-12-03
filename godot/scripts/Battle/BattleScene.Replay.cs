@@ -39,8 +39,7 @@ public partial class BattleScene
 
     private void BuildReplaySaveAction(VBoxContainer panel)
     {
-        _saveReplayButton = MainMenu.MakePopActionBtn("保存录像", new Color("EFF4FC"),
-            StudioMaterials.InkBlack, StudioMaterials.TeamACyan, height: 54f, fontSize: 24);
+        _saveReplayButton = ToyUiKit.MakeKeycapButton("📼 保存录像", ToyBtnVariant.ElectricCyan, height: 48f, fontSize: 20);
         _saveReplayButton.Pressed += SaveBattleReplay;
         panel.AddChild(_saveReplayButton);
         _saveReplayStatus = new Label
@@ -49,7 +48,8 @@ public partial class BattleScene
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        _saveReplayStatus.AddThemeFontSizeOverride("font_size", 20);
+        _saveReplayStatus.AddThemeFontSizeOverride("font_size", 18);
+        _saveReplayStatus.AddThemeColorOverride("font_color", new Color("FF8FA3"));
         panel.AddChild(_saveReplayStatus);
     }
 
@@ -114,16 +114,16 @@ public partial class BattleScene
         {
             AnchorRight = 1f,
             OffsetLeft = safeX + 24f, OffsetRight = -safeX - 24f,
-            OffsetTop = 66f, OffsetBottom = 142f,
+            OffsetTop = 66f, OffsetBottom = 138f,
         };
-        panel.AddThemeStyleboxOverride("panel", MakePopBox(StudioMaterials.InkBlack, StudioMaterials.TeamACyan, pad: 10));
+        panel.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(ToyUiKit.HeaderInk, ToyUiKit.ElectricCyan, radius: 14, padX: 12, padY: 8, borderW: 3));
         hud.AddChild(panel);
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 12);
         panel.AddChild(row);
 
-        _replayPlayButton = MainMenu.MakePopActionBtn("播放", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 22);
-        _replayPlayButton.CustomMinimumSize = new Vector2(104f, _replayPlayButton.CustomMinimumSize.Y);
+        _replayPlayButton = ToyUiKit.MakeKeycapButton("▶ 播放", ToyBtnVariant.HazardLime, height: 44f, fontSize: 20);
+        _replayPlayButton.CustomMinimumSize = new Vector2(108f, _replayPlayButton.CustomMinimumSize.Y);
         _replayPlayButton.Disabled = _replay!.Document.Frames.Length < 2;
         _replayPlayButton.Pressed += () =>
         {
@@ -137,8 +137,8 @@ public partial class BattleScene
         };
         row.AddChild(_replayPlayButton);
 
-        _replayPrevious = AddControl("上一步", () => StepReplay(-1));
-        _replayNext = AddControl("下一步", () => StepReplay(1));
+        _replayPrevious = AddControl("◀ 上一步", () => StepReplay(-1));
+        _replayNext = AddControl("下一步 ▶", () => StepReplay(1));
 
         _replayTimeline = new HSlider
         {
@@ -156,18 +156,17 @@ public partial class BattleScene
         };
         row.AddChild(_replayTimeline);
 
-        _replayStatus = new Label { CustomMinimumSize = new Vector2(480f, 0f), ClipText = true };
-        _replayStatus.AddThemeColorOverride("font_color", Colors.White);
+        _replayStatus = new Label { CustomMinimumSize = new Vector2(460f, 0f), ClipText = true };
+        _replayStatus.AddThemeColorOverride("font_color", ToyUiKit.PopYellow);
         _replayStatus.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _replayStatus.AddThemeFontSizeOverride("font_size", 22);
+        _replayStatus.AddThemeFontSizeOverride("font_size", 20);
         row.AddChild(_replayStatus);
-        AddControl("返回", LeaveReplay);
+        AddControl("← 返回", LeaveReplay);
         RefreshReplayControls();
 
         Button AddControl(string text, Action onPressed)
         {
-            var button = MainMenu.MakePopActionBtn(text, new Color("EFF4FC"), StudioMaterials.InkBlack,
-                StudioMaterials.InkBlack, height: 46f, fontSize: 22);
+            var button = ToyUiKit.MakeKeycapButton(text, ToyBtnVariant.CreamNeutral, height: 44f, fontSize: 19);
             button.Pressed += onPressed;
             row.AddChild(button);
             return button;

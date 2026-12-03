@@ -43,29 +43,30 @@ public partial class ReplayBrowserScene : Control
 
     private void BuildUi()
     {
-        var background = new ColorRect { Color = StudioMaterials.StudioBackdrop, MouseFilter = MouseFilterEnum.Ignore };
-        background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(background);
-        AddChild(new ColorRect { Color = StudioMaterials.InkBlack, AnchorRight = 1f, OffsetBottom = 14f, MouseFilter = MouseFilterEnum.Ignore });
-        AddChild(new ColorRect { Color = StudioMaterials.PopYellow, AnchorRight = 1f, OffsetTop = 14f, OffsetBottom = 22f, MouseFilter = MouseFilterEnum.Ignore });
+        AddChild(ToyUiKit.CreateScreenChassis());
+
+        var topStripe = new ToyUiKit.HazardStripeBar(null, height: 14f);
+        topStripe.AnchorRight = 1f;
+        topStripe.OffsetBottom = 14f;
+        AddChild(topStripe);
 
         var center = new CenterContainer();
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(center);
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(1080, 640) };
-        panel.AddThemeStyleboxOverride("panel", PanelStyle(Colors.White, 26f));
-        center.AddChild(panel);
 
-        var layout = new VBoxContainer();
-        layout.AddThemeConstantOverride("separation", 16);
-        panel.AddChild(layout);
+        var (outer, body) = ToyUiKit.CreateHazardDockPanel(ToyUiKit.DockCoral, "对局录像磁带库", innerPadX: 22, innerPadY: 18);
+        outer.CustomMinimumSize = new Vector2(1100f, 650f);
+        center.AddChild(outer);
+
         var header = new HBoxContainer();
         header.AddThemeConstantOverride("separation", 12);
-        layout.AddChild(header);
-        var heading = MakeLabel("回放录像", 42);
+        body.AddChild(header);
+
+        var heading = ToyUiKit.MakeTitleLabel("🎬 本地对局回放录像", 30, Colors.White);
         heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(heading);
-        var open = MainMenu.MakePopActionBtn("打开文件", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 48f);
+
+        var open = ToyUiKit.MakeKeycapButton("📂 打开外部录像", ToyBtnVariant.PopYellow, height: 46f, fontSize: 19);
         open.Pressed += () =>
         {
             SoundManager.Play(this, SfxId.UiClick);
@@ -73,54 +74,71 @@ public partial class ReplayBrowserScene : Control
             _openDialog.PopupFileDialog();
         };
         header.AddChild(open);
-        var back = MainMenu.MakePopActionBtn("返回", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 48f);
+
+        var back = ToyUiKit.MakeKeycapButton("← 返回主菜单", ToyBtnVariant.DarkSlate, height: 46f, fontSize: 19);
         back.Pressed += Back;
         header.AddChild(back);
 
-        var body = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        body.AddThemeStyleboxOverride("panel", PanelStyle(new Color("F3F6FC"), 14f));
-        layout.AddChild(body);
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        body.AddChild(scroll);
-        _recordings = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _recordings.AddThemeConstantOverride("separation", 8);
-        scroll.AddChild(_recordings);
-        _empty = MakeLabel("暂无保存的录像", 27);
-        _empty.HorizontalAlignment = HorizontalAlignment.Center;
-        _empty.VerticalAlignment = VerticalAlignment.Center;
-        body.AddChild(_empty);
+        var (stagePanel, stageBody) = ToyUiKit.CreateCreamStagePanel(null, padX: 18, padY: 14, showHalftone: true);
+        stagePanel.SizeFlagsVertical = SizeFlags.ExpandFill;
+        body.AddChild(stagePanel);
 
-        _status = MakeLabel("", 24);
-        _status.CustomMinimumSize = new Vector2(0, 36);
-        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        layout.AddChild(_status);
+        var scroll = new ScrollContainer
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        stageBody.AddChild(scroll);
+
+        _recordings = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _recordings.AddThemeConstantOverride("separation", 10);
+        scroll.AddChild(_recordings);
+
+        _empty = ToyUiKit.MakeTitleLabel("暂无已保存的对局录像", 22, ToyUiKit.TextMutedOnCream, HorizontalAlignment.Center);
+        _empty.SizeFlagsVertical = SizeFlags.ExpandFill;
+        stageBody.AddChild(_empty);
+
+        _status = ToyUiKit.MakeBodyLabel("", 18, ToyUiKit.PopYellow);
+        _status.CustomMinimumSize = new Vector2(0, 28);
+        body.AddChild(_status);
     }
 
     private void ShowSavedReplays()
     {
         using var directory = DirAccess.Open(ReplayStorage.DirectoryPath);
-        if (directory == null) return;
+        if (directory == null)
+        {
+            _empty.Visible = true;
+            return;
+        }
 
         var replays = directory.GetFiles()
             .Where(fileName => fileName.EndsWith(ReplayStorage.Extension, StringComparison.OrdinalIgnoreCase))
             .Select(fileName => (FileName: fileName, Path: $"{ReplayStorage.DirectoryPath}/{fileName}"))
             .OrderByDescending(file => FileAccess.GetModifiedTime(file.Path))
             .ThenByDescending(file => file.FileName, StringComparer.Ordinal);
+
         foreach (var replay in replays)
         {
+            var card = new PanelContainer();
+            card.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(new Color("1C2334"), ToyUiKit.ComicInk, radius: 12, padX: 14, padY: 8, borderW: 3));
+            _recordings.AddChild(card);
+
             var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 10);
-            _recordings.AddChild(row);
-            var play = MainMenu.MakePopActionBtn(Path.GetFileNameWithoutExtension(replay.FileName),
-                Colors.White, StudioMaterials.InkBlack, StudioMaterials.TeamACyan, height: 58f);
-            play.Alignment = HorizontalAlignment.Left;
-            play.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-            play.TooltipText = replay.FileName;
-            play.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddThemeConstantOverride("separation", 12);
+            card.AddChild(row);
+
+            var nameLbl = ToyUiKit.MakeTitleLabel($"📼  {Path.GetFileNameWithoutExtension(replay.FileName)}", 19, Colors.White);
+            nameLbl.ClipText = true;
+            nameLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            nameLbl.TooltipText = replay.FileName;
+            row.AddChild(nameLbl);
+
+            var play = ToyUiKit.MakeKeycapButton("▶ 播放回放", ToyBtnVariant.HazardLime, height: 42f, fontSize: 18);
             play.Pressed += () => OpenReplay(replay.Path);
             row.AddChild(play);
 
-            var export = MainMenu.MakePopActionBtn("导出", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 58f);
+            var export = ToyUiKit.MakeKeycapButton("导出文件", ToyBtnVariant.ElectricCyan, height: 42f, fontSize: 18);
             export.Pressed += () =>
             {
                 SoundManager.Play(this, SfxId.UiClick);
@@ -145,7 +163,6 @@ public partial class ReplayBrowserScene : Control
             DeletingEnabled = false,
             Title = title,
         };
-        // Android SAF providers may assign several MIME types to the same custom extension.
         string mime = mode == FileDialog.FileModeEnum.OpenFile ? "*/*" : "application/octet-stream";
         dialog.AddFilter($"*{ReplayStorage.Extension}", "对局录像", mime);
         AddChild(dialog);
@@ -208,12 +225,12 @@ public partial class ReplayBrowserScene : Control
         }
         output.Flush();
         bool failed = output.GetError() != Error.Ok;
-        ShowStatus(failed ? "录像导出失败。" : "录像已导出。", failed);
+        ShowStatus(failed ? "录像导出失败。" : "✓ 录像已成功导出。", failed);
     }
 
     private void ShowStatus(string message, bool error = false)
     {
-        _status.AddThemeColorOverride("font_color", error ? new Color("982447") : StudioMaterials.InkBlack);
+        _status.AddThemeColorOverride("font_color", error ? new Color("FF8FA3") : ToyUiKit.HazardLime);
         _status.Text = message;
     }
 
@@ -222,21 +239,4 @@ public partial class ReplayBrowserScene : Control
         SoundManager.Play(this, SfxId.UiClick);
         GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
     }
-
-    private static Label MakeLabel(string text, int fontSize)
-    {
-        var label = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore };
-        label.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        label.AddThemeFontSizeOverride("font_size", fontSize);
-        label.AddThemeColorOverride("font_color", StudioMaterials.InkBlack);
-        return label;
-    }
-
-    private static StyleBoxFlat PanelStyle(Color color, float padding) => new()
-    {
-        BgColor = color, BorderColor = StudioMaterials.InkBlack,
-        BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 4,
-        CornerRadiusTopLeft = 18, CornerRadiusTopRight = 18, CornerRadiusBottomLeft = 18, CornerRadiusBottomRight = 18,
-        ContentMarginLeft = padding, ContentMarginRight = padding, ContentMarginTop = padding, ContentMarginBottom = padding,
-    };
 }

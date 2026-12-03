@@ -1409,15 +1409,15 @@ public partial class BattleScene : Node3D
         BuildMenuOverlay(hud);
         BuildGameOverOverlay(hud);
 
-        // 肉鸽战斗顶部神器展示栏（仅当玩家持有神器时显示，悬停/点击查看详细效果）
+        // 肉鸽战斗顶部潮玩钥匙扣神器挂件栏（仅当玩家持有神器时显示，悬停/点击查看详细效果）
         _relicBarPanel = new PanelContainer
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0f, AnchorBottom = 0f,
-            OffsetLeft = -460f, OffsetRight = 460f, OffsetTop = 10f, OffsetBottom = 56f,
+            OffsetLeft = -480f, OffsetRight = 480f, OffsetTop = 8f, OffsetBottom = 56f,
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Pass,
         };
-        _relicBarPanel.AddThemeStyleboxOverride("panel", MakePopBox(new Color(0.06f, 0.08f, 0.14f, 0.90f), StudioMaterials.PopYellow, pad: 8));
+        _relicBarPanel.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(new Color(0.06f, 0.08f, 0.14f, 0.92f), ToyUiKit.ComicInk, radius: 14, padX: 10, padY: 5, borderW: 3));
         hud.AddChild(_relicBarPanel);
 
         _relicBarRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -1432,7 +1432,7 @@ public partial class BattleScene : Node3D
             MouseFilter = Control.MouseFilterEnum.Ignore,
             CustomMinimumSize = new Vector2(320f, 0f),
         };
-        _relicTooltipPanel.AddThemeStyleboxOverride("panel", MakePopBox(new Color("0D1322"), StudioMaterials.PopYellow, pad: 14));
+        _relicTooltipPanel.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(new Color("121826"), ToyUiKit.PopYellow, radius: 14, padX: 14, padY: 12, borderW: 3));
         hud.AddChild(_relicTooltipPanel);
 
         var rTipBox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -1461,40 +1461,29 @@ public partial class BattleScene : Node3D
 
     private void BuildFusionOverlay(CanvasLayer hud)
     {
-        _fusionOverlay = new ColorRect { Color = new Color(0.05f, 0.07f, 0.12f, 0.86f), AnchorRight = 1f, AnchorBottom = 1f, Visible = false };
+        _fusionOverlay = new ColorRect { Color = new Color(0.04f, 0.06f, 0.11f, 0.88f), AnchorRight = 1f, AnchorBottom = 1f, Visible = false };
         hud.AddChild(_fusionOverlay);
-        var panel = new PanelContainer
-        {
-            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -690f, OffsetRight = 690f, OffsetTop = -460f, OffsetBottom = 460f,
-        };
-        panel.AddThemeStyleboxOverride("panel", MakePopBox(StudioMaterials.InkBlack, StudioMaterials.TeamACyan, pad: 20));
-        _fusionOverlay.AddChild(panel);
-        var col = new VBoxContainer();
-        col.AddThemeConstantOverride("separation", 10);
-        panel.AddChild(col);
 
-        var header = new HBoxContainer();
-        col.AddChild(header);
-        _fusionTitle = new Label { Text = "额外卡组", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
-        _fusionTitle.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _fusionTitle.AddThemeFontSizeOverride("font_size", 28);
-        _fusionTitle.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
-        header.AddChild(_fusionTitle);
-        var close = MainMenu.MakePopActionBtn("关闭", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 48f, fontSize: 23);
-        close.Pressed += () => { _fusionOverlay.Visible = false; SoundManager.Play(this, SfxId.UiClick); };
-        header.AddChild(close);
+        var (_, col, _) = ToyUiKit.CreateModalWindow(
+            _fusionOverlay,
+            "额外卡组 · 融合召唤舱",
+            new Vector2(710f, 468f),
+            shellAccent: ToyUiKit.DockCyan,
+            creamBody: false,
+            onClose: () => { _fusionOverlay.Visible = false; SoundManager.Play(this, SfxId.UiClick); });
 
-        var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0f, 220f) };
+        _fusionTitle = ToyUiKit.MakeTitleLabel("额外卡组", 20, ToyUiKit.PopYellow);
+        col.AddChild(_fusionTitle);
+
+        var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0f, 210f) };
         col.AddChild(scroll);
         _fusionCardsGrid = new GridContainer { Columns = 5, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _fusionCardsGrid.AddThemeConstantOverride("h_separation", 12);
         _fusionCardsGrid.AddThemeConstantOverride("v_separation", 12);
         scroll.AddChild(_fusionCardsGrid);
 
-        // 点击即显的深色带底板卡牌效果详情框（无需等待鼠标悬停）
-        var detailBox = new PanelContainer { CustomMinimumSize = new Vector2(0f, 96f) };
-        detailBox.AddThemeStyleboxOverride("panel", MakePopBox(new Color("192338"), StudioMaterials.PopYellow, pad: 12));
+        var detailBox = new PanelContainer { CustomMinimumSize = new Vector2(0f, 92f) };
+        detailBox.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(new Color("141C2E"), ToyUiKit.PopYellow, radius: 12, padX: 12, padY: 10, borderW: 2));
         col.AddChild(detailBox);
 
         var detailCol = new VBoxContainer();
@@ -1503,19 +1492,19 @@ public partial class BattleScene : Node3D
 
         _fusionDetailTitle = new Label();
         _fusionDetailTitle.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _fusionDetailTitle.AddThemeFontSizeOverride("font_size", 23);
-        _fusionDetailTitle.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
+        _fusionDetailTitle.AddThemeFontSizeOverride("font_size", 22);
+        _fusionDetailTitle.AddThemeColorOverride("font_color", ToyUiKit.PopYellow);
         detailCol.AddChild(_fusionDetailTitle);
 
         _fusionDetailBody = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _fusionDetailBody.AddThemeFontSizeOverride("font_size", 20);
+        _fusionDetailBody.AddThemeFontSizeOverride("font_size", 19);
         _fusionDetailBody.AddThemeColorOverride("font_color", Colors.White);
         detailCol.AddChild(_fusionDetailBody);
 
         _fusionMaterialsHint = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         _fusionMaterialsHint.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _fusionMaterialsHint.AddThemeFontSizeOverride("font_size", 20);
-        _fusionMaterialsHint.AddThemeColorOverride("font_color", StudioMaterials.TeamACyan);
+        _fusionMaterialsHint.AddThemeFontSizeOverride("font_size", 19);
+        _fusionMaterialsHint.AddThemeColorOverride("font_color", ToyUiKit.ElectricCyan);
         col.AddChild(_fusionMaterialsHint);
 
         _fusionMaterialsRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -1528,7 +1517,7 @@ public partial class BattleScene : Node3D
         _fusionTargetsGrid.AddThemeConstantOverride("h_separation", 10);
         _fusionTargetsGrid.AddThemeConstantOverride("v_separation", 6);
         col.AddChild(_fusionTargetsGrid);
-        _fusionSummonBtn = MainMenu.MakePopActionBtn("融合召唤", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 54f, fontSize: 25);
+        _fusionSummonBtn = ToyUiKit.MakeKeycapButton("⚡ 融合召唤", ToyBtnVariant.HazardLime, height: 52f, fontSize: 23);
         _fusionSummonBtn.Pressed += () =>
         {
             var cmd = GetSelectedFusionCommand();
@@ -1838,50 +1827,52 @@ public partial class BattleScene : Node3D
 
     private void BuildGraveyardOverlay(CanvasLayer hud)
     {
-        _graveyardOverlay = new ColorRect { Color = new Color(0.05f, 0.07f, 0.12f, 0.82f), AnchorRight = 1f, AnchorBottom = 1f, Visible = false };
+        _graveyardOverlay = new ColorRect { Color = new Color(0.04f, 0.06f, 0.11f, 0.86f), AnchorRight = 1f, AnchorBottom = 1f, Visible = false };
         hud.AddChild(_graveyardOverlay);
 
-        var panel = new PanelContainer
-        {
-            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -660f, OffsetRight = 660f, OffsetTop = -390f, OffsetBottom = 390f,
-        };
-        panel.AddThemeStyleboxOverride("panel", MakePopBox(Colors.White, StudioMaterials.InkBlack, pad: 24));
-        _graveyardOverlay.AddChild(panel);
-
-        var vbox = new VBoxContainer();
-        vbox.AddThemeConstantOverride("separation", 14);
-        panel.AddChild(vbox);
+        var (_, vbox, _) = ToyUiKit.CreateModalWindow(
+            _graveyardOverlay,
+            "双方墓地检视台",
+            new Vector2(780f, 468f),
+            shellAccent: ToyUiKit.DockCoral,
+            creamBody: true,
+            onClose: () => { SoundManager.Play(this, SfxId.UiClick); _graveyardOverlay.Visible = false; });
 
         var header = new HBoxContainer();
-        header.AddThemeConstantOverride("separation", 14);
+        header.AddThemeConstantOverride("separation", 12);
         vbox.AddChild(header);
 
-        _myGraveTabBtn = MainMenu.MakePopActionBtn("我方墓地", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 23);
+        _myGraveTabBtn = ToyUiKit.MakeFilterPill("我方墓地", active: true, height: 44f, fontSize: 20, activeColor: ToyUiKit.PopYellow);
         _myGraveTabBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _myGraveTabBtn.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); OpenGraveyardInspector(0); };
         header.AddChild(_myGraveTabBtn);
 
-        _oppGraveTabBtn = MainMenu.MakePopActionBtn("敌方墓地", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 23);
+        _oppGraveTabBtn = ToyUiKit.MakeFilterPill("敌方墓地", active: false, height: 44f, fontSize: 20, activeColor: ToyUiKit.DockCoral);
         _oppGraveTabBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _oppGraveTabBtn.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); OpenGraveyardInspector(1); };
         header.AddChild(_oppGraveTabBtn);
 
-        var closeBtn = MainMenu.MakePopActionBtn("关闭", StudioMaterials.InkBlack, Colors.White, StudioMaterials.InkBlack, height: 50f, fontSize: 23);
-        closeBtn.CustomMinimumSize = new Vector2(140f, 50f);
-        closeBtn.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); _graveyardOverlay.Visible = false; };
-        header.AddChild(closeBtn);
-
-        var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        var scroll = new ScrollContainer
+        {
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
         vbox.AddChild(scroll);
 
-        _graveGrid = new GridContainer { Columns = 5, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var centerHost = new HBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            Alignment = BoxContainer.AlignmentMode.Center,
+        };
+        scroll.AddChild(centerHost);
+
+        _graveGrid = new GridContainer { Columns = 5 };
         _graveGrid.AddThemeConstantOverride("h_separation", 14);
         _graveGrid.AddThemeConstantOverride("v_separation", 14);
-        scroll.AddChild(_graveGrid);
+        centerHost.AddChild(_graveGrid);
 
-        var detailBox = new PanelContainer { CustomMinimumSize = new Vector2(0f, 70f) };
-        detailBox.AddThemeStyleboxOverride("panel", MakePopBox(StudioMaterials.InkBlack, new Color("9B59FF"), pad: 12));
+        var detailBox = new PanelContainer { CustomMinimumSize = new Vector2(0f, 54f) };
+        detailBox.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(ToyUiKit.ComicInk, ToyUiKit.ComicInk, radius: 12, padX: 14, padY: 8, borderW: 2));
         vbox.AddChild(detailBox);
 
         _graveDetailLabel = new Label
@@ -1890,7 +1881,7 @@ public partial class BattleScene : Node3D
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _graveDetailLabel.AddThemeFontSizeOverride("font_size", 22);
+        _graveDetailLabel.AddThemeFontSizeOverride("font_size", 18);
         _graveDetailLabel.AddThemeColorOverride("font_color", Colors.White);
         detailBox.AddChild(_graveDetailLabel);
     }
@@ -1933,19 +1924,19 @@ public partial class BattleScene : Node3D
 
     private static void ApplyGraveTabStyle(Button btn, bool active)
     {
-        Color bg = active ? StudioMaterials.PopYellow : new Color("E8EEF8");
-        Color fg = active ? StudioMaterials.InkBlack : new Color("475569");
-        Color border = active ? StudioMaterials.InkBlack : new Color("94A3B8");
+        Color bg = active ? ToyUiKit.PopYellow : new Color("22293A");
+        Color fg = active ? ToyUiKit.ComicInk : new Color("E2E8F0");
+        Color border = active ? ToyUiKit.ComicInk : new Color("475569");
         var normal = new StyleBoxFlat
         {
             BgColor = bg,
             BorderColor = border,
             BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = active ? 5 : 3,
-            CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
-            ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 8, ContentMarginBottom = 8,
+            CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, CornerRadiusBottomLeft = 12, CornerRadiusBottomRight = 12,
+            ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 6, ContentMarginBottom = 6,
         };
         var hover = (StyleBoxFlat)normal.Duplicate();
-        hover.BgColor = bg.Lightened(0.05f);
+        hover.BgColor = bg.Lightened(0.06f);
         btn.AddThemeStyleboxOverride("normal", normal);
         btn.AddThemeStyleboxOverride("hover", hover);
         btn.AddThemeStyleboxOverride("pressed", normal);
@@ -1958,10 +1949,10 @@ public partial class BattleScene : Node3D
     {
         var tile = new StyledCard2D(card, Card2DPreset.CollectionTile, overrideAtk: curAtk, overrideHp: curMaxHp)
         {
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(262f, 396f),
         };
         tile.MouseEntered += () => UpdateGraveDetailText(card, curAtk, curMaxHp);
-        _inspectOverlay.BindCardControl(tile, () => card, onShortClick: () => UpdateGraveDetailText(card, curAtk, curMaxHp));
+        _inspectOverlay.BindCardControl(tile, () => card, onShortClick: () => _inspectOverlay.ShowCard(card));
         return tile;
     }
 
@@ -2194,32 +2185,22 @@ public partial class BattleScene : Node3D
 
     private void BuildMenuOverlay(CanvasLayer hud)
     {
-        _menuOverlay = new ColorRect { Color = new Color(0.05f, 0.07f, 0.12f, 0.72f), AnchorRight = 1f, AnchorBottom = 1f, Visible = false };
+        _menuOverlay = new ColorRect { Color = new Color(0.04f, 0.06f, 0.11f, 0.80f), AnchorRight = 1f, AnchorBottom = 1f, Visible = false };
         hud.AddChild(_menuOverlay);
 
-        var panel = new PanelContainer
-        {
-            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -410f, OffsetRight = 410f, OffsetTop = -390f, OffsetBottom = 390f,
-        };
-        panel.AddThemeStyleboxOverride("panel", MakePopBox(Colors.White, StudioMaterials.InkBlack, pad: 24));
-        _menuOverlay.AddChild(panel);
-
-        var vbox = new VBoxContainer();
-        vbox.AddThemeConstantOverride("separation", 10);
-        panel.AddChild(vbox);
-
-        var head = new Label { Text = "对局菜单 · 画面与系统设置", HorizontalAlignment = HorizontalAlignment.Center };
-        head.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        head.AddThemeFontSizeOverride("font_size", 28);
-        head.AddThemeColorOverride("font_color", StudioMaterials.InkBlack);
-        vbox.AddChild(head);
+        var (outer, vbox, _) = ToyUiKit.CreateModalWindow(
+            _menuOverlay,
+            "⚙ 对局菜单 · 画面与系统设置",
+            new Vector2(430f, 405f),
+            shellAccent: ToyUiKit.DockCyan,
+            creamBody: false,
+            onClose: () => { SoundManager.Play(this, SfxId.UiClick); _menuOverlay.Visible = false; });
 
         var rowSettings = new HBoxContainer();
         rowSettings.AddThemeConstantOverride("separation", 10);
         vbox.AddChild(rowSettings);
 
-        _qualityMenuBtn = MainMenu.MakePopActionBtn("画质：高", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 44f, fontSize: 19);
+        _qualityMenuBtn = ToyUiKit.MakeKeycapButton("画质：高", ToyBtnVariant.CreamNeutral, height: 42f, fontSize: 18);
         _qualityMenuBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _qualityMenuBtn.Pressed += () =>
         {
@@ -2228,7 +2209,7 @@ public partial class BattleScene : Node3D
         };
         rowSettings.AddChild(_qualityMenuBtn);
 
-        _speedMenuBtn = MainMenu.MakePopActionBtn("动效：1x", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 44f, fontSize: 19);
+        _speedMenuBtn = ToyUiKit.MakeKeycapButton("动效：1x", ToyBtnVariant.CreamNeutral, height: 42f, fontSize: 18);
         _speedMenuBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _speedMenuBtn.Pressed += () =>
         {
@@ -2239,7 +2220,7 @@ public partial class BattleScene : Node3D
         };
         rowSettings.AddChild(_speedMenuBtn);
 
-        _sfxMenuBtn = MainMenu.MakePopActionBtn("音效：开", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 44f, fontSize: 19);
+        _sfxMenuBtn = ToyUiKit.MakeKeycapButton("音效：开", ToyBtnVariant.CreamNeutral, height: 42f, fontSize: 18);
         _sfxMenuBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _sfxMenuBtn.Pressed += () =>
         {
@@ -2254,7 +2235,7 @@ public partial class BattleScene : Node3D
         rowRender.AddThemeConstantOverride("separation", 10);
         vbox.AddChild(rowRender);
 
-        _msaaMenuBtn = MainMenu.MakePopActionBtn("抗锯齿：MSAA 4x", new Color("E0F2FE"), StudioMaterials.InkBlack, StudioMaterials.PopBlue, height: 44f, fontSize: 19);
+        _msaaMenuBtn = ToyUiKit.MakeKeycapButton("抗锯齿：MSAA 4x", ToyBtnVariant.ElectricCyan, height: 42f, fontSize: 18);
         _msaaMenuBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _msaaMenuBtn.Pressed += () =>
         {
@@ -2263,7 +2244,7 @@ public partial class BattleScene : Node3D
         };
         rowRender.AddChild(_msaaMenuBtn);
 
-        _anisoMenuBtn = MainMenu.MakePopActionBtn("各向异性：16x", new Color("E0F2FE"), StudioMaterials.InkBlack, StudioMaterials.PopBlue, height: 44f, fontSize: 19);
+        _anisoMenuBtn = ToyUiKit.MakeKeycapButton("各向异性：16x", ToyBtnVariant.ElectricCyan, height: 42f, fontSize: 18);
         _anisoMenuBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _anisoMenuBtn.Pressed += () =>
         {
@@ -2272,7 +2253,7 @@ public partial class BattleScene : Node3D
         };
         rowRender.AddChild(_anisoMenuBtn);
 
-        _visualModeMenuBtn = MainMenu.MakePopActionBtn("卡牌材质：二次元保色（点击切换实时对比）", new Color("FEF9C3"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 20);
+        _visualModeMenuBtn = ToyUiKit.MakeKeycapButton("卡牌材质：二次元保色", ToyBtnVariant.PopYellow, height: 44f, fontSize: 19);
         _visualModeMenuBtn.Pressed += () =>
         {
             GameApp.Save.VisualMode = GameApp.Save.VisualMode == CardVisualMode.AnimeStudio
@@ -2284,7 +2265,7 @@ public partial class BattleScene : Node3D
 
         RefreshMenuSettingLabels();
 
-        var graveMenuBtn = MainMenu.MakePopActionBtn("查看双方墓地", new Color("F3EEFF"), StudioMaterials.InkBlack, new Color("7C3AED"), height: 46f, fontSize: 21);
+        var graveMenuBtn = ToyUiKit.MakeKeycapButton("🪦 查看双方墓地", ToyBtnVariant.DarkSlate, height: 44f, fontSize: 19, customBorder: new Color("A855F7"));
         graveMenuBtn.Pressed += () =>
         {
             SoundManager.Play(this, SfxId.UiClick);
@@ -2293,12 +2274,22 @@ public partial class BattleScene : Node3D
         };
         vbox.AddChild(graveMenuBtn);
 
-        _logScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0f, 200f), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        vbox.AddChild(_logScroll);
+        var logBay = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0f, 170f) };
+        logBay.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(new Color("121723"), new Color("334155"), radius: 12, padX: 12, padY: 8, borderW: 2));
+        vbox.AddChild(logBay);
+
+        _logScroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        logBay.AddChild(_logScroll);
         _logListBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _logListBox.AddThemeConstantOverride("separation", 4);
         _logScroll.AddChild(_logListBox);
 
-        _concedeBtn = MainMenu.MakePopActionBtn("投降", StudioMaterials.PopRed, Colors.White, StudioMaterials.InkBlack, height: 50f, fontSize: 23);
+        var bottomBtns = new HBoxContainer();
+        bottomBtns.AddThemeConstantOverride("separation", 10);
+        vbox.AddChild(bottomBtns);
+
+        _concedeBtn = ToyUiKit.MakeKeycapButton("🏳 投降", ToyBtnVariant.CoralDanger, height: 46f, fontSize: 20);
+        _concedeBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _concedeBtn.Pressed += () =>
         {
             SoundManager.Play(this, SfxId.UiClick);
@@ -2311,9 +2302,10 @@ public partial class BattleScene : Node3D
             _menuOverlay.Visible = false;
             SubmitCommand(new ConcedeCmd(LocalSeat));
         };
-        vbox.AddChild(_concedeBtn);
+        bottomBtns.AddChild(_concedeBtn);
 
-        _quitBtn = MainMenu.MakePopActionBtn("退出至主菜单", StudioMaterials.InkBlack, Colors.White, StudioMaterials.InkBlack, height: 50f, fontSize: 22);
+        _quitBtn = ToyUiKit.MakeKeycapButton("退出对局", ToyBtnVariant.DarkSlate, height: 46f, fontSize: 20);
+        _quitBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _quitBtn.Pressed += () =>
         {
             SoundManager.Play(this, SfxId.UiClick);
@@ -2325,11 +2317,12 @@ public partial class BattleScene : Node3D
             }
             GetTree().ChangeSceneToFile(_online == null ? "res://scenes/Main.tscn" : "res://scenes/Lobby.tscn");
         };
-        vbox.AddChild(_quitBtn);
+        bottomBtns.AddChild(_quitBtn);
 
-        var closeBtn = MainMenu.MakePopActionBtn("继续对局", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 50f, fontSize: 23);
+        var closeBtn = ToyUiKit.MakeKeycapButton("▶ 继续对局", ToyBtnVariant.HazardLime, height: 46f, fontSize: 20);
+        closeBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         closeBtn.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); _menuOverlay.Visible = false; };
-        vbox.AddChild(closeBtn);
+        bottomBtns.AddChild(closeBtn);
     }
 
     private void RefreshMenuSettingLabels()
@@ -2357,27 +2350,25 @@ public partial class BattleScene : Node3D
 
     private void BuildGameOverOverlay(CanvasLayer hud)
     {
-        _gameOverOverlay = new ColorRect { Color = new Color(0.05f, 0.07f, 0.12f, 0.82f), AnchorRight = 1f, AnchorBottom = 1f, Visible = false };
+        _gameOverOverlay = new ColorRect { Color = new Color(0.04f, 0.06f, 0.11f, 0.84f), AnchorRight = 1f, AnchorBottom = 1f, Visible = false };
         hud.AddChild(_gameOverOverlay);
 
-        var box = new PanelContainer
-        {
-            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -280f, OffsetRight = 280f, OffsetTop = -210f, OffsetBottom = 210f,
-        };
-        box.AddThemeStyleboxOverride("panel", MakePopBox(StudioMaterials.InkBlack, StudioMaterials.PopYellow, pad: 32));
-        _gameOverOverlay.AddChild(box);
+        var (outer, vbox) = ToyUiKit.CreateHazardDockPanel(ToyUiKit.DockCoral, "决斗终局结算", innerPadX: 28, innerPadY: 22);
+        outer.AnchorLeft = 0.5f; outer.AnchorRight = 0.5f;
+        outer.AnchorTop = 0.5f; outer.AnchorBottom = 0.5f;
+        outer.OffsetLeft = -290f; outer.OffsetRight = 290f;
+        outer.OffsetTop = -230f; outer.OffsetBottom = 230f;
+        _gameOverOverlay.AddChild(outer);
 
-        var vbox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        vbox.AddThemeConstantOverride("separation", 20);
-        box.AddChild(vbox);
+        vbox.Alignment = BoxContainer.AlignmentMode.Center;
+        vbox.AddThemeConstantOverride("separation", 16);
 
         _gameOverTitle = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         _gameOverTitle.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _gameOverTitle.AddThemeFontSizeOverride("font_size", 46);
+        _gameOverTitle.AddThemeFontSizeOverride("font_size", 44);
         vbox.AddChild(_gameOverTitle);
 
-        _gameOverPrimaryBtn = MainMenu.MakePopActionBtn("再来一局", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 60f, fontSize: 26);
+        _gameOverPrimaryBtn = ToyUiKit.MakeKeycapButton("再来一局", ToyBtnVariant.HazardLime, height: 58f, fontSize: 24);
         _gameOverPrimaryBtn.Pressed += () =>
         {
             SoundManager.Play(this, SfxId.UiClick);
@@ -2397,7 +2388,7 @@ public partial class BattleScene : Node3D
         };
         vbox.AddChild(_gameOverPrimaryBtn);
 
-        _gameOverHomeBtn = MainMenu.MakePopActionBtn("返回主菜单", Colors.White, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 54f, fontSize: 24);
+        _gameOverHomeBtn = ToyUiKit.MakeKeycapButton("返回主菜单", ToyBtnVariant.CreamNeutral, height: 50f, fontSize: 21);
         _gameOverHomeBtn.Pressed += () =>
         {
             SoundManager.Play(this, SfxId.UiClick);
@@ -3011,39 +3002,8 @@ public partial class BattleScene : Node3D
         {
             var rel = FindBattleRelic(rid);
             if (rel == null) continue;
-            var chip = new Button
-            {
-                Text = rel.Name,
-                FocusMode = Control.FocusModeEnum.None,
-                CustomMinimumSize = new Vector2(0f, 34f),
-                ExpandIcon = true,
-            };
-            var chipIcon = AcrylicActors.LoadCardArt(rel.Icon);
-            if (chipIcon != null)
-            {
-                chip.Icon = chipIcon;
-                chip.AddThemeConstantOverride("icon_max_width", 20);
-            }
-            else
-            {
-                chip.Text = $"✦ {rel.Name}";
-            }
-            chip.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-            chip.AddThemeFontSizeOverride("font_size", 15);
-            chip.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
-            var stNorm = new StyleBoxFlat
-            {
-                BgColor = new Color("1D1A38"),
-                BorderColor = StudioMaterials.PopYellow,
-                BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
-                CornerRadiusTopLeft = 9, CornerRadiusTopRight = 9, CornerRadiusBottomLeft = 9, CornerRadiusBottomRight = 9,
-                ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 3, ContentMarginBottom = 3,
-            };
-            chip.AddThemeStyleboxOverride("normal", stNorm);
-            chip.AddThemeStyleboxOverride("hover", stNorm);
-            chip.AddThemeStyleboxOverride("pressed", stNorm);
+            var chip = ToyUiKit.CreateRelicKeychainChip(rel.Name, rel.Icon);
 
-            RelicDef captured = rel;
             string capId = rid;
             chip.MouseEntered += () =>
             {
@@ -3366,7 +3326,7 @@ public partial class BattleScene : Node3D
         var holder = new Button
         {
             Flat = true,
-            CustomMinimumSize = new Vector2(244f, 368f),
+            CustomMinimumSize = new Vector2(262f, 398f),
             FocusMode = Control.FocusModeEnum.None,
         };
         var emptyStyle = new StyleBoxEmpty();
@@ -4869,8 +4829,8 @@ public partial class BattleScene : Node3D
     {
         _battleLogs.Add(line);
         var lbl = new Label { Text = line, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        lbl.AddThemeFontSizeOverride("font_size", 20);
-        lbl.AddThemeColorOverride("font_color", StudioMaterials.InkBlack);
+        lbl.AddThemeFontSizeOverride("font_size", 18);
+        lbl.AddThemeColorOverride("font_color", new Color("E2E8F0"));
         _logListBox.AddChild(lbl);
     }
 

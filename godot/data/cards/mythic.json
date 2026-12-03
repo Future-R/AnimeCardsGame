@@ -336,8 +336,8 @@
     "fusionMaterials": [],
     "fusionRules": [],
     "text": "获得3个空的法力水晶。",
-    "art": "",
-    "artSource": "",
+    "art": "res://assets/cards/MY-012.webp",
+    "artSource": "黑莲花.jpg",
     "collectible": true,
     "effects": [
       {

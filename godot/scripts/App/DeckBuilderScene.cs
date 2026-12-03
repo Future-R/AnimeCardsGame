@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using AnimeCardsGame.Battle;
 using AnimeCardsGame.Visuals;
 using CardGame.Core.Data;
 using Godot;
@@ -9,33 +8,15 @@ using Godot;
 namespace AnimeCardsGame.App;
 
 /// <summary>
-/// 波普风格收藏与卡组编辑器（1:1 纯净方图、卡图外镶嵌式彩色稀有度宝石与种族标签、顶部多维搜索、长按弹出二级卡牌检视遮罩）。
+/// 常规收藏与卡组工作台场景（直接复用 ToyDeckWorkbench：暖米白 4 列展台 + 1:1 正方形卡图 + 3 行效果直读 + 珊瑚斜纹机能侧柜）。
 /// </summary>
 public partial class DeckBuilderScene : Control
 {
     private DeckDefinition _working = null!;
-    private string _activeFilter = "ALL";
-    private string _searchQuery = "";
-    private bool _editingExtra;
     private readonly RulesConfig _rules = new();
-
-    private GridContainer _cardGrid = null!;
-    private VBoxContainer _deckListBox = null!;
-    private LineEdit _searchInput = null!;
-    private Button _clearSearchBtn = null!;
-    private Button _heroBtn = null!;
-    private Button _deckSlotBtn = null!;
-    private Button _mainDeckTab = null!;
-    private Button _extraDeckTab = null!;
-    private ManaCurveChart2D _manaCurve = null!;
-    private Label _statusToast = null!;
-    private Label _detailTitle = null!;
-    private Label _detailText = null!;
     private CardInspectOverlay _inspectOverlay = null!;
-    private ScrollContainer? _collectionScroll;
-    private ScrollContainer? _deckScroll;
+    private ToyDeckWorkbench _workbench = null!;
 
-    private readonly List<(string Key, Button Btn)> _filterBtns = new();
     private string? _capturePath;
     private int _captureFrames = -1;
 
@@ -43,18 +24,29 @@ public partial class DeckBuilderScene : Control
     {
         LoadWorkingDeck(GameApp.EditingDeckIndex);
         string? capMode = System.Environment.GetEnvironmentVariable("DECK_CAPTURE_MODE");
+
+        _inspectOverlay = new CardInspectOverlay();
+        AddChild(_inspectOverlay);
+
+        _workbench = new ToyDeckWorkbench(_inspectOverlay, showMythicFilter: false, showOwnedDockTag: false);
+        AddChild(_workbench);
+
         if (capMode == "extra")
         {
-            _working.ExtraCardIds = GameApp.Db.All.Where(c => c.IsFusion).SelectMany(c => Enumerable.Repeat(c.Id, 2)).Take(_rules.ExtraDeckSize).ToList();
-            _editingExtra = true;
-            _activeFilter = "Fusion";
+            _working.ExtraCardIds = GameApp.Db.All
+                .Where(c => c.IsFusion)
+                .SelectMany(c => Enumerable.Repeat(c.Id, 2))
+                .Take(_rules.ExtraDeckSize)
+                .ToList();
+            _workbench.SetInitialState(extraTab: true, typeFilter: "Fusion");
         }
-        BuildUi();
-        RefreshAll();
+
+        ConfigureWorkbench();
+        _workbench.BuildLayout(GameApp.GetHorizontalSafeInset(GetViewport()));
+        _workbench.RefreshAll();
 
         if (capMode == "inspect")
         {
-            // 先打开另一张卡再切换到目标卡，严格验证多次切换检视时文本框绝不移位或溢出！
             _inspectOverlay.ShowCard(GameApp.Db.FindByName("青眼白龙") ?? GameApp.Db.All[0]);
             _inspectOverlay.HideOverlay();
             string targetName = System.Environment.GetEnvironmentVariable("DECK_INSPECT_CARD") ?? "哥布林暴发户";
@@ -105,357 +97,69 @@ public partial class DeckBuilderScene : Control
         };
     }
 
-    private void BuildUi()
+    private void ConfigureWorkbench()
     {
-        AddChild(new ColorRect { Color = StudioMaterials.StudioBackdrop, AnchorRight = 1f, AnchorBottom = 1f });
-
-        _inspectOverlay = new CardInspectOverlay();
-        AddChild(_inspectOverlay);
-
-        float safeX = GameApp.GetHorizontalSafeInset(GetViewport());
-        var rootMargin = new MarginContainer
-        {
-            AnchorRight = 1f,
-            AnchorBottom = 1f,
-            OffsetLeft = 24f + safeX, OffsetTop = 20f, OffsetRight = -(24f + safeX), OffsetBottom = -20f,
-        };
-        AddChild(rootMargin);
-
-        var mainSplit = new HBoxContainer();
-        mainSplit.AddThemeConstantOverride("separation", 20);
-        rootMargin.AddChild(mainSplit);
-
-        // ================= 左侧：筛选 + 搜索栏 + 卡牌收藏网格 + 选中详情条 =================
-        var leftCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 2.45f };
-        leftCol.AddThemeConstantOverride("separation", 14);
-        mainSplit.AddChild(leftCol);
-
-        var filterBar = new HBoxContainer();
-        filterBar.AddThemeConstantOverride("separation", 10);
-        leftCol.AddChild(filterBar);
-
-        (string Key, string Label)[] filters =
-        {
-            ("ALL", "全部"), ("Minion", "随从"), ("Spell", "法术"), ("Fusion", "融合"),
-        };
-        _filterBtns.Clear();
-        foreach (var (key, text) in filters)
-        {
-            string k = key;
-            var fb = MainMenu.MakePopActionBtn(text, Colors.White, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 22);
-            fb.Pressed += () => { SoundManager.Play(this, SfxId.UiClick); _activeFilter = k; RefreshCollectionGrid(); };
-            _filterBtns.Add((k, fb));
-            filterBar.AddChild(fb);
-        }
-
-        _searchInput = new LineEdit
-        {
-            PlaceholderText = "搜索名称 / 效果描述 / 标签（如：龙、魔法使、守护）...",
-            CustomMinimumSize = new Vector2(360f, 46f),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            ClearButtonEnabled = false,
-        };
-        _searchInput.AddThemeFontSizeOverride("font_size", 20);
-        _searchInput.AddThemeColorOverride("font_color", StudioMaterials.InkBlack);
-        _searchInput.AddThemeColorOverride("font_placeholder_color", new Color("64748B"));
-        _searchInput.AddThemeColorOverride("caret_color", StudioMaterials.InkBlack);
-        var searchStyle = new StyleBoxFlat
-        {
-            BgColor = Colors.White,
-            BorderColor = StudioMaterials.InkBlack,
-            BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 4,
-            CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
-            ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 6, ContentMarginBottom = 6,
-        };
-        var searchFocus = (StyleBoxFlat)searchStyle.Duplicate();
-        searchFocus.BorderColor = StudioMaterials.RarityRare;
-        _searchInput.AddThemeStyleboxOverride("normal", searchStyle);
-        _searchInput.AddThemeStyleboxOverride("focus", searchFocus);
-        _searchInput.TextChanged += newText =>
-        {
-            _searchQuery = newText?.Trim() ?? "";
-            _clearSearchBtn.Visible = _searchQuery.Length > 0;
-            RefreshCollectionGrid();
-        };
-        filterBar.AddChild(_searchInput);
-
-        _clearSearchBtn = MainMenu.MakePopActionBtn("清空", new Color("FEE2E2"), StudioMaterials.InkBlack, StudioMaterials.PopRed, height: 46f, fontSize: 19);
-        _clearSearchBtn.Visible = false;
-        _clearSearchBtn.Pressed += () =>
-        {
-            SoundManager.Play(this, SfxId.UiClick);
-            _searchInput.Text = "";
-            _searchQuery = "";
-            _clearSearchBtn.Visible = false;
-            RefreshCollectionGrid();
-        };
-        filterBar.AddChild(_clearSearchBtn);
-
-        _statusToast = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        _statusToast.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _statusToast.AddThemeFontSizeOverride("font_size", 20);
-        _statusToast.AddThemeColorOverride("font_color", StudioMaterials.TeamBMagenta);
-        filterBar.AddChild(_statusToast);
-
-        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        leftCol.AddChild(scroll);
-        _collectionScroll = scroll;
-
-        _cardGrid = new GridContainer { Columns = 5, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _cardGrid.AddThemeConstantOverride("h_separation", 14);
-        _cardGrid.AddThemeConstantOverride("v_separation", 14);
-        scroll.AddChild(_cardGrid);
-
-        var detailPanel = new PanelContainer { CustomMinimumSize = new Vector2(0f, 92f) };
-        detailPanel.AddThemeStyleboxOverride("panel", MakeBoxStyle(StudioMaterials.InkBlack, StudioMaterials.PopYellow, 14));
-        leftCol.AddChild(detailPanel);
-
-        var detailBox = new VBoxContainer();
-        detailBox.AddThemeConstantOverride("separation", 4);
-        detailPanel.AddChild(detailBox);
-
-        _detailTitle = new Label();
-        _detailTitle.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _detailTitle.AddThemeFontSizeOverride("font_size", 24);
-        _detailTitle.AddThemeColorOverride("font_color", StudioMaterials.PopYellow);
-        detailBox.AddChild(_detailTitle);
-
-        _detailText = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _detailText.AddThemeFontSizeOverride("font_size", 22);
-        _detailText.AddThemeColorOverride("font_color", Colors.White);
-        detailBox.AddChild(_detailText);
-
-        // ================= 右侧：卡组头信息 + 30 张清单 + 导入/导出/保存 =================
-        var rightPanel = new PanelContainer
-        {
-            CustomMinimumSize = new Vector2(440f, 0f),
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        rightPanel.AddThemeStyleboxOverride("panel", MakeBoxStyle(Colors.White, StudioMaterials.InkBlack, 18));
-        mainSplit.AddChild(rightPanel);
-
-        var rightCol = new VBoxContainer();
-        rightCol.AddThemeConstantOverride("separation", 12);
-        rightPanel.AddChild(rightCol);
-
-        var topDeckRow = new HBoxContainer();
-        topDeckRow.AddThemeConstantOverride("separation", 10);
-        rightCol.AddChild(topDeckRow);
-
-        _deckSlotBtn = MainMenu.MakePopActionBtn("", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.TeamACyan, height: 48f, fontSize: 22);
-        _deckSlotBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _deckSlotBtn.Pressed += CycleEditingDeck;
-        topDeckRow.AddChild(_deckSlotBtn);
-
-        _heroBtn = MainMenu.MakePopActionBtn("", StudioMaterials.InkBlack, StudioMaterials.PopYellow, StudioMaterials.InkBlack, height: 46f, fontSize: 22);
-        _heroBtn.Pressed += CycleHero;
-        rightCol.AddChild(_heroBtn);
-
-        var deckTabs = new HBoxContainer();
-        rightCol.AddChild(deckTabs);
-        _mainDeckTab = MainMenu.MakePopActionBtn("", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 24);
-        _extraDeckTab = MainMenu.MakePopActionBtn("", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 24);
-        _mainDeckTab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _extraDeckTab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _mainDeckTab.Pressed += () => { _editingExtra = false; RefreshDeckList(); };
-        _extraDeckTab.Pressed += () => { _editingExtra = true; RefreshDeckList(); };
-        deckTabs.AddChild(_mainDeckTab);
-        deckTabs.AddChild(_extraDeckTab);
-
-        // 主卡组法力曲线（不统计额外卡组）
-        _manaCurve = new ManaCurveChart2D(darkTheme: false);
-        rightCol.AddChild(_manaCurve);
-
-        var deckScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        rightCol.AddChild(deckScroll);
-        _deckScroll = deckScroll;
-
-        _deckListBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _deckListBox.AddThemeConstantOverride("separation", 6);
-        deckScroll.AddChild(_deckListBox);
-
-        var codeRow = new HBoxContainer();
-        codeRow.AddThemeConstantOverride("separation", 10);
-        rightCol.AddChild(codeRow);
-
-        var exportBtn = MainMenu.MakePopActionBtn("复制卡组码", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 20);
-        exportBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        exportBtn.Pressed += ExportDeckCode;
-        codeRow.AddChild(exportBtn);
-
-        var importBtn = MainMenu.MakePopActionBtn("导入剪贴板", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 20);
-        importBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        importBtn.Pressed += ImportDeckCode;
-        codeRow.AddChild(importBtn);
-
-        var resetBtn = MainMenu.MakePopActionBtn("重置预组", new Color("F3F6FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 20);
-        resetBtn.Pressed += () =>
-        {
-            var starters = GameApp.LoadStarterDecks();
-            var matched = starters.FirstOrDefault(s => s.HeroId == _working.HeroId) ?? starters[0];
-            _working = new DeckDefinition
+        _workbench.Configure(
+            getDeckTabs: () =>
             {
-                Name = matched.Name,
-                HeroId = matched.HeroId,
-                CardIds = new List<string>(matched.CardIds),
-                ExtraCardIds = new List<string>(matched.ExtraCardIds),
-            };
-            ShowStatus($"已载入最新官方预组：{_working.Name}");
-            RefreshAll();
-        };
-        codeRow.AddChild(resetBtn);
-
-        var bottomRow = new HBoxContainer();
-        bottomRow.AddThemeConstantOverride("separation", 10);
-        rightCol.AddChild(bottomRow);
-
-        var saveBtn = MainMenu.MakePopActionBtn("保存出战", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 54f, fontSize: 24);
-        saveBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        saveBtn.Pressed += SaveAndExit;
-        bottomRow.AddChild(saveBtn);
-
-        var backBtn = MainMenu.MakePopActionBtn("取消返回", StudioMaterials.InkBlack, Colors.White, StudioMaterials.InkBlack, height: 54f, fontSize: 22);
-        backBtn.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
-        bottomRow.AddChild(backBtn);
-    }
-
-    private void RefreshAll()
-    {
-        RefreshCollectionGrid();
-        RefreshDeckList();
-        var visibleCards = _editingExtra ? _working.ExtraCardIds : _working.CardIds;
-        if (visibleCards.Count > 0 && GameApp.Db.TryGet(visibleCards[0], out var first))
-            ShowCardDetail(first);
-    }
-
-    private void RefreshCollectionGrid()
-    {
-        int keepScroll = _collectionScroll?.ScrollVertical ?? 0;
-
-        foreach (var (key, btn) in _filterBtns)
-        {
-            bool active = key == _activeFilter;
-            Color bg = active ? StudioMaterials.PopYellow : Colors.White;
-            var st = new StyleBoxFlat
+                var decks = GameApp.Save.Decks;
+                var list = new List<WorkbenchDeckTab>(decks.Count);
+                for (int i = 0; i < decks.Count; i++)
+                {
+                    int idx = i;
+                    bool active = idx == GameApp.EditingDeckIndex;
+                    var shown = active ? _working : decks[idx];
+                    bool valid = DeckCodec.ValidateDeck(GameApp.Db, shown).Count == 0;
+                    list.Add(new WorkbenchDeckTab(
+                        $"{shown.Name} ({shown.CardIds.Count}/{_rules.DeckSize})",
+                        active,
+                        valid,
+                        () =>
+                        {
+                            if (idx == GameApp.EditingDeckIndex) return;
+                            GameApp.Save.Decks[GameApp.EditingDeckIndex] = _working;
+                            LoadWorkingDeck(idx);
+                            _workbench.ShowToast($"已切换：{_working.Name}");
+                            _workbench.RefreshAll();
+                        }));
+                }
+                return list;
+            },
+            getHeroSwitcher: () =>
             {
-                BgColor = bg,
-                BorderColor = StudioMaterials.InkBlack,
-                BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = active ? 5 : 3,
-                CornerRadiusTopLeft = 14, CornerRadiusTopRight = 14, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14,
-                ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 8, ContentMarginBottom = 8,
-            };
-            btn.AddThemeStyleboxOverride("normal", st);
-            btn.AddThemeStyleboxOverride("hover", st);
-            btn.AddThemeStyleboxOverride("pressed", st);
-        }
-        ClearNodesImmediate(_cardGrid);
-
-        var counts = _working.CardIds.Concat(_working.ExtraCardIds).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
-        var cards = GameApp.Db.All
-            .Where(c => c.Collectible && c.Rarity != Rarity.Mythic && MatchesFilter(c))
-            .OrderBy(c => c.Cost)
-            .ThenBy(c => c.Id, StringComparer.Ordinal);
-
-        foreach (var card in cards)
-        {
-            counts.TryGetValue(card.Id, out int inDeck);
-            _cardGrid.AddChild(CreatePopCardTile(card, inDeck));
-        }
-
-        RestoreScrollLater(_collectionScroll, keepScroll);
-    }
-
-    /// <summary>延后一帧还原滚动位置：重建列表后 ScrollContainer 会按新内容重排并夹取滚动值。</summary>
-    private static void RestoreScrollLater(ScrollContainer? sc, int value)
-    {
-        if (sc == null) return;
-        Callable.From(() =>
-        {
-            if (GodotObject.IsInstanceValid(sc)) sc.ScrollVertical = value;
-        }).CallDeferred();
-    }
-
-    /// <summary>立即摘除并释放子节点，避免延迟删除造成新旧内容共存一帧。</summary>
-    private static void ClearNodesImmediate(Node parent)
-    {
-        foreach (var child in parent.GetChildren())
-        {
-            parent.RemoveChild(child);
-            child.QueueFree();
-        }
-    }
-
-    private Control CreatePopCardTile(CardDef card, int countInDeck)
-    {
-        var tile = new StyledCard2D(card, Card2DPreset.CollectionTile, countBadge: countInDeck)
-        {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        tile.MouseEntered += () => ShowCardDetail(card);
-        _inspectOverlay.BindCardControl(tile, () => card, onShortClick: () =>
-        {
-            ShowCardDetail(card);
-            TryAddCard(card);
-        });
-        return tile;
-    }
-
-    private void RefreshDeckList()
-    {
-        int keepScroll = _deckScroll?.ScrollVertical ?? 0;
-        ClearNodesImmediate(_deckListBox);
-
-        var hero = GameApp.Db.GetHero(_working.HeroId);
-        _deckSlotBtn.Text = $"{_working.Name}  ▸";
-        _heroBtn.Text = $"英雄：{hero.Name}（{hero.HeroPower.Name}） ▸";
-        var visibleCards = _editingExtra ? _working.ExtraCardIds : _working.CardIds;
-        _mainDeckTab.Text = $"主卡组 {_working.CardIds.Count}/{_rules.DeckSize}";
-        _extraDeckTab.Text = $"额外 {_working.ExtraCardIds.Count}/{_rules.ExtraDeckSize}";
-        _mainDeckTab.Modulate = _editingExtra ? new Color("CBD5E8") : Colors.White;
-        _extraDeckTab.Modulate = _editingExtra ? Colors.White : new Color("CBD5E8");
-        _manaCurve?.SetCosts(_working.CardIds.Select(id => GameApp.Db.Get(id).Cost));
-
-        var grouped = visibleCards
-            .GroupBy(id => id, StringComparer.Ordinal)
-            .Select(g => (Card: GameApp.Db.Get(g.Key), Count: g.Count()))
-            .OrderBy(x => x.Card.Cost)
-            .ThenBy(x => x.Card.Id, StringComparer.Ordinal);
-
-        foreach (var (card, count) in grouped)
-        {
-            // 卡组清单仅保留稀有度边框颜色与底色，不再附加冗余稀有度文字或标签后缀
-            Color rCol = StudioMaterials.GetRarityColor(card.Rarity);
-            Color rowBg = card.Rarity switch
+                var hero = GameApp.Db.GetHero(_working.HeroId);
+                return ($"★ 英雄：{hero.Name}（{hero.HeroPower.Name}） ▸", CycleHero);
+            },
+            getPoolEntries: () =>
             {
-                Rarity.Legendary => new Color("FFFBEB"),
-                Rarity.Epic => new Color("FDF4FF"),
-                Rarity.Rare => new Color("F0F9FF"),
-                _ => new Color("F8FAFC"),
-            };
-            var rowBtn = MainMenu.MakePopActionBtn(
-                $"[{card.Cost}]  {card.Name}" + (count > 1 ? $"  ×{count}" : ""),
-                rowBg,
-                StudioMaterials.InkBlack,
-                rCol,
-                height: 42f,
-                fontSize: 20);
-            rowBtn.Alignment = HorizontalAlignment.Left;
-            rowBtn.MouseEntered += () => ShowCardDetail(card);
-            _inspectOverlay.BindCardControl(rowBtn, () => card, onShortClick: () =>
+                return GameApp.Db.All
+                    .Where(c => c.Collectible && c.Rarity != Rarity.Mythic)
+                    .OrderBy(c => c.Cost)
+                    .ThenBy(c => c.Id, StringComparer.Ordinal)
+                    .Select(c => new WorkbenchPoolEntry(
+                        c,
+                        OwnedCount: null,
+                        MaxAllowed: c.Rarity == Rarity.Legendary ? _rules.MaxCopiesLegendary : _rules.MaxCopiesPerCard))
+                    .ToList();
+            },
+            getCurrentDeck: () =>
             {
-                SoundManager.Play(this, SfxId.UiClick);
-                visibleCards.Remove(card.Id);
-                RefreshDeckList();
-                RefreshCollectionGrid();
+                var errs = DeckCodec.ValidateDeck(GameApp.Db, _working);
+                return (_working.CardIds, _rules.DeckSize, _working.ExtraCardIds, _rules.ExtraDeckSize, null, errs.Count == 0);
+            },
+            onTryAddCard: TryAddCard,
+            onRemoveCard: RemoveOneCard,
+            topRightActions: new[]
+            {
+                new WorkbenchActionBtn("✓ 保存出战", ToyBtnVariant.HazardLime, SaveAndExit),
+                new WorkbenchActionBtn("← 返回", ToyBtnVariant.DarkSlate, () => GetTree().ChangeSceneToFile("res://scenes/Main.tscn")),
+            },
+            bottomDockActions: new[]
+            {
+                new WorkbenchActionBtn("复制码", ToyBtnVariant.CreamNeutral, ExportDeckCode),
+                new WorkbenchActionBtn("导入码", ToyBtnVariant.CreamNeutral, ImportDeckCode),
+                new WorkbenchActionBtn("重置预组", ToyBtnVariant.DarkSlate, ResetToStarter),
             });
-            _deckListBox.AddChild(rowBtn);
-        }
-
-        RestoreScrollLater(_deckScroll, keepScroll);
     }
 
     private void TryAddCard(CardDef card)
@@ -464,65 +168,43 @@ public partial class DeckBuilderScene : Control
         int capacity = card.IsFusion ? _rules.ExtraDeckSize : _rules.DeckSize;
         if (target.Count >= capacity)
         {
-            ShowStatus(card.IsFusion ? "额外卡组已满" : "主卡组已满");
+            _workbench.ShowToast(card.IsFusion ? "额外卡组已满" : "主卡组已满", isError: true);
             return;
         }
         int max = card.Rarity == Rarity.Legendary ? _rules.MaxCopiesLegendary : _rules.MaxCopiesPerCard;
         int cur = target.Count(id => GameApp.Db.Get(id).Name == card.Name);
         if (cur >= max)
         {
-            ShowStatus($"「{card.Name}」已达携带上限 ({max} 张)");
+            _workbench.ShowToast($"「{card.Name}」已达携带上限 ({max} 张)", isError: true);
             return;
         }
         target.Add(card.Id);
-        _editingExtra = card.IsFusion;
+        _workbench.SetExtraTab(card.IsFusion);
         SoundManager.Play(this, SfxId.CardSelect);
-        RefreshDeckList();
-        RefreshCollectionGrid();
+        _workbench.RefreshHeaderTabs();
+        _workbench.RefreshDeckPanel();
+        _workbench.RefreshPoolGrid();
     }
 
-    private void ShowCardDetail(CardDef card)
+    private void RemoveOneCard(CardDef card)
     {
-        var metaParts = new List<string>
-        {
-            $"{card.Cost}费",
-            BattleScene.FormatRarityZh(card.Rarity),
-            card.Type == CardType.Minion
-                ? (card.IsFusion ? "融合随从" : "随从")
-                : card.SpellKind switch { SpellKind.Trap => "陷阱", SpellKind.Amulet => "护符", SpellKind.Equipment => "装备", _ => "法术" },
-        };
-        if (card.Tribes.Count > 0)
-            metaParts.Add(string.Join("/", card.Tribes.Select(BattleScene.FormatTribeZh)));
-        if (card.Type == CardType.Minion && !card.IsFusion)
-            metaParts.Add($"{card.Attack}/{card.Health}");
-
-        _detailTitle.Text = $"{card.Name}  （{string.Join(" · ", metaParts)}）";
-        _detailTitle.AddThemeColorOverride("font_color",
-            card.Rarity == Rarity.Common ? Colors.White : StudioMaterials.GetRarityColor(card.Rarity));
-
-        _detailText.Text = card.IsFusion
-            ? $"【融合条件】{card.FormatFusionRecipe()}" + (card.Text.Length > 0 ? $"\n{card.Text}" : "")
-            : string.IsNullOrEmpty(card.Text) ? "无特殊效果。" : card.Text;
-    }
-
-    private void CycleEditingDeck()
-    {
-        int next = (GameApp.EditingDeckIndex + 1) % GameApp.Save.Decks.Count;
-        LoadWorkingDeck(next);
-        ShowStatus($"已切换编辑：{_working.Name}");
-        RefreshAll();
+        var target = card.IsFusion ? _working.ExtraCardIds : _working.CardIds;
+        int idx = target.LastIndexOf(card.Id);
+        if (idx >= 0) target.RemoveAt(idx);
+        _workbench.RefreshHeaderTabs();
+        _workbench.RefreshDeckPanel();
+        _workbench.RefreshPoolGrid();
     }
 
     private void CycleHero()
     {
-        // 只轮换可出战英雄：像「凯露」这类衍生物英雄只能由卡牌效果变身获得
         var heroes = GameApp.Db.SelectableHeroes;
         if (heroes.Count == 0) return;
         int cur = 0;
         for (int i = 0; i < heroes.Count; i++)
             if (heroes[i].Id == _working.HeroId) cur = i;
         _working.HeroId = heroes[(cur + 1) % heroes.Count].Id;
-        RefreshDeckList();
+        _workbench.RefreshHeaderTabs();
     }
 
     private void ExportDeckCode()
@@ -530,11 +212,11 @@ public partial class DeckBuilderScene : Control
         var errs = DeckCodec.ValidateDeck(GameApp.Db, _working);
         if (errs.Count > 0)
         {
-            ShowStatus(errs[0]);
+            _workbench.ShowToast(errs[0], isError: true);
             return;
         }
         DisplayServer.ClipboardSet(DeckCodec.Encode(_working));
-        ShowStatus("卡组码已复制到剪贴板！");
+        _workbench.ShowToast("✓ 卡组码已复制到剪贴板！");
     }
 
     private void ImportDeckCode()
@@ -542,12 +224,27 @@ public partial class DeckBuilderScene : Control
         string clip = DisplayServer.ClipboardGet();
         if (!DeckCodec.TryDecode(GameApp.Db, clip, out var imported, out var err) || imported == null)
         {
-            ShowStatus(err ?? "导入失败");
+            _workbench.ShowToast(err ?? "导入失败", isError: true);
             return;
         }
         _working = imported;
-        ShowStatus($"已成功导入：{imported.Name}");
-        RefreshAll();
+        _workbench.ShowToast($"✓ 已成功导入：{imported.Name}");
+        _workbench.RefreshAll();
+    }
+
+    private void ResetToStarter()
+    {
+        var starters = GameApp.LoadStarterDecks();
+        var matched = starters.FirstOrDefault(s => s.HeroId == _working.HeroId) ?? starters[0];
+        _working = new DeckDefinition
+        {
+            Name = matched.Name,
+            HeroId = matched.HeroId,
+            CardIds = new List<string>(matched.CardIds),
+            ExtraCardIds = new List<string>(matched.ExtraCardIds),
+        };
+        _workbench.ShowToast($"已载入预组：{_working.Name}");
+        _workbench.RefreshAll();
     }
 
     private void SaveAndExit()
@@ -555,75 +252,12 @@ public partial class DeckBuilderScene : Control
         var errs = DeckCodec.ValidateDeck(GameApp.Db, _working);
         if (errs.Count > 0)
         {
-            ShowStatus(errs[0]);
+            _workbench.ShowToast(errs[0], isError: true);
             return;
         }
         GameApp.Save.Decks[GameApp.EditingDeckIndex] = _working;
         GameApp.Save.SelectedDeckIndex = GameApp.EditingDeckIndex;
         GameApp.PersistSave();
         GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
-    }
-
-    private void ShowStatus(string msg) => _statusToast.Text = msg;
-
-    private bool MatchesFilter(CardDef c)
-    {
-        bool catOk = _activeFilter switch
-        {
-            "Minion" => c.Type == CardType.Minion,
-            "Spell" => c.Type == CardType.Spell,
-            "Fusion" => c.IsFusion,
-            _ => true,
-        };
-        if (!catOk) return false;
-        if (string.IsNullOrWhiteSpace(_searchQuery)) return true;
-
-        string q = _searchQuery;
-        if (c.Name.Contains(q, StringComparison.OrdinalIgnoreCase)) return true;
-        if (c.Text.Contains(q, StringComparison.OrdinalIgnoreCase)) return true;
-        if (c.IsFusion && c.FormatFusionRecipe().Contains(q, StringComparison.OrdinalIgnoreCase)) return true;
-        if (c.Tribes.Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase)
-            || BattleScene.FormatTribeZh(t).Contains(q, StringComparison.OrdinalIgnoreCase)))
-            return true;
-        if (BattleScene.FormatRarityZh(c.Rarity).Contains(q, StringComparison.OrdinalIgnoreCase)) return true;
-        if (c.SpellKind == SpellKind.Trap && "陷阱".Contains(q, StringComparison.Ordinal)) return true;
-        if (c.SpellKind == SpellKind.Amulet && "护符".Contains(q, StringComparison.Ordinal)) return true;
-        if (c.SpellKind == SpellKind.Equipment && "装备".Contains(q, StringComparison.Ordinal)) return true;
-        return false;
-    }
-
-    private static StyleBoxFlat MakeBoxStyle(Color bg, Color border, int radius, int pad = 16, int borderWidth = 4) => new()
-    {
-        BgColor = bg,
-        BorderColor = border,
-        BorderWidthLeft = borderWidth, BorderWidthRight = borderWidth, BorderWidthTop = borderWidth, BorderWidthBottom = borderWidth,
-        CornerRadiusTopLeft = radius, CornerRadiusTopRight = radius,
-        CornerRadiusBottomLeft = radius, CornerRadiusBottomRight = radius,
-        ContentMarginLeft = pad, ContentMarginRight = pad, ContentMarginTop = pad, ContentMarginBottom = pad,
-    };
-
-    private static PanelContainer MakeBadgeLabel(string text, Color bg, Color fg, float width, float height = 36f, int fontSize = 22)
-    {
-        var p = new PanelContainer { CustomMinimumSize = new Vector2(width, height), MouseFilter = MouseFilterEnum.Ignore };
-        p.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = bg,
-            BorderColor = StudioMaterials.InkBlack,
-            BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 3,
-            CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10,
-            CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10,
-        });
-        var l = new Label
-        {
-            Text = text,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        l.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        l.AddThemeFontSizeOverride("font_size", fontSize);
-        l.AddThemeColorOverride("font_color", fg);
-        p.AddChild(l);
-        return p;
     }
 }

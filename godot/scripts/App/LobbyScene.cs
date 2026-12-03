@@ -48,7 +48,7 @@ public sealed partial class LobbyScene : Control
         BuildUi();
         StartDiscovery();
         RefreshRoom();
-        ShowStatus("选择卡组后，创建房间或加入同一局域网的房间。");
+        ShowStatus("选择出战卡组后，创建房间或加入同一局域网的房间。");
     }
 
     public override void _Process(double delta)
@@ -84,102 +84,123 @@ public sealed partial class LobbyScene : Control
 
     private void BuildUi()
     {
-        var background = new ColorRect { Color = StudioMaterials.StudioBackdrop, MouseFilter = MouseFilterEnum.Ignore };
-        background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(background);
+        AddChild(ToyUiKit.CreateScreenChassis());
 
-        var topBar = new ColorRect { Color = StudioMaterials.InkBlack, AnchorRight = 1, OffsetBottom = 14, MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(topBar);
-        var accent = new ColorRect { Color = StudioMaterials.PopYellow, AnchorRight = 1, OffsetTop = 14, OffsetBottom = 22, MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(accent);
+        var topStripe = new ToyUiKit.HazardStripeBar(null, height: 14f);
+        topStripe.AnchorRight = 1f;
+        topStripe.OffsetBottom = 14f;
+        AddChild(topStripe);
 
         var center = new CenterContainer();
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(center);
-        var card = new PanelContainer { CustomMinimumSize = new Vector2(1180, 0) };
-        card.AddThemeStyleboxOverride("panel", MakePanel(Colors.White, StudioMaterials.InkBlack, 32));
-        center.AddChild(card);
 
-        var layout = Stack(14);
-        card.AddChild(layout);
+        var outerBox = new VBoxContainer { CustomMinimumSize = new Vector2(1180f, 640f) };
+        outerBox.AddThemeConstantOverride("separation", 14);
+        center.AddChild(outerBox);
+
         var header = new HBoxContainer();
-        header.AddThemeConstantOverride("separation", 18);
-        layout.AddChild(header);
-        var heading = CreateLabel("局域网对战  ·  1v1", 42, StudioMaterials.InkBlack);
+        header.AddThemeConstantOverride("separation", 16);
+        outerBox.AddChild(header);
+
+        var heading = ToyUiKit.MakeTitleLabel("🌐 局域网对战大厅 · 1v1", 36, Colors.White, outline: true);
         heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(heading);
-        var back = MainMenu.MakePopActionBtn("返回", new Color("EFF4FC"), StudioMaterials.InkBlack, StudioMaterials.InkBlack, height: 46f, fontSize: 24);
+
+        var back = ToyUiKit.MakeKeycapButton("← 返回主菜单", ToyBtnVariant.DarkSlate, height: 46f, fontSize: 20);
         back.Pressed += Back;
         header.AddChild(back);
 
-        var columns = new HBoxContainer();
-        columns.AddThemeConstantOverride("separation", 16);
-        layout.AddChild(columns);
-        var players = AddColumn(columns, new Color("EFF4FC"), StudioMaterials.TeamACyan);
-        players.AddChild(CreateLabel("出战卡组", 24, StudioMaterials.InkBlack));
+        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        columns.AddThemeConstantOverride("separation", 18);
+        outerBox.AddChild(columns);
 
-        _decks = new OptionButton { CustomMinimumSize = new Vector2(0, 58), FitToLongestItem = false, ClipText = true };
+        // 左栏：出战对决席（潮玩斜纹青色机能侧舱）
+        var (leftOuter, players) = ToyUiKit.CreateHazardDockPanel(ToyUiKit.DockCyan, "出战对决席", innerPadX: 18, innerPadY: 16);
+        leftOuter.CustomMinimumSize = new Vector2(490f, 480f);
+        leftOuter.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        columns.AddChild(leftOuter);
+
+        players.AddChild(ToyUiKit.MakeTitleLabel("我方出战卡组", 20, ToyUiKit.PopYellow));
+
+        _decks = new OptionButton { CustomMinimumSize = new Vector2(0, 52), FitToLongestItem = false, ClipText = true };
         _decks.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _decks.AddThemeFontSizeOverride("font_size", 26);
-        _decks.AddThemeColorOverride("font_color", StudioMaterials.InkBlack);
-        _decks.AddThemeColorOverride("font_hover_color", StudioMaterials.InkBlack);
-        _decks.AddThemeColorOverride("font_pressed_color", StudioMaterials.InkBlack);
-        _decks.AddThemeColorOverride("font_disabled_color", StudioMaterials.InkBlack);
-        _decks.AddThemeStyleboxOverride("normal", MakePanel(Colors.White, StudioMaterials.InkBlack, 14));
-        _decks.AddThemeStyleboxOverride("hover", MakePanel(new Color("E5F7FF"), StudioMaterials.TeamACyan, 14));
-        _decks.AddThemeStyleboxOverride("pressed", MakePanel(new Color("E5F7FF"), StudioMaterials.TeamACyan, 14));
-        _decks.AddThemeStyleboxOverride("disabled", MakePanel(new Color("E3EAF4"), StudioMaterials.InkBlack, 14));
+        _decks.AddThemeFontSizeOverride("font_size", 21);
+        _decks.AddThemeColorOverride("font_color", Colors.White);
+        _decks.AddThemeColorOverride("font_hover_color", ToyUiKit.PopYellow);
+        _decks.AddThemeColorOverride("font_pressed_color", ToyUiKit.PopYellow);
+        _decks.AddThemeColorOverride("font_disabled_color", new Color("94A3B8"));
+        var optNormal = ToyUiKit.MakeDarkBayStyle(new Color("242C40"), ToyUiKit.ElectricCyan, radius: 12, padX: 14, padY: 10, borderW: 2);
+        _decks.AddThemeStyleboxOverride("normal", optNormal);
+        _decks.AddThemeStyleboxOverride("hover", optNormal);
+        _decks.AddThemeStyleboxOverride("pressed", optNormal);
+        _decks.AddThemeStyleboxOverride("disabled", ToyUiKit.MakeDarkBayStyle(new Color("1B2130"), new Color("475569"), radius: 12, padX: 14, padY: 10, borderW: 2));
         _decks.GetPopup().AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        _decks.GetPopup().AddThemeFontSizeOverride("font_size", 24);
+        _decks.GetPopup().AddThemeFontSizeOverride("font_size", 20);
         foreach (var deck in GameApp.Save.Decks)
             _decks.AddItem(deck.Name);
         _decks.Select(_selectedDeck);
         _decks.ItemSelected += index => { _selectedDeck = (int)index; RefreshRoom(); };
         players.AddChild(_decks);
 
-        _myDeck = CreateLabel("", 24, StudioMaterials.InkBlack);
-        _myDeck.ClipText = true;
-        players.AddChild(_myDeck);
-        players.AddChild(new HSeparator());
-        players.AddChild(CreateLabel("对手", 24, StudioMaterials.InkBlack));
-        _otherDeck = CreateLabel("", 24, StudioMaterials.InkBlack);
-        _otherDeck.ClipText = true;
-        players.AddChild(_otherDeck);
+        var myPlaque = new PanelContainer();
+        myPlaque.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(new Color("141926"), new Color("334155"), radius: 12, padX: 14, padY: 10, borderW: 2));
+        _myDeck = ToyUiKit.MakeBodyLabel("", 18, new Color("E2E8F0"), wrap: true);
+        myPlaque.AddChild(_myDeck);
+        players.AddChild(myPlaque);
 
-        _startButton = MainMenu.MakePopActionBtn("开始对战", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack);
+        players.AddChild(ToyUiKit.MakeTitleLabel("VS  对手席位", 20, ToyUiKit.DockCoral));
+
+        var oppPlaque = new PanelContainer();
+        oppPlaque.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(new Color("141926"), new Color("334155"), radius: 12, padX: 14, padY: 10, borderW: 2));
+        _otherDeck = ToyUiKit.MakeBodyLabel("", 18, new Color("CBD5E1"), wrap: true);
+        oppPlaque.AddChild(_otherDeck);
+        players.AddChild(oppPlaque);
+
+        players.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
+
+        _startButton = ToyUiKit.MakeKeycapButton("⚡ 开始对战", ToyBtnVariant.HazardLime, height: 56f, fontSize: 23);
         _startButton.Pressed += StartBattle;
         players.AddChild(_startButton);
 
-        var network = AddColumn(columns, new Color("F7F8FC"), StudioMaterials.InkBlack);
+        // 右栏：房间连接与局域网雷达（暖米白盲盒主展台）
+        var (rightPanel, network) = ToyUiKit.CreateCreamStagePanel("房间连接与局域网雷达", padX: 22, padY: 16, showHalftone: true);
+        rightPanel.CustomMinimumSize = new Vector2(620f, 480f);
+        rightPanel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        columns.AddChild(rightPanel);
+
         _connectionForm = BuildConnectionForm(network);
         _roomPanel = BuildRoomPanel(network);
 
-        _status = CreateLabel("", 24, StudioMaterials.InkBlack);
-        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _status.CustomMinimumSize = new Vector2(0, 56);
-        layout.AddChild(_status);
+        var statusPanel = new PanelContainer();
+        statusPanel.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(ToyUiKit.HeaderInk, ToyUiKit.ComicInk, radius: 12, padX: 16, padY: 10, borderW: 3));
+        _status = ToyUiKit.MakeBodyLabel("", 18, ToyUiKit.PopYellow, wrap: true);
+        statusPanel.AddChild(_status);
+        outerBox.AddChild(statusPanel);
     }
 
     private Control BuildConnectionForm(VBoxContainer column)
     {
         var form = Stack(12);
+        form.SizeFlagsVertical = SizeFlags.ExpandFill;
         column.AddChild(form);
+
         var inputRow = new HBoxContainer();
         inputRow.AddThemeConstantOverride("separation", 12);
         form.AddChild(inputRow);
 
-        var addressField = Stack(6);
+        var addressField = Stack(4);
         addressField.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         inputRow.AddChild(addressField);
-        addressField.AddChild(CreateLabel("主机 IP 地址", 24, StudioMaterials.InkBlack));
+        addressField.AddChild(ToyUiKit.MakeTitleLabel("主机 IP 地址", 18, ToyUiKit.ComicInk));
         _address = CreateInput("例如 192.168.1.10", maxLength: 64);
         addressField.AddChild(_address);
         _address.TextSubmitted += _ => ConnectToAddress();
 
-        var portField = Stack(6);
-        portField.CustomMinimumSize = new Vector2(125, 0);
+        var portField = Stack(4);
+        portField.CustomMinimumSize = new Vector2(132, 0);
         inputRow.AddChild(portField);
-        portField.AddChild(CreateLabel("端口", 24, StudioMaterials.InkBlack));
+        portField.AddChild(ToyUiKit.MakeTitleLabel("端口", 18, ToyUiKit.ComicInk));
         _port = CreateInput("端口", maxLength: 5);
         _port.VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Number;
         _port.Text = EnetLanConnection.DefaultPort.ToString(CultureInfo.InvariantCulture);
@@ -188,22 +209,29 @@ public sealed partial class LobbyScene : Control
         var actions = new HBoxContainer();
         actions.AddThemeConstantOverride("separation", 12);
         form.AddChild(actions);
-        var host = MainMenu.MakePopActionBtn("创建房间", StudioMaterials.PopYellow, StudioMaterials.InkBlack, StudioMaterials.InkBlack);
+
+        var host = ToyUiKit.MakeKeycapButton("🏠 创建房间", ToyBtnVariant.PopYellow, height: 52f, fontSize: 21);
         host.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         host.Pressed += () => OpenConnection(asHost: true);
         actions.AddChild(host);
-        var join = MainMenu.MakePopActionBtn("按 IP 加入", StudioMaterials.InkBlack, Colors.White, StudioMaterials.TeamACyan);
+
+        var join = ToyUiKit.MakeKeycapButton("🔗 按 IP 加入", ToyBtnVariant.ElectricCyan, height: 52f, fontSize: 21);
         join.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         join.Pressed += ConnectToAddress;
         actions.AddChild(join);
 
-        form.AddChild(CreateLabel("附近的房间", 24, StudioMaterials.InkBlack));
+        form.AddChild(ToyUiKit.MakeTitleLabel("📡 附近的局域网房间", 19, ToyUiKit.ComicInk));
+        var roomsBox = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        roomsBox.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(new Color("192030"), ToyUiKit.ComicInk, radius: 12, padX: 12, padY: 10, borderW: 2));
+        form.AddChild(roomsBox);
+
         var rooms = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(0, 142),
+            CustomMinimumSize = new Vector2(0, 148),
+            SizeFlagsVertical = SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
-        form.AddChild(rooms);
+        roomsBox.AddChild(rooms);
         _roomList = Stack(8);
         _roomList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         rooms.AddChild(_roomList);
@@ -214,12 +242,21 @@ public sealed partial class LobbyScene : Control
     private Control BuildRoomPanel(VBoxContainer column)
     {
         var panel = Stack(14);
+        panel.SizeFlagsVertical = SizeFlags.ExpandFill;
         column.AddChild(panel);
-        panel.AddChild(CreateLabel("当前房间", 24, StudioMaterials.InkBlack));
-        _roomAddress = CreateLabel("", 26, StudioMaterials.InkBlack);
+
+        panel.AddChild(ToyUiKit.MakeTitleLabel("当前已连接房间", 22, ToyUiKit.ComicInk));
+
+        var addrCard = new PanelContainer();
+        addrCard.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(new Color("192030"), ToyUiKit.ComicInk, radius: 12, padX: 16, padY: 14, borderW: 2));
+        _roomAddress = ToyUiKit.MakeTitleLabel("", 22, ToyUiKit.ElectricCyan);
         _roomAddress.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        panel.AddChild(_roomAddress);
-        var leave = MainMenu.MakePopActionBtn("退出房间", StudioMaterials.InkBlack, Colors.White, StudioMaterials.TeamACyan);
+        addrCard.AddChild(_roomAddress);
+        panel.AddChild(addrCard);
+
+        panel.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
+
+        var leave = ToyUiKit.MakeKeycapButton("退出房间", ToyBtnVariant.CoralDanger, height: 50f, fontSize: 20);
         leave.Pressed += () => ResetConnection("已退出房间。", error: false);
         panel.AddChild(leave);
         return panel;
@@ -410,12 +447,12 @@ public sealed partial class LobbyScene : Control
         }
         if (_listedRooms.Count == 0)
         {
-            _roomList.AddChild(CreateLabel("未发现房间，可按 IP 加入。", 24, new Color("485870")));
+            _roomList.AddChild(ToyUiKit.MakeBodyLabel("暂未发现附近房间，可直接输入主机 IP 加入。", 16, ToyUiKit.TextMutedOnDark));
             return;
         }
         foreach (var room in _listedRooms)
         {
-            var row = MainMenu.MakePopActionBtn($"{room.Address}  ·  {room.Port}", Colors.White, StudioMaterials.InkBlack, StudioMaterials.TeamACyan, height: 48);
+            var row = ToyUiKit.MakeKeycapButton($"▶ 加入房间  {room.Address} : {room.Port}", ToyBtnVariant.PopYellow, height: 44f, fontSize: 18);
             row.Pressed += () =>
             {
                 _address.Text = room.Address;
@@ -437,9 +474,9 @@ public sealed partial class LobbyScene : Control
         _roomPanel.Visible = connecting;
         _startButton.Visible = _connection?.IsHost == true;
         _startButton.Disabled = _room?.CanStart != true;
-        _myDeck.Text = FormatDeck(GameApp.Save.Decks[_selectedDeck]) + (ready ? "\n已就绪" : "");
+        _myDeck.Text = FormatDeck(GameApp.Save.Decks[_selectedDeck]) + (ready ? "\n✓ 已就绪" : "");
         var remote = _room?.RemoteDeck;
-        _otherDeck.Text = remote == null ? "等待对手" : FormatDeck(remote) + (ready ? "\n已就绪" : "\n正在确认…");
+        _otherDeck.Text = remote == null ? "等待对手加入…" : FormatDeck(remote) + (ready ? "\n✓ 已就绪" : "\n正在同步卡组…");
 
         if (_connection is { IsHost: true })
         {
@@ -447,13 +484,16 @@ public sealed partial class LobbyScene : Control
                 .Where(ip => IPAddress.TryParse(ip, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(parsed))
                 .Take(3)
                 .ToArray();
-            string addressLine = localAddresses.Length == 0 ? "本机地址不可用" : string.Join("\n", localAddresses);
-            _roomAddress.Text = $"本机 IP\n{addressLine}\n端口 {_roomPort}";
+            string addressLine = localAddresses.Length == 0 ? "本机地址不可用" : string.Join(" / ", localAddresses);
+            _roomAddress.Text = $"本机 IP：{addressLine}\n监听端口：{_roomPort}";
         }
-        else if (connecting) _roomAddress.Text = $"主机 IP\n{_roomPeerAddress}\n端口 {_roomPort}";
+        else if (connecting)
+        {
+            _roomAddress.Text = $"连接主机：{_roomPeerAddress}\n端口：{_roomPort}";
+        }
 
         if (starting) ShowStatus("正在同步开局…");
-        else if (ready) ShowStatus(_connection?.IsHost == true ? "双方已就绪，可以开始对战。" : "双方已就绪，等待房主开始。");
+        else if (ready) ShowStatus(_connection?.IsHost == true ? "✓ 双方已就绪，点击「开始对战」即可开局！" : "✓ 双方已就绪，等待房主开始对战。");
     }
 
     private static string FormatDeck(DeckDefinition deck) =>
@@ -462,7 +502,7 @@ public sealed partial class LobbyScene : Control
     private void ShowStatus(string message, bool error = false)
     {
         _status.Text = message;
-        _status.AddThemeColorOverride("font_color", error ? new Color("982447") : StudioMaterials.InkBlack);
+        _status.AddThemeColorOverride("font_color", error ? new Color("FF8FA3") : ToyUiKit.PopYellow);
     }
 
     private static VBoxContainer Stack(int gap)
@@ -472,52 +512,32 @@ public sealed partial class LobbyScene : Control
         return stack;
     }
 
-    private static VBoxContainer AddColumn(HBoxContainer row, Color background, Color border)
-    {
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(510, 450), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        panel.AddThemeStyleboxOverride("panel", MakePanel(background, border, 22));
-        row.AddChild(panel);
-        var stack = Stack(12);
-        panel.AddChild(stack);
-        return stack;
-    }
-
-    private static Label CreateLabel(string text, int fontSize, Color color)
-    {
-        var label = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore };
-        label.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        label.AddThemeFontSizeOverride("font_size", fontSize);
-        label.AddThemeColorOverride("font_color", color);
-        return label;
-    }
-
     private static LineEdit CreateInput(string placeholder, int maxLength)
     {
         var line = new LineEdit
         {
             PlaceholderText = placeholder,
             MaxLength = maxLength,
-            CustomMinimumSize = new Vector2(0, 58),
+            CustomMinimumSize = new Vector2(0, 48),
             ClearButtonEnabled = true,
         };
         line.AddThemeFontOverride("font", AcrylicActors.HeavyFont);
-        line.AddThemeFontSizeOverride("font_size", 25);
-        line.AddThemeColorOverride("font_color", StudioMaterials.InkBlack);
-        line.AddThemeColorOverride("font_placeholder_color", new Color("536176"));
-        line.AddThemeColorOverride("caret_color", StudioMaterials.InkBlack);
-        line.AddThemeStyleboxOverride("normal", MakePanel(Colors.White, StudioMaterials.InkBlack, 10));
-        var focus = MakePanel(Colors.Transparent, StudioMaterials.TeamACyan, 10);
+        line.AddThemeFontSizeOverride("font_size", 20);
+        line.AddThemeColorOverride("font_color", ToyUiKit.ComicInk);
+        line.AddThemeColorOverride("font_placeholder_color", new Color("64748B"));
+        line.AddThemeColorOverride("caret_color", ToyUiKit.ComicInk);
+        var normal = new StyleBoxFlat
+        {
+            BgColor = Colors.White,
+            BorderColor = ToyUiKit.ComicInk,
+            BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 4,
+            CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, CornerRadiusBottomLeft = 12, CornerRadiusBottomRight = 12,
+            ContentMarginLeft = 14, ContentMarginRight = 12, ContentMarginTop = 6, ContentMarginBottom = 6,
+        };
+        var focus = (StyleBoxFlat)normal.Duplicate();
+        focus.BorderColor = ToyUiKit.DockCyan;
+        line.AddThemeStyleboxOverride("normal", normal);
         line.AddThemeStyleboxOverride("focus", focus);
         return line;
     }
-
-    private static StyleBoxFlat MakePanel(Color background, Color border, int padding) => new()
-    {
-        BgColor = background,
-        BorderColor = border,
-        BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 4,
-        CornerRadiusTopLeft = 16, CornerRadiusTopRight = 16, CornerRadiusBottomLeft = 16, CornerRadiusBottomRight = 16,
-        ContentMarginLeft = padding, ContentMarginRight = padding,
-        ContentMarginTop = padding, ContentMarginBottom = padding,
-    };
 }

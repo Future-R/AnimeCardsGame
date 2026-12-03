@@ -616,7 +616,7 @@
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "登场或亡语：如果你手牌中有「被封印者的右臂」、「被封印者的左臂」、「被封印者的右足」、「被封印者的左足」各一张，你获得决斗胜利。",
+    "text": "登场或亡语：若手牌中有被封印者的右臂、被封印者的左臂、被封印者的右足、被封印者的左足，获得胜利。",
     "art": "res://assets/cards/S2-017.webp",
     "artSource": "http://www.ygotoken.com/images/webp/4027.webp",
     "collectible": true,

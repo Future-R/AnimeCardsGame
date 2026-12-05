@@ -10,7 +10,7 @@ namespace CardGame.Core.Data;
 /// </summary>
 public sealed class CardDatabase
 {
-    public static readonly string[] KnownTribes = { "Dragon", "Undead", "Spellcaster", "Demon", "Warrior", "Mech", "Rock", "Aquatic", "Elemental", "Beast", "Reptile", "Divine", "Psychic", "Artifact" };
+    public static readonly string[] KnownTribes = { "Dragon", "Undead", "Spellcaster", "Demon", "Warrior", "Mech", "Rock", "Aquatic", "Elemental", "Beast", "Reptile", "Divine", "Psychic", "Artifact", "Plant" };
 
     /// <summary>种族英文键 → 中文名（Core 层展示用，规则里不参与判断）。</summary>
     public static string TribeZhName(string tribe) => tribe switch
@@ -182,7 +182,8 @@ public sealed class CardDatabase
                 case ActionOp.SwapAtkHp when a.Target is null:
                     err("SwapAtkHp 缺少 target"); break;
             }
-            if (a.CardId != null && !_byId.ContainsKey(a.CardId)) err($"引用了不存在的卡牌 {a.CardId}");
+            if (a.CardId != null && a.CardId != RulesConfig.CoinCardId && !_byId.ContainsKey(a.CardId))
+                err($"引用了不存在的卡牌 {a.CardId}");
             if (a.ThenActions != null) ValidateActions(a.ThenActions, hasChosenTarget, err);
         }
     }

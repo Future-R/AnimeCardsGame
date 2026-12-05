@@ -29,7 +29,7 @@ public enum Card2DPreset
 public sealed partial class StyledCard2D : Control
 {
     private static readonly Regex RichTokenRegex = new(
-        @"【融合】|【继承·[^】]+】|亡语：|陷阱：|(?:登场|弃置|抉择|元素链|共鸣)：|协同(?:·[^：\s，。]+)?：|护符\d*：|守护|屏障|突袭|冲锋|潜行|死触|魔免|吸血|回响|重铸",
+        @"【融合】|【继承·[^】]+】|亡语：|陷阱：|(?:登场|弃置|抉择|传承|共鸣)：|协同(?:·[^：\s，。]+)?：|护符\d*：|守护|屏障|突袭|冲锋|潜行|死触|魔免|吸血|回响|重铸",
         RegexOptions.Compiled);
 
     private readonly Card2DPreset _preset;

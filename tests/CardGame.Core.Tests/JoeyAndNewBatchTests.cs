@@ -247,7 +247,7 @@ public class JoeyAndNewBatchTests
         Give(engine, state, 1, "独眼巨人", Zone.Board, slot: 0);
         Give(engine, state, 1, "独眼巨人", Zone.Board, slot: 1);
         Give(engine, state, 1, "独眼巨人", Zone.Board, slot: 2);
-        var raptor = Give(engine, state, 0, "狂野迅猛龙", Zone.Hand);
+        var raptor = Give(engine, state, 0, "恐龙 狂野迅猛龙", Zone.Hand);
         Assert.Equal(1, engine.GetCost(state, raptor)); // 敌方3个 - 我方0个 = 减3费 → 1费！
         state.Players[0].Mana = 10;
         engine.Apply(state, new PlayCardCmd(0, raptor.Id, SlotIndex: 0));

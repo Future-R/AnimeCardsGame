@@ -184,8 +184,32 @@ public sealed class PlayerState
     public int FatigueCounter { get; set; }
     public bool HeroPowerUsedThisTurn { get; set; }
     public bool PassiveUsedThisTurn { get; set; }
+    /// <summary>城之内「强运」剩余重掷次数（每回合 +1，最多存 5 次）。</summary>
+    public int StrongLuckCharges { get; set; }
     public bool PlayedElementalThisTurn { get; set; }
     public bool PlayedElementalLastTurn { get; set; }
+    /// <summary>本回合打出过的牌的种族（去重，按首次出现顺序）；用于「传承」判定。</summary>
+    public List<string> PlayedTribesThisTurn { get; private set; } = new();
+    /// <summary>上回合打出过的牌的种族（去重，按首次出现顺序）。</summary>
+    public List<string> PlayedTribesLastTurn { get; private set; } = new();
+    /// <summary>本回合是否已解除过协同；为 true 时本回合不能再把随从协同到其他随从上。</summary>
+    public bool SupportDetachedThisTurn { get; set; }
+    /// <summary>本回合己方随从进化的次数。</summary>
+    public int EvolutionsThisTurn { get; set; }
+    /// <summary>本局己方随从累计进化次数。</summary>
+    public int EvolutionsThisGame { get; set; }
+    /// <summary>「优秀素质」：对手**下个回合的下一张**法术/随从牌费用增加（打出即消耗，回合结束未用则作废）。</summary>
+    public int NextTurnSpellCostPenalty { get; set; }
+    public int NextTurnMinionCostPenalty { get; set; }
+    /// <summary>上述惩罚生效的回合号（-1 = 无）。</summary>
+    public int CostPenaltyTurn { get; set; } = -1;
+    /// <summary>本回合最近一次抉择的来源（用于待兼诗歌剧重放）。</summary>
+    public bool HasLastChoice { get; set; }
+    public string LastChoiceCardId { get; set; } = "";
+    public int LastChoiceEntityId { get; set; }
+    public int LastChoiceIndex { get; set; }
+    public int LastChoiceTargetId { get; set; }
+    public int LastChoiceTurn { get; set; } = -1;
     public int TurnsStarted { get; set; }
     public bool DragonMirrorUsedThisTurn { get; set; }
     /// <summary>上一次结算时的共鸣状态（用于检测“从非共鸣变为共鸣”）。</summary>
@@ -194,6 +218,8 @@ public sealed class PlayerState
     public int ArtifactsDied { get; set; }
     /// <summary>本回合结束时需要额外抽的牌数（一次性延迟效果，如「创造术」）。</summary>
     public int PendingEndTurnDraws { get; set; }
+    /// <summary>本回合结束时需要返回手牌的随从实体（如「星遗物的机忆」召唤的 3/3 复制）。</summary>
+    public List<int> PendingEndTurnReturns { get; private set; } = new();
 
     /// <summary>最后一次对本方英雄造成伤害的来源名称（战败复盘用；无来源时为空）。</summary>
     public string LastHeroDamageSource { get; set; } = "";
@@ -241,6 +267,9 @@ public sealed class PlayerState
         copy.SpellSlots = (int[])SpellSlots.Clone();
         copy.Graveyard = new List<int>(Graveyard);
         copy.SpellsCastHistory = new List<string>(SpellsCastHistory);
+        copy.PendingEndTurnReturns = new List<int>(PendingEndTurnReturns);
+        copy.PlayedTribesThisTurn = new List<string>(PlayedTribesThisTurn);
+        copy.PlayedTribesLastTurn = new List<string>(PlayedTribesLastTurn);
         copy.RelicIds = new List<string>(RelicIds);
         copy.TriggeredOnceRelics = new List<string>(TriggeredOnceRelics);
         copy.SpecialRules = new List<BattleSpecialRule>(SpecialRules.Count);
@@ -347,6 +376,10 @@ public sealed class GameState
     public PendingChoice? PendingChoice { get; set; }
     public List<QueuedAction> ActionQueue { get; private set; } = new();
     public List<string> DeadMinionCardIds { get; private set; } = new();
+    /// <summary>地标锁定：打出地标的座位（-1 = 无锁定）。</summary>
+    public int LandmarkLockSeat { get; set; } = -1;
+    /// <summary>地标锁定到期回合（该回合结束时解锁）。</summary>
+    public int LandmarkLockExpireTurn { get; set; } = -1;
 
     public IReadOnlyList<Entity> Entities => _entities;
     internal ReplayEntityStats[]? ReplayStats { get; private set; }
@@ -420,6 +453,8 @@ public sealed class GameState
             NextPlayOrder = NextPlayOrder,
             NextEnchantmentId = NextEnchantmentId,
             PendingChoice = PendingChoice?.Clone(),
+            LandmarkLockSeat = LandmarkLockSeat,
+            LandmarkLockExpireTurn = LandmarkLockExpireTurn,
             ActionQueue = new List<QueuedAction>(ActionQueue.Count),
             DeadMinionCardIds = new List<string>(DeadMinionCardIds),
             _entities = new List<Entity>(_entities.Count),

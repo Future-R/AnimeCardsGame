@@ -192,6 +192,18 @@ public sealed class RogueEconomyConfig
     public int OverkillBonusMaxDp { get; init; } = 40;
     public int RemainingHpDpPerPoint { get; init; } = 2;
 
+    // DP 结算条目名称（支持占位符：{floor} {turns} {count} {amount} {hp}）
+    public string WinBaseLabel { get; init; } = "第 {floor} 关胜场基础奖";
+    public string NoDamageLabel { get; init; } = "无伤完胜 (NO DAMAGE)";
+    public string ComebackLabel { get; init; } = "逆境绝地翻盘 (COMEBACK)";
+    public string QuickWinLabel { get; init; } = "速战速决 ({turns} 回合)";
+    public string FusionLabel { get; init; } = "融合召唤演出 ×{count}";
+    public string SpellMasterLabel { get; init; } = "魔法大师 (施法 {count} 次)";
+    public string TrapLabel { get; init; } = "陷阱战术大师 ×{count}";
+    public string OverkillLabel { get; init; } = "绝杀伤害溢出 (+{amount})";
+    public string RemainingHpLabel { get; init; } = "剩余生命奖励 ({hp} HP)";
+    public string PenaltyLabel { get; init; } = "弹尽援绝";
+
     public int GetCardShopPrice(Rarity r) => r switch
     {
         Rarity.Common => ShopCardPriceCommon,
@@ -314,7 +326,7 @@ public sealed class RogueCatalog
             foreach (var cid in e.Deck)
                 if (!db.TryGet(cid, out var c) || c.IsFusion) errs.Add($"敌人 {e.Id} 主牌组包含无效或融合卡：{cid}");
             foreach (var cid in e.ExtraDeck)
-                if (!db.TryGet(cid, out var c) || !c.IsFusion) errs.Add($"敌人 {e.Id} 额外牌组包含非融合卡：{cid}");
+                if (!db.TryGet(cid, out var c) || !(c.IsFusion || c.IsLandmark)) errs.Add($"敌人 {e.Id} 额外牌组包含非融合/地标卡：{cid}");
             if (!string.IsNullOrEmpty(e.EnemyPackId) && !_packsById.ContainsKey(e.EnemyPackId))
                 errs.Add($"敌人 {e.Id} 引用了不存在的敌人包：{e.EnemyPackId}");
             foreach (var rid in e.RelicIds)

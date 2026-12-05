@@ -119,6 +119,7 @@
           "trigger": "Deathrattle",
           "condition": {
             "elementalChain": false,
+            "inheritance": false,
             "hasEmptyMinionSlot": false,
             "resonance": false,
             "yourTurn": true,
@@ -143,9 +144,11 @@
           "trigger": "Deathrattle",
           "condition": {
             "elementalChain": false,
+            "inheritance": false,
             "hasEmptyMinionSlot": false,
             "not": {
               "elementalChain": false,
+              "inheritance": false,
               "hasEmptyMinionSlot": false,
               "resonance": false,
               "yourTurn": true,
@@ -215,7 +218,7 @@
       "keywords": [],
       "fusionMaterials": [],
       "fusionRules": [],
-      "text": "使一个随从获得四次进化。将一张「究极进化药」洗入牌库。",
+      "text": "使一个随从获得四次进化。\n将一张「究极进化药」洗入牌库。",
       "art": "res://assets/cards/S3-T06.webp",
       "artSource": "http://www.ygotoken.com/images/webp/5909.webp",
       "collectible": false,
@@ -311,8 +314,8 @@
       "fusionMaterials": [],
       "fusionRules": [],
       "text": "",
-      "art": "",
-      "artSource": "",
+      "art": "res://assets/cards/S3-T08.webp",
+      "artSource": "替罪羊5.png",
       "collectible": false,
       "effects": []
     },
@@ -452,6 +455,7 @@
         "trigger": "Battlecry",
         "condition": {
           "elementalChain": false,
+          "inheritance": false,
           "hasEmptyMinionSlot": false,
           "resonance": true,
           "yourTurn": false,
@@ -1048,6 +1052,903 @@
             "temporary": false,
             "keepEnchantments": false,
             "name": "Benedictus"
+          }
+        ]
+      }
+    ]
+  },
+  "光明的未来": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "PsychicRebirth"
+          }
+        ]
+      },
+      {
+        "trigger": "OnPlaySpell",
+        "condition": {
+          "elementalChain": false,
+          "inheritance": false,
+          "hasEmptyMinionSlot": false,
+          "resonance": true,
+          "yourTurn": false,
+          "hasTokenInHand": false
+        },
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "冰翡底 伊尼恩摇篮": {
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "Buff",
+            "filter": {
+              "who": "All",
+              "tribe": "Elemental",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "atk": 0,
+            "hp": 2,
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "OnAnyElementalMinionPlayed",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "IceCradleFreeze"
+          }
+        ]
+      }
+    ]
+  },
+  "冰翡之爱姬尔": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "AegirBattlecry"
+          }
+        ]
+      },
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Freeze",
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Enemy",
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "冰翡艇 海神盔虾": {
+    "synergy": {
+      "requireTribe": "Elemental",
+      "grantKeywords": [],
+      "ignoreTaunt": false,
+      "immuneWhileAttacking": false,
+      "multiStrike": 0,
+      "trample": false,
+      "atk": 1,
+      "hp": 3,
+      "freezeOnDamage": false
+    },
+    "keywords": [
+      "Synergy"
+    ],
+    "effects": [
+      {
+        "trigger": "OnHostAttack",
+        "actions": [
+          {
+            "op": "Buff",
+            "target": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Minion",
+              "tribe": "Elemental",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 3,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "冰翡之特蕾莫拉": {
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "TremoraDeath"
+          }
+        ]
+      }
+    ]
+  },
+  "冰翡艇 翠鸟": {
+    "synergy": {
+      "requireTribe": "Elemental",
+      "grantKeywords": [],
+      "ignoreTaunt": false,
+      "immuneWhileAttacking": false,
+      "multiStrike": 0,
+      "trample": false,
+      "atk": 1,
+      "hp": 7,
+      "freezeOnDamage": true
+    },
+    "keywords": [
+      "Synergy"
+    ],
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "KingfisherDeath"
+          }
+        ]
+      }
+    ]
+  },
+  "冰翡帝 科斯默克洛": {
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "Buff",
+            "filter": {
+              "who": "All",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "atk": -3,
+            "hp": 0,
+            "scope": "Enemy",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "冰翡侵蚀": {
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "FrostErosion"
+          }
+        ]
+      }
+    ]
+  },
+  "优秀素质": {
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "对手下个回合打出的第一张法术牌法力消耗+3",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "QualitySpell"
+              }
+            ]
+          },
+          {
+            "text": "对手下个回合打出的第一张随从牌法力消耗+3",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "QualityMinion"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "待兼诗歌剧": {
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "触发本回合上一个抉择",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "MachikanePoem"
+              }
+            ]
+          },
+          {
+            "text": "所有友方随从获得+1/+1",
+            "actions": [
+              {
+                "op": "Buff",
+                "target": {
+                  "who": "All",
+                  "side": "Friendly",
+                  "kind": "Minion",
+                  "excludeSelf": false
+                },
+                "atk": 1,
+                "hp": 1,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "米浴": {
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "target": {
+          "who": "Chosen",
+          "side": "Enemy",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [],
+        "options": [
+          {
+            "text": "对一名敌方随从造成1点伤害",
+            "actions": [
+              {
+                "op": "Damage",
+                "amount": 1,
+                "target": {
+                  "who": "Chosen",
+                  "excludeSelf": false
+                },
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          },
+          {
+            "text": "恢复所有角色5点生命",
+            "actions": [
+              {
+                "op": "Heal",
+                "amount": 5,
+                "target": {
+                  "who": "All",
+                  "side": "Any",
+                  "kind": "Character",
+                  "excludeSelf": false
+                },
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "爱丽数码": {
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "随机召唤牌库一个随从的1/1复制并触发抉择",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "DigitalSummon"
+              }
+            ]
+          },
+          {
+            "text": "将三张幸运币置入手牌",
+            "actions": [
+              {
+                "op": "AddToHand",
+                "count": 3,
+                "cardId": "SYS-COIN",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "东海帝王": {
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "获得冲锋",
+            "actions": [
+              {
+                "op": "GiveKeyword",
+                "target": {
+                  "who": "Self",
+                  "excludeSelf": false
+                },
+                "keyword": "Charge",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          },
+          {
+            "text": "获得2连击",
+            "actions": [
+              {
+                "op": "GiveMultiStrike",
+                "target": {
+                  "who": "Self",
+                  "excludeSelf": false
+                },
+                "count": 2,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "欢迎来到特雷森学园": {
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "抽两张抉择牌",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "TresenDrawChoices"
+              }
+            ]
+          },
+          {
+            "text": "抽五张牌，弃掉其中的非抉择牌",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "TresenDrawFive"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "热量推动": {
+    "effects": [
+      {
+        "trigger": "OnChooseOne",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "HeatPush"
+          }
+        ]
+      }
+    ]
+  },
+  "黎明将至": {
+    "effects": [
+      {
+        "trigger": "OnFriendlyMinionDied",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DawnReturns"
+          }
+        ]
+      }
+    ]
+  },
+  "特级暴发户恐龙王": {
+    "fusionMaterials": [
+      "超级恐龙王",
+      "暴发户恐龙王"
+    ],
+    "effects": [
+      {
+        "trigger": "AfterSelfAttack",
+        "condition": {
+          "elementalChain": false,
+          "inheritance": false,
+          "hasEmptyMinionSlot": false,
+          "has": {
+            "who": "All",
+            "side": "Friendly",
+            "kind": "Card",
+            "zone": "Graveyard",
+            "cardName": "哥布林暴发户",
+            "excludeSelf": false
+          },
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false
+        },
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Card",
+              "zone": "Graveyard",
+              "type": "Spell",
+              "excludeSelf": false
+            },
+            "count": 3,
+            "then": "Cast",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "超级恐龙王": {
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "SummonHighestBeast"
+          }
+        ]
+      }
+    ]
+  },
+  "暴发户恐龙王": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "cardName": "哥布林暴发户",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "BothDrawOne"
+          }
+        ]
+      }
+    ]
+  },
+  "侏罗纪世界": {
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "Buff",
+            "filter": {
+              "who": "All",
+              "nameContains": "恐龙",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "atk": 3,
+            "hp": 0,
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "Buff",
+            "filter": {
+              "who": "All",
+              "tribe": "Beast",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "atk": 0,
+            "hp": 3,
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "OnMinionEvolved",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Buff",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "恐龙 严峻翼龙": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": false,
+          "inheritance": false,
+          "hasEmptyMinionSlot": false,
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false,
+          "evolutionsThisTurnGte": 1
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "ShuffleRandomEnemyHand"
+          }
+        ]
+      }
+    ]
+  },
+  "恐龙 机械镰刀盗龙": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DrawPerEvolution"
+          }
+        ]
+      }
+    ]
+  },
+  "恐龙 刃棘龙": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": false,
+          "inheritance": false,
+          "hasEmptyMinionSlot": false,
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false,
+          "evolutionsThisGameGte": 6
+        },
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 3,
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  "恐力重压": {
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionAttacks",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DinoPressure"
+          }
+        ]
+      }
+    ]
+  },
+  "超越进化": {
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionPlayed",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "EvolutionSurge"
+          }
+        ]
+      }
+    ]
+  },
+  "星遗物刻印的伤痕": {
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "Buff",
+            "filter": {
+              "who": "All",
+              "tribe": "Psychic",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 1,
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "OnAnyMinionSummoned",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "StarshineLandmark"
+          }
+        ]
+      }
+    ]
+  },
+  "绀碧之机界骑士": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "AzureKnight"
+          }
+        ]
+      }
+    ]
+  },
+  "苍穹之机界骑士": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "SkyKnight"
+          }
+        ]
+      }
+    ]
+  },
+  "红莲之机界骑士": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "CrimsonKnight"
+          }
+        ]
+      }
+    ]
+  },
+  "紫宵之机界骑士": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "zone": "Board",
+          "tribe": "Psychic",
+          "excludeSelf": true
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "VioletKnight"
+          }
+        ]
+      }
+    ]
+  },
+  "星遗物的机忆": {
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "StarMemory"
+          }
+        ]
+      }
+    ]
+  },
+  "宵星之自鸣天琴・机界骑士": {
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "NightingaleKnight"
           }
         ]
       }

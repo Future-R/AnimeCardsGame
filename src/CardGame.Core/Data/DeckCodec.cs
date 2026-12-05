@@ -56,8 +56,9 @@ public static class DeckCodec
                     errors.Add($"不可收集衍生物不能放入卡组：{card.Name}");
                 if (!allowMythic && card.Rarity == Rarity.Mythic)
                     errors.Add($"肉鸽专属神话牌不能放入常规对战卡组：{card.Name}");
-                if (card.IsFusion != isExtra)
-                    errors.Add(card.IsFusion ? $"融合牌只能放入额外卡组：{card.Name}" : $"额外卡组只能放入融合牌：{card.Name}");
+                bool extraOnly = card.IsFusion || card.IsLandmark;
+                if (extraOnly != isExtra)
+                    errors.Add(extraOnly ? $"融合/地标牌只能放入额外卡组：{card.Name}" : $"额外卡组只能放入融合牌或地标牌：{card.Name}");
 
                 counts.TryGetValue(card.Name, out var entry);
                 counts[card.Name] = (card, entry.Count + 1);
@@ -232,7 +233,7 @@ public static class DeckCodec
         var counts = copy.CardIds.GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         var cfg = new RulesConfig();
         // 神话牌是肉鸽专属，常规卡组不收录（否则 0 费神话牌会被当成最便宜的补位牌塞进预组）
-        foreach (var c in db.All.Where(c => c.Collectible && !c.IsFusion && c.Rarity != Rarity.Mythic).OrderBy(c => c.Cost).ThenBy(c => c.Id, StringComparer.Ordinal))
+        foreach (var c in db.All.Where(c => c.Collectible && !c.IsFusion && !c.IsLandmark && c.Rarity != Rarity.Mythic).OrderBy(c => c.Cost).ThenBy(c => c.Id, StringComparer.Ordinal))
         {
             if (copy.CardIds.Count >= deckSize) break;
             int max = c.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : cfg.MaxCopiesPerCard;
@@ -260,7 +261,7 @@ public static class DeckCodec
         {
             if (deck.CardIds.Count >= cfg.DeckSize) break;
             var def = db.FindByName(cardName);
-            if (def == null || !def.Collectible || def.IsFusion) continue;
+            if (def == null || !def.Collectible || def.IsFusion || def.IsLandmark) continue;
             int max = def.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : Math.Min(want, cfg.MaxCopiesPerCard);
             for (int i = 0; i < max && deck.CardIds.Count < cfg.DeckSize; i++)
                 deck.CardIds.Add(def.Id);
@@ -271,7 +272,7 @@ public static class DeckCodec
             {
                 if (deck.ExtraCardIds.Count >= cfg.ExtraDeckSize) break;
                 var def = db.FindByName(cardName);
-                if (def == null || !def.Collectible || !def.IsFusion) continue;
+                if (def == null || !def.Collectible || !(def.IsFusion || def.IsLandmark)) continue;
                 int max = def.Rarity == Rarity.Legendary ? cfg.MaxCopiesLegendary : Math.Min(want, cfg.MaxCopiesPerCard);
                 for (int i = 0; i < max && deck.ExtraCardIds.Count < cfg.ExtraDeckSize; i++)
                     deck.ExtraCardIds.Add(def.Id);

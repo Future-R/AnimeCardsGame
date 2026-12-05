@@ -271,6 +271,12 @@ app.MapPost("/api/rogue/relics", (List<RelicDef> relics) =>
     return ok ? Results.Ok(new { ok = true, count = relics.Count }) : Results.BadRequest(new { ok = false, errors });
 });
 
+app.MapPost("/api/rogue/economy", (RogueEconomyConfig economy) =>
+{
+    var (ok, errors) = rogueRepo.SaveEconomy(economy);
+    return ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false, errors });
+});
+
 app.MapPost("/api/rogue/heroes", (List<AdventureHeroConfig> configs) =>
 {
     var (ok, errors) = rogueRepo.SaveHeroConfigs(configs);
@@ -376,12 +382,6 @@ app.MapPost("/api/rogue/enemies", (List<EnemyDef> enemies) =>
 {
     var (ok, errors) = rogueRepo.SaveEnemies(enemies);
     return ok ? Results.Ok(new { ok = true, count = enemies.Count }) : Results.BadRequest(new { ok = false, errors });
-});
-
-app.MapPost("/api/rogue/economy", (RogueEconomyConfig eco) =>
-{
-    var (ok, errors) = rogueRepo.SaveEconomy(eco);
-    return ok ? Results.Ok(new { ok = true }) : Results.BadRequest(new { ok = false, errors });
 });
 
 app.Lifetime.ApplicationStarted.Register(() =>

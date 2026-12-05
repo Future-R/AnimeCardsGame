@@ -355,6 +355,74 @@
     ]
   },
   {
+    "id": "MY-013",
+    "name": "双子座",
+    "set": "MYTHIC",
+    "type": "Minion",
+    "rarity": "Mythic",
+    "cost": 2,
+    "attack": 3,
+    "health": 2,
+    "tribes": [
+      "Psychic"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：如果你的牌库中没有同名牌，发现一张神话牌，将其置入你的手牌、墓地、牌库。",
+    "art": "",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "Gemini"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "MY-014",
+    "name": "炼金术士 萝乐娜",
+    "set": "MYTHIC",
+    "type": "Minion",
+    "rarity": "Mythic",
+    "cost": 2,
+    "attack": 1,
+    "health": 1,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：如果你的牌库中没有法力消耗为奇数的牌，尽可能将随机药水置入你的手牌，并使其法力消耗变为0点。",
+    "art": "res://assets/cards/MY-014.webp",
+    "artSource": "萝乐娜2.jpg",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "Rorona"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "MY-010",
     "name": "圣剑 湖中剑",
     "set": "MYTHIC",

@@ -6,15 +6,10 @@ namespace AnimeCardsGame.App;
 
 /// <summary>
 /// 二次元潮玩风格主菜单入口：
-/// 左栏为暖米白盲盒出战卡盒陈列台（展示当前出战英雄 1:1 形象与快速切换/编辑）；
-/// 右栏为波普珊瑚粉 + 酸柠黄斜纹机能模式舱（单人冒险 / 快速对战 / 局域网对战 / 收藏构筑 / 回放录像）。
+/// 主界面只保留波普珊瑚粉 + 酸柠黄斜纹机能模式舱（单人冒险 / 快速对战 / 局域网对战 / 收藏构筑 / 回放录像）。
 /// </summary>
 public partial class MainMenu : Control
 {
-    private TextureRect _heroArtRect = null!;
-    private Label _deckNameLbl = null!;
-    private Label _heroMetaLbl = null!;
-    private Button _deckSelectBtn = null!;
     private string? _capturePath;
     private int _captureFrames = -1;
 
@@ -26,7 +21,6 @@ public partial class MainMenu : Control
         GameApp.ApplyRenderSettingsToViewport(GetViewport());
 
         BuildMenuUi();
-        RefreshDeckShowcase();
 
         string? envCap = System.Environment.GetEnvironmentVariable("MENU_CAPTURE");
         if (!string.IsNullOrEmpty(envCap))
@@ -67,60 +61,15 @@ public partial class MainMenu : Control
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(center);
 
-        var mainSplit = new HBoxContainer();
-        mainSplit.AddThemeConstantOverride("separation", 26);
-        center.AddChild(mainSplit);
-
-        // ================= 左栏：暖米白盲盒出战卡盒展柜 =================
-        var (stagePanel, leftCol) = ToyUiKit.CreateCreamStagePanel("当前出战卡盒", padX: 28, padY: 22, showHalftone: true);
-        stagePanel.CustomMinimumSize = new Vector2(460f, 600f);
-        mainSplit.AddChild(stagePanel);
-
-        leftCol.Alignment = BoxContainer.AlignmentMode.Center;
-        leftCol.AddThemeConstantOverride("separation", 12);
-
-        var logoTitle = ToyUiKit.MakeTitleLabel("ANIME CARDS", 44, ToyUiKit.ComicInk, HorizontalAlignment.Center);
-        leftCol.AddChild(logoTitle);
-
-        var subBadge = ToyUiKit.MakePillBadge("✦ 综漫潮玩决斗台 ✦", ToyUiKit.ComicInk, ToyUiKit.PopYellow, fontSize: 15);
-        subBadge.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-        leftCol.AddChild(subBadge);
-
-        // 严格 1:1 正方形出战英雄立牌视窗
-        var artBox = new PanelContainer
-        {
-            CustomMinimumSize = new Vector2(228f, 228f),
-            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-        };
-        artBox.AddThemeStyleboxOverride("panel", ToyUiKit.MakeDarkBayStyle(ToyUiKit.ComicInk, ToyUiKit.ComicInk, radius: 16, padX: 5, padY: 5, borderW: 4));
-        _heroArtRect = new TextureRect
-        {
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-            CustomMinimumSize = new Vector2(218f, 218f),
-        };
-        artBox.AddChild(_heroArtRect);
-        leftCol.AddChild(artBox);
-
-        _deckNameLbl = ToyUiKit.MakeTitleLabel("", 24, ToyUiKit.ComicInk, HorizontalAlignment.Center);
-        leftCol.AddChild(_deckNameLbl);
-
-        _heroMetaLbl = ToyUiKit.MakeBodyLabel("", 16, ToyUiKit.TextMutedOnCream, HorizontalAlignment.Center);
-        leftCol.AddChild(_heroMetaLbl);
-
-        _deckSelectBtn = ToyUiKit.MakeKeycapButton("切换出战卡组 ▸", ToyBtnVariant.PopYellow, height: 48f, fontSize: 20);
-        _deckSelectBtn.Pressed += CycleActiveDeck;
-        leftCol.AddChild(_deckSelectBtn);
-
-        // ================= 右栏：珊瑚粉 + 酸柠黄斜纹机能模式选择舱 =================
-        var (dockOuter, rightCol) = ToyUiKit.CreateHazardDockPanel(ToyUiKit.DockCoral, "决斗模式入口", innerPadX: 24, innerPadY: 22);
-        dockOuter.CustomMinimumSize = new Vector2(520f, 600f);
-        mainSplit.AddChild(dockOuter);
+        // ================= 珊瑚粉 + 酸柠黄斜纹机能模式选择舱（主界面唯一容器） =================
+        var (dockOuter, rightCol) = ToyUiKit.CreateHazardDockPanel(ToyUiKit.DockCoral, "决斗模式入口", innerPadX: 26, innerPadY: 24);
+        dockOuter.CustomMinimumSize = new Vector2(620f, 600f);
+        center.AddChild(dockOuter);
 
         rightCol.Alignment = BoxContainer.AlignmentMode.Center;
         rightCol.AddThemeConstantOverride("separation", 16);
 
-        string rogueText = GameApp.HasActiveRogueRun ? "⚡ 继续单人冒险" : "⚡ 单人肉鸽冒险";
+        string rogueText = GameApp.HasActiveRogueRun ? "⚡ 继续冒险" : "⚡ 单人冒险";
         var rogueBtn = ToyUiKit.MakeKeycapButton(rogueText, ToyBtnVariant.HazardLime, height: 74f, fontSize: 30);
         rogueBtn.Pressed += () =>
         {
@@ -166,40 +115,6 @@ public partial class MainMenu : Control
             GetTree().ChangeSceneToFile("res://scenes/ReplayBrowser.tscn");
         };
         toolRow.AddChild(replayBtn);
-    }
-
-    private void CycleActiveDeck()
-    {
-        var save = GameApp.Save;
-        save.SelectedDeckIndex = (save.SelectedDeckIndex + 1) % save.Decks.Count;
-        GameApp.PersistSave();
-        SoundManager.Play(this, SfxId.UiClick);
-        RefreshDeckShowcase();
-    }
-
-    private void RefreshDeckShowcase()
-    {
-        var deck = GameApp.ActiveDeck;
-        var hero = GameApp.Db.GetHero(deck.HeroId);
-        _deckNameLbl.Text = deck.Name;
-        _heroMetaLbl.Text = $"英雄：{hero.Name}  ·  主牌 {deck.CardIds.Count} / 额外 {deck.ExtraCardIds.Count}";
-        _deckSelectBtn.Text = $"切换卡组（{GameApp.Save.SelectedDeckIndex + 1}/{GameApp.Save.Decks.Count}） ▸";
-
-        var tex = AcrylicActors.LoadCardArt(hero.Art);
-        if (tex == null)
-        {
-            string sig = hero.Id switch
-            {
-                "H-KAIBA" => "青眼白龙",
-                "H-YUGI" => "黑魔术师",
-                "H-JOEY" => "真红眼黑龙",
-                "H-ANZU" => "圣精灵",
-                _ => "青眼白龙",
-            };
-            var card = GameApp.Db.FindByName(sig);
-            if (card != null) tex = AcrylicActors.LoadCardArt(card.Art);
-        }
-        _heroArtRect.Texture = tex;
     }
 
     public static Button MakePopActionBtn(string text, Color bg, Color fg, Color border, float height = 58f, int fontSize = 25)

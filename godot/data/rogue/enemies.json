@@ -93,7 +93,10 @@
             },
             {
               "op": "Draw",
-              "count": 1
+              "count": 1,
+              "spell": false,
+              "temporary": false,
+              "keepEnchantments": false
             }
           ]
         }
@@ -114,10 +117,10 @@
     "extraDeck": [],
     "aiProfile": {
       "name": "工坊学徒",
-      "boardWeightPct": 105,
-      "aggroWeightPct": 95,
+      "boardWeightPct": 120,
+      "aggroWeightPct": 60,
       "handWeightPct": 90,
-      "mistakePercent": 18,
+      "mistakePercent": 30,
       "smartDiscover": false
     },
     "specialRules": [],
@@ -143,6 +146,7 @@
           "trigger": "HeroPower",
           "condition": {
             "elementalChain": false,
+            "inheritance": false,
             "hasEmptyMinionSlot": false,
             "has": {
               "who": "All",
@@ -150,7 +154,10 @@
               "kind": "Minion",
               "zone": "Board",
               "excludeSelf": false
-            }
+            },
+            "resonance": false,
+            "yourTurn": false,
+            "hasTokenInHand": false
           },
           "actions": [
             {
@@ -214,6 +221,7 @@
           "trigger": "HeroPower",
           "condition": {
             "elementalChain": false,
+            "inheritance": false,
             "hasEmptyMinionSlot": false,
             "has": {
               "who": "All",
@@ -222,7 +230,10 @@
               "zone": "Board",
               "tribe": "Beast",
               "excludeSelf": false
-            }
+            },
+            "resonance": false,
+            "yourTurn": false,
+            "hasTokenInHand": false
           },
           "actions": [
             {
@@ -406,8 +417,8 @@
     "extraDeck": [],
     "aiProfile": {
       "name": "逆转武师",
-      "boardWeightPct": 115,
-      "aggroWeightPct": 100,
+      "boardWeightPct": 120,
+      "aggroWeightPct": 60,
       "handWeightPct": 95,
       "mistakePercent": 10,
       "smartDiscover": true
@@ -610,7 +621,11 @@
           "trigger": "HeroPower",
           "condition": {
             "elementalChain": false,
-            "hasEmptyMinionSlot": true
+            "inheritance": false,
+            "hasEmptyMinionSlot": true,
+            "resonance": false,
+            "yourTurn": false,
+            "hasTokenInHand": false
           },
           "actions": [
             {

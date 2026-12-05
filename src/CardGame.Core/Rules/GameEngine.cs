@@ -135,7 +135,7 @@ public sealed class GameEngine
                 foreach (var cardId in extraDeck)
                 {
                     var def = engine.GetCardDef(cardId);
-                    if (!def.IsFusion) throw new ArgumentException("额外卡组只能包含融合随从", nameof(seats));
+                    if (!def.IsFusion && !def.IsLandmark) throw new ArgumentException("额外卡组只能包含融合随从或地标", nameof(seats));
                     p.ExtraDeck.Add(engine.CreateCardEntity(state, def, p.Seat, Zone.ExtraDeck).Id);
                 }
             }
@@ -531,7 +531,11 @@ public sealed class GameEngine
         var def = GetCardDef(ent.CardId);
         if (def.IsEquipment) return true;
         if (def.Type == CardType.Minion)
-            return GetPlayTargetSelector(GetEffects(state, ent), Trigger.Battlecry, chooseIndex) != null;
+        {
+            var fx = GetEffects(state, ent);
+            return GetPlayTargetSelector(fx, Trigger.Battlecry, chooseIndex) != null
+                || GetPlayTargetSelector(fx, Trigger.ChooseOne, chooseIndex) != null;
+        }
         if (def.Type == CardType.Spell && def.SpellKind is not (SpellKind.Trap or SpellKind.Amulet))
             return GetPlayTargetSelector(def.Effects, Trigger.OnPlaySpell, chooseIndex) != null;
         return false;
@@ -562,6 +566,7 @@ public sealed class GameEngine
         for (int i = 0; i < e.Enchantments.Count; i++) atk += e.Enchantments[i].AtkDelta;
         atk += GetEquipmentAttackBonus(state, e);
         atk += GetNormalMinionRelicBonus(state, e);
+        atk += GetSupportStatBonus(state, e, attack: true);
         atk += GetStatAuraBonus(state, e, attack: true);
         return Math.Max(0, atk);
     }
@@ -573,8 +578,25 @@ public sealed class GameEngine
         for (int i = 0; i < e.Enchantments.Count; i++) hp += e.Enchantments[i].HpDelta;
         hp += GetEquipmentHealthBonus(state, e);
         hp += GetNormalMinionRelicBonus(state, e);
+        hp += GetSupportStatBonus(state, e, attack: false);
         hp += GetStatAuraBonus(state, e, attack: false);
         return Math.Max(0, hp);
+    }
+
+    /// <summary>协同后援授予宿主的攻/血加成。</summary>
+    private int GetSupportStatBonus(GameState state, Entity host, bool attack)
+    {
+        if (host.Zone != Zone.Board || host.SupportIds.Count == 0) return 0;
+        int bonus = 0;
+        for (int i = 0; i < host.SupportIds.Count; i++)
+        {
+            var support = state.TryGetEntity(host.SupportIds[i]);
+            if (support == null) continue;
+            var syn = GetCardDef(support.CardId).Synergy;
+            if (syn == null) continue;
+            bonus += attack ? syn.Atk : syn.Hp;
+        }
+        return bonus;
     }
 
     /// <summary>
@@ -610,6 +632,7 @@ public sealed class GameEngine
                     if (act.Filter?.Tribe is { } reqTribe && !targetDef.HasTribe(reqTribe)) continue;
                     if (act.Filter?.Keyword is { } reqKw && !HasKeyword(state, target, reqKw.ToFlag())) continue;
                     if (act.Filter?.NormalMinion == true && !EffectExecutor.IsNormalMinion(targetDef)) continue;
+                    if (act.Filter?.NameContains is { } needle && !targetDef.Name.Contains(needle, StringComparison.Ordinal)) continue;
                     bonus += attack ? act.Atk ?? 0 : act.Hp ?? 0;
                 }
             }
@@ -628,6 +651,13 @@ public sealed class GameEngine
                 if (src.IsDestroyed) continue;
                 AccumulateStatAura(GetEffects(state, src), p, src.Id);
             }
+            for (int slot = 0; slot < p.SpellSlots.Length; slot++)
+            {
+                int sid = p.SpellSlots[slot];
+                if (sid == 0) continue;
+                var src = state.GetEntity(sid);
+                AccumulateStatAura(GetEffects(state, src), p, src.Id);
+            }
         }
         return bonus;
     }
@@ -638,6 +668,7 @@ public sealed class GameEngine
     public bool HasKeyword(GameState state, Entity e, KeywordFlags flag)
     {
         if (state.ReplayStats is { } recorded) return (recorded[e.Id - 1].Keywords & flag) != 0;
+        if (flag is KeywordFlags.Rush or KeywordFlags.Charge && IsRushChargeSuppressed(state, e)) return false;
         if ((e.Keywords & flag) != 0) return true;
         for (int i = 0; i < e.Enchantments.Count; i++)
             if ((e.Enchantments[i].GrantedKeywords & flag) != 0) return true;
@@ -751,6 +782,26 @@ public sealed class GameEngine
         for (int i = 0; i < cardEntity.Enchantments.Count; i++)
             cost += cardEntity.Enchantments[i].CostDelta;
 
+        // 「优秀素质」：对手下个回合的下一张法术/随从牌费用惩罚（仅手牌，打出后清零）
+        var costOwner = state.Players[cardEntity.OwnerSeat];
+        if (cardEntity.Zone == Zone.Hand && costOwner.CostPenaltyTurn == state.TurnNumber)
+        {
+            if (def.Type == CardType.Spell) cost += costOwner.NextTurnSpellCostPenalty;
+            else if (def.Type == CardType.Minion) cost += costOwner.NextTurnMinionCostPenalty;
+        }
+
+        // 「冰翡咒缚」：对手控制「冰翡底 伊尼恩摇篮」时，你的法术费用 +1
+        if (def.Type == CardType.Spell)
+        {
+            for (int s = 0; s < state.Players.Length; s++)
+            {
+                var opp = state.Players[s];
+                if (!opp.IsAlive || opp.Team == costOwner.Team) continue;
+                if (!ControlsLandmark(state, opp.Seat, "冰翡底 伊尼恩摇篮")) continue;
+                if (HasAmuletNamed(state, opp.Seat, "冰翡咒缚")) { cost += 1; break; }
+            }
+        }
+
         void ApplyCostAuraList(GameState st, IReadOnlyList<EffectDef> auraEffects, PlayerState auraOwner)
         {
             for (int ei = 0; ei < auraEffects.Count; ei++)
@@ -857,9 +908,9 @@ public sealed class GameEngine
     {
         if (seat < 0 || seat >= state.Players.Length) return false;
         var p = state.Players[seat];
-        if (!p.IsAlive || p.PassiveUsedThisTurn) return false;
+        if (!p.IsAlive) return false;
         var heroPower = GetHeroPower(p);
-        return heroPower.Passive && heroPower.PassiveId == "StrongLuck";
+        return heroPower.Passive && heroPower.PassiveId == "StrongLuck" && p.StrongLuckCharges > 0;
     }
 
     /// <summary>该座位是否持有指定 PassiveId 的被动英雄技能。</summary>
@@ -984,6 +1035,7 @@ public sealed class GameEngine
             DetachSupportCmd detach => ValidateDetachSupport(state, p, detach),
             TradeCmd tr => ValidateTrade(state, p, tr),
             HeroPowerCmd hp => ValidateHeroPower(state, p, hp),
+            PlayLandmarkCmd lm => ValidatePlayLandmark(state, p, lm),
             _ => "当前阶段不允许该操作",
         };
     }
@@ -1035,7 +1087,8 @@ public sealed class GameEngine
             if (p.MinionSlots[cmd.SlotIndex] != 0) return "该随从槽位已被占用";
 
             // 战吼指向目标检查：有「超载」神器时免选目标，自动对全体合法目标生效
-            var bcTarget = GetPlayTargetSelector(cardEffects, Trigger.Battlecry, cmd.ChooseIndex);
+            var bcTarget = GetPlayTargetSelector(cardEffects, Trigger.Battlecry, cmd.ChooseIndex)
+                ?? GetPlayTargetSelector(cardEffects, Trigger.ChooseOne, cmd.ChooseIndex);
             if (bcTarget != null && !overloadAll)
             {
                 var valid = Effects.ResolveEntities(state, bcTarget, p.Seat, sourceEntityId: ent.Id, forPlayerTargeting: true);
@@ -1195,6 +1248,7 @@ public sealed class GameEngine
 
     private string? ValidateAttachSupport(GameState state, PlayerState p, AttachSupportCmd cmd)
     {
+        if (p.SupportDetachedThisTurn) return "本回合解除过协同，无法再协同随从";
         var supporter = state.TryGetEntity(cmd.SupporterId);
         if (supporter == null || supporter.OwnerSeat != p.Seat || supporter.Zone != Zone.Board)
             return "协同随从不在你场上";
@@ -1418,8 +1472,12 @@ public sealed class GameEngine
     /// <summary>普通出牌效果先确定目标，再检查选中的抉择分支。尚未选分支时检查所有选项。</summary>
     private static SelectorDef? GetPlayTargetSelector(IReadOnlyList<EffectDef> effects, Trigger playTrigger, int? chooseIndex)
     {
-        var target = GetChosenTargetSelector(effects, playTrigger);
-        if (target != null) return target;
+        // 抉择目标按具体选项决定（有的选项不需要目标）
+        if (playTrigger != Trigger.ChooseOne)
+        {
+            var target = GetChosenTargetSelector(effects, playTrigger);
+            if (target != null) return target;
+        }
 
         foreach (var effect in effects)
         {
@@ -1503,6 +1561,12 @@ public sealed class GameEngine
         foreach (int id in p.ExtraDeck)
         {
             var definition = GetCardDef(state.GetEntity(id).CardId);
+            if (definition.IsLandmark)
+            {
+                var lm = new PlayLandmarkCmd(seat, id);
+                if (Validate(state, lm) == null) list.Add(lm);
+                continue;
+            }
             AddFusionCommands(state, p, id, definition.GetExpandedFusionSlots(), 0, new List<int>(), list);
         }
 
@@ -1524,7 +1588,9 @@ public sealed class GameEngine
                 {
                     if (def.Type == CardType.Minion)
                     {
-                        var bcTarget = overloadAll ? null : GetPlayTargetSelector(cardEffects, Trigger.Battlecry, ci);
+                        var bcTarget = overloadAll ? null
+                            : (GetPlayTargetSelector(cardEffects, Trigger.Battlecry, ci)
+                               ?? GetPlayTargetSelector(cardEffects, Trigger.ChooseOne, ci));
                         var targetIds = GetCandidateTargetIds(state, bcTarget, p.Seat, ent.Id, allowZeroWhenEmpty: true);
                         for (int slot = 0; slot < p.MinionSlots.Length; slot++)
                         {
@@ -1785,6 +1851,11 @@ public sealed class GameEngine
                 Effects.RunQueue(state, events);
                 break;
 
+            case PlayLandmarkCmd lm:
+                ExecutePlayLandmark(state, p, lm, events);
+                Effects.RunQueue(state, events);
+                break;
+
             case EndTurnCmd:
                 ExecuteEndTurnForSeat(state, p, events);
                 Effects.RunQueue(state, events);
@@ -1896,6 +1967,12 @@ public sealed class GameEngine
             p.DragonMirrorUsedThisTurn = false;
             p.PlayedElementalLastTurn = p.PlayedElementalThisTurn;
             p.PlayedElementalThisTurn = false;
+            p.PlayedTribesLastTurn.Clear();
+            p.PlayedTribesLastTurn.AddRange(p.PlayedTribesThisTurn);
+            p.PlayedTribesThisTurn.Clear();
+            p.SupportDetachedThisTurn = false;
+            p.EvolutionsThisTurn = 0;
+            if (p.StrongLuckCharges < 5) p.StrongLuckCharges++;
             p.HeroPowerUsedThisTurn = false;
             p.MaxMana = Math.Min(state.Config.MaxMana, p.MaxMana + 1);
             p.OverloadLocked = p.OverloadNext;
@@ -2022,6 +2099,12 @@ public sealed class GameEngine
             p.Mana -= manaPaid;
         }
         ent.PaidBurst = cmd.UseBurst;
+        // 「优秀素质」惩罚只作用于下一张：打出对应类型后清零
+        if (!cmd.UseBurst)
+        {
+            if (def.Type == CardType.Spell) p.NextTurnSpellCostPenalty = 0;
+            else if (def.Type == CardType.Minion) p.NextTurnMinionCostPenalty = 0;
+        }
         if (def.Overload is > 0) p.OverloadNext += def.Overload.Value;
         events.Add(new ManaUpdatedEvt(p.Seat, p.Mana, p.MaxMana, p.OverloadLocked, p.OverloadNext));
 
@@ -2029,6 +2112,11 @@ public sealed class GameEngine
         bool hadStaticEcho = HasKeyword(state, ent, KeywordFlags.Echo);
         events.Add(new CardPlayedEvt(p.Seat, ent.Id, def.Id, manaPaid, cmd.UseBurst));
         if (def.HasTribe("Elemental")) p.PlayedElementalThisTurn = true;
+        for (int ti = 0; ti < def.Tribes.Count; ti++)
+        {
+            string tribe = def.Tribes[ti];
+            if (!p.PlayedTribesThisTurn.Contains(tribe)) p.PlayedTribesThisTurn.Add(tribe);
+        }
 
         if (def.Type == CardType.Minion)
         {
@@ -2057,6 +2145,10 @@ public sealed class GameEngine
             // 造物牌相关触发：机械降神（英雄技能回蓝）/ 加速装置（造物随从回蓝）
             if (def.HasTribe("Artifact"))
                 Effects.NotifyArtifactPlayed(state, p, ent, true, events);
+
+            // 元素随从登场：地标「冰翡底 伊尼恩摇篮」
+            if (def.HasTribe("Elemental"))
+                Effects.NotifyElementalSummoned(state, ent, events);
 
             // 神器「狂野凶猛的大自然」：使用野兽牌时抽一张牌，若抽到野兽，那张牌获得 +2/+2
             if (def.HasTribe("Beast") && HasRelic(state, p.Seat, RelicEffectKind.WildNature))
@@ -2185,6 +2277,47 @@ public sealed class GameEngine
         }
     }
 
+    /// <summary>「发现并施放」：不支付法力，直接结算选中的法术（需要目标时自动选取合法目标）。</summary>
+    public void CastSpellForFree(GameState state, PlayerState p, CardDef def, Entity? existing, List<GameEvent> events)
+    {
+        if (def.Type != CardType.Spell) return;
+
+        // 复用原实体（如从墓地发现的那张），避免留下一张幽灵副本
+        var ent = existing ?? CreateCardEntity(state, def, p.Seat, Zone.Graveyard);
+        ent.Zone = Zone.Graveyard;
+        ent.SlotIndex = -1;
+        if (!p.Graveyard.Contains(ent.Id)) p.Graveyard.Add(ent.Id);
+        events.Add(new CardPlayedEvt(p.Seat, ent.Id, def.Id, 0, false));
+
+        if (def.HasTribe("Elemental")) p.PlayedElementalThisTurn = true;
+        for (int ti = 0; ti < def.Tribes.Count; ti++)
+        {
+            string tribe = def.Tribes[ti];
+            if (!p.PlayedTribesThisTurn.Contains(tribe)) p.PlayedTribesThisTurn.Add(tribe);
+        }
+        if (def.Id != RulesConfig.CoinCardId)
+        {
+            p.SpellsCastHistory.Add(def.Id);
+            p.Metrics.SpellsPlayed++;
+        }
+        EnqueueFriendlySpellTriggers(state, p);
+
+        int targetId = AutoPickSpellTarget(state, p, def, ent.Id);
+        Effects.EnqueueEffectsForTrigger(state, def.Effects, Trigger.OnPlaySpell, p.Seat, ent.Id, def.Id, chosenTargetId: targetId, events: events);
+        Effects.EnqueueChooseOne(state, def.Effects, 0, p.Seat, ent.Id, def.Id, chosenTargetId: targetId, events: events);
+    }
+
+    /// <summary>效果施放法术时自动挑选一个合法目标（确定性随机）。</summary>
+    private int AutoPickSpellTarget(GameState state, PlayerState p, CardDef def, int sourceEntityId)
+    {
+        var selector = GetPlayTargetSelector(def.Effects, Trigger.OnPlaySpell, 0);
+        if (selector == null) return 0;
+        var targets = Effects.ResolveEntities(state, selector, p.Seat, sourceEntityId, forPlayerTargeting: true);
+        targets.RemoveAll(t => t.IsDestroyed || t.IsDormant);
+        if (targets.Count == 0) return 0;
+        return targets[state.Rng.NextInt(targets.Count)].Id;
+    }
+
     private void EnqueueFriendlySpellTriggers(GameState state, PlayerState p)
     {
         var passiveSpell = GetPassiveHeroPowerEffects(p);
@@ -2297,6 +2430,12 @@ public sealed class GameEngine
                     {
                         var atkDef = GetCardDef(attacker.CardId);
                         Effects.EnqueueEffectsForTrigger(state, GetEffects(state, attacker), Trigger.AfterSelfAttack, attacker.OwnerSeat, attacker.Id, atkDef.Id, chosenTargetId: target.Id);
+                        for (int si = 0; si < attacker.SupportIds.Count; si++)
+                        {
+                            var support = state.TryGetEntity(attacker.SupportIds[si]);
+                            if (support == null) continue;
+                            Effects.EnqueueEffectsForTrigger(state, GetEffects(state, support), Trigger.OnHostAttack, attacker.OwnerSeat, support.Id, support.CardId, chosenTargetId: target.Id);
+                        }
                     }
                 }
             }
@@ -2362,6 +2501,192 @@ public sealed class GameEngine
         events.Add(new CardTradedEvt(p.Seat, ent.Id, drawnId));
     }
 
+    /// <summary>某座位第 column 列的对面，敌方卡牌数量（敌方随从 + 敌方后场牌）。</summary>
+    public int CountEnemyCardsInFacingColumn(GameState state, int seat, int column)
+    {
+        if (seat < 0 || seat >= state.Players.Length || column < 0) return 0;
+        int team = state.Players[seat].Team;
+        int count = 0;
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var p = state.Players[s];
+            if (!p.IsAlive || p.Team == team) continue;
+            if (column < p.MinionSlots.Length)
+            {
+                int mid = p.MinionSlots[column];
+                if (mid != 0)
+                {
+                    var m = state.GetEntity(mid);
+                    if (!m.IsDestroyed && !m.IsDormant && GetHealth(state, m) > 0) count++;
+                }
+            }
+            if (column < p.SpellSlots.Length && p.SpellSlots[column] != 0) count++;
+        }
+        return count;
+    }
+
+    /// <summary>某座位第 column 列对面的敌方随从（按座位顺序取第一个）。</summary>
+    public Entity? FindEnemyMinionInFacingColumn(GameState state, int seat, int column)
+    {
+        if (seat < 0 || seat >= state.Players.Length || column < 0) return null;
+        int team = state.Players[seat].Team;
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var p = state.Players[s];
+            if (!p.IsAlive || p.Team == team) continue;
+            if (column >= p.MinionSlots.Length) continue;
+            int mid = p.MinionSlots[column];
+            if (mid == 0) continue;
+            var m = state.GetEntity(mid);
+            if (m.IsDestroyed || m.IsDormant || GetHealth(state, m) <= 0) continue;
+            return m;
+        }
+        return null;
+    }
+
+    /// <summary>当前手牌/战场上的地标（全局唯一）。</summary>
+    public Entity? FindLandmark(GameState state)
+    {
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var p = state.Players[s];
+            for (int slot = 0; slot < p.SpellSlots.Length; slot++)
+            {
+                int id = p.SpellSlots[slot];
+                if (id == 0) continue;
+                var ent = state.GetEntity(id);
+                if (GetCardDef(ent.CardId).IsLandmark) return ent;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>指定座位是否控制某张具名地标。</summary>
+    public bool ControlsLandmark(GameState state, int seat, string landmarkName)
+    {
+        if (seat < 0 || seat >= state.Players.Length) return false;
+        var p = state.Players[seat];
+        for (int slot = 0; slot < p.SpellSlots.Length; slot++)
+        {
+            int id = p.SpellSlots[slot];
+            if (id == 0) continue;
+            var def = GetCardDef(state.GetEntity(id).CardId);
+            if (def.IsLandmark && def.Name == landmarkName) return true;
+        }
+        return false;
+    }
+
+    private bool HasAmuletNamed(GameState state, int seat, string name)
+    {
+        var p = state.Players[seat];
+        for (int slot = 0; slot < p.SpellSlots.Length; slot++)
+        {
+            int id = p.SpellSlots[slot];
+            if (id == 0) continue;
+            var def = GetCardDef(state.GetEntity(id).CardId);
+            if (def.SpellKind == SpellKind.Amulet && def.Name == name) return true;
+        }
+        return false;
+    }
+
+    /// <summary>「冰翡咒缚」：对方突袭/冲锋无效。</summary>
+    private bool IsRushChargeSuppressed(GameState state, Entity e)
+    {
+        if (e.OwnerSeat < 0 || e.OwnerSeat >= state.Players.Length) return false;
+        int myTeam = state.Players[e.OwnerSeat].Team;
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var opp = state.Players[s];
+            if (!opp.IsAlive || opp.Team == myTeam) continue;
+            if (HasAmuletNamed(state, opp.Seat, "冰翡咒缚")) return true;
+        }
+        return false;
+    }
+
+    /// <summary>「冰翡帝 科斯默克洛」：对手控制地标时，其对手的登场/抉择效果无效。</summary>
+    public bool IsEntryEffectSuppressed(GameState state, int effectOwnerSeat)
+    {
+        if (effectOwnerSeat < 0 || effectOwnerSeat >= state.Players.Length) return false;
+        int myTeam = state.Players[effectOwnerSeat].Team;
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var opp = state.Players[s];
+            if (!opp.IsAlive || opp.Team == myTeam) continue;
+            if (!ControlsLandmark(state, opp.Seat, "冰翡底 伊尼恩摇篮")) continue;
+            for (int slot = 0; slot < opp.MinionSlots.Length; slot++)
+            {
+                int mid = opp.MinionSlots[slot];
+                if (mid == 0) continue;
+                if (GetCardDef(state.GetEntity(mid).CardId).Name == "冰翡帝 科斯默克洛") return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>地标锁定中（打出者的下个回合结束前，双方都不能再打出地标）。</summary>
+    public bool IsLandmarkLocked(GameState state) =>
+        state.LandmarkLockSeat >= 0 && state.TurnNumber <= state.LandmarkLockExpireTurn;
+
+    private string? ValidatePlayLandmark(GameState state, PlayerState p, PlayLandmarkCmd cmd)
+    {
+        if (p.Team != state.CurrentTeam || p.TurnEnded) return "现在不是你的回合";
+        if (!p.ExtraDeck.Contains(cmd.EntityId)) return "该地标不在额外牌组中";
+        var ent = state.GetEntity(cmd.EntityId);
+        var def = GetCardDef(ent.CardId);
+        if (!def.IsLandmark) return "该牌不是地标";
+        if (IsLandmarkLocked(state)) return "地标锁定中：需等到发动者下个回合结束";
+        if (p.Mana < GetCost(state, ent)) return "法力不足";
+        bool hasSlot = false;
+        for (int i = 0; i < p.SpellSlots.Length; i++)
+            if (p.SpellSlots[i] == 0) { hasSlot = true; break; }
+        if (!hasSlot) return "后援区没有空位";
+        return null;
+    }
+
+    private void ExecutePlayLandmark(GameState state, PlayerState p, PlayLandmarkCmd cmd, List<GameEvent> events)
+    {
+        var ent = state.GetEntity(cmd.EntityId);
+        var def = GetCardDef(ent.CardId);
+        int manaPaid = GetCost(state, ent);
+        p.Mana -= manaPaid;
+        events.Add(new ManaUpdatedEvt(p.Seat, p.Mana, p.MaxMana, p.OverloadLocked, p.OverloadNext));
+
+        p.ExtraDeck.Remove(ent.Id);
+
+        // 全局唯一：先消灭旧地标
+        var old = FindLandmark(state);
+        if (old != null)
+        {
+            var oldOwner = state.Players[old.OwnerSeat];
+            int oldSlot = old.SlotIndex;
+            if (oldSlot >= 0 && oldSlot < oldOwner.SpellSlots.Length && oldOwner.SpellSlots[oldSlot] == old.Id)
+                oldOwner.SpellSlots[oldSlot] = 0;
+            old.SlotIndex = -1;
+            old.Zone = Zone.Graveyard;
+            oldOwner.Graveyard.Add(old.Id);
+            events.Add(new LandmarkDestroyedEvt(oldOwner.Seat, old.Id, old.CardId, oldSlot));
+        }
+
+        int slot = -1;
+        for (int i = 0; i < p.SpellSlots.Length; i++)
+            if (p.SpellSlots[i] == 0) { slot = i; break; }
+        if (slot < 0) return;
+
+        ent.Zone = Zone.SpellZone;
+        ent.OwnerSeat = p.Seat;
+        ent.SlotIndex = slot;
+        ent.PlacedTurnNumber = state.TurnNumber;
+        ent.SummonedThisTurn = true;
+        p.SpellSlots[slot] = ent.Id;
+
+        // 锁定：直到打出者的下个回合结束
+        state.LandmarkLockSeat = p.Seat;
+        state.LandmarkLockExpireTurn = state.TurnNumber + 2;
+
+        events.Add(new SpellPlacedEvt(p.Seat, ent.Id, def.Id, SpellKind.Landmark, slot));
+        Effects.EnqueueEffectsForTrigger(state, GetEffects(state, ent), Trigger.OnPlaySpell, p.Seat, ent.Id, def.Id, events: events);
+    }
+
     private void ExecuteHeroPower(GameState state, PlayerState p, HeroPowerCmd cmd, List<GameEvent> events)
     {
         var heroPower = GetHeroPower(p);
@@ -2376,6 +2701,13 @@ public sealed class GameEngine
     private void ExecuteEndTurnForSeat(GameState state, PlayerState p, List<GameEvent> events)
     {
         p.TurnEnded = true;
+
+        // 地标锁定到期：发动者的下个回合结束时解除
+        if (state.LandmarkLockSeat == p.Seat && state.TurnNumber >= state.LandmarkLockExpireTurn)
+        {
+            state.LandmarkLockSeat = -1;
+            state.LandmarkLockExpireTurn = -1;
+        }
 
         // 回合结束自身触发（含被动英雄技能、随从与后场护符）
         var passiveEnd = GetPassiveHeroPowerEffects(p);
@@ -2418,6 +2750,22 @@ public sealed class GameEngine
             }
         }
 
+        // 延迟返回手牌（「星遗物的机忆」：在**对方**回合结束时回手）
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var delayedOwner = state.Players[s];
+            if (!delayedOwner.IsAlive || delayedOwner.Team == p.Team) continue;
+            if (delayedOwner.PendingEndTurnReturns.Count == 0) continue;
+            var pendingReturns = new List<int>(delayedOwner.PendingEndTurnReturns);
+            delayedOwner.PendingEndTurnReturns.Clear();
+            for (int i = 0; i < pendingReturns.Count; i++)
+            {
+                var ent = state.TryGetEntity(pendingReturns[i]);
+                if (ent == null || ent.Zone != Zone.Board || ent.OwnerSeat != delayedOwner.Seat || ent.IsDestroyed) continue;
+                Effects.ReturnEntityToHandPublic(state, ent, events);
+            }
+        }
+
         // 一次性延迟抽牌（如「创造术」：本回合结束时抽一张牌）
         if (p.PendingEndTurnDraws > 0)
         {
@@ -2443,10 +2791,15 @@ public sealed class GameEngine
             if (state.Entities[i].OwnerSeat == p.Seat)
                 ExpireTemporaryEnchantments(state.Entities[i]);
 
-        // 冻结解除
-        TryUnfreezeAtTurnEnd(state, state.GetEntity(p.HeroEntityId), events);
-        for (int slot = 0; slot < p.MinionSlots.Length; slot++)
-            if (p.MinionSlots[slot] != 0) TryUnfreezeAtTurnEnd(state, state.GetEntity(p.MinionSlots[slot]), events);
+        // 「优秀素质」：到该回合结束仍未打出对应类型的牌 → 惩罚作废
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var penalized = state.Players[s];
+            if (penalized.CostPenaltyTurn < 0 || penalized.CostPenaltyTurn > state.TurnNumber) continue;
+            penalized.NextTurnSpellCostPenalty = 0;
+            penalized.NextTurnMinionCostPenalty = 0;
+            penalized.CostPenaltyTurn = -1;
+        }
 
         events.Add(new TurnEndedEvt(p.Seat));
     }
@@ -2484,6 +2837,16 @@ public sealed class GameEngine
 
     private void AdvanceToNextTeamTurn(GameState state, List<GameEvent> events)
     {
+        // 先结算完“回合结束”触发，再解除冻结（冻结随从在回合结束效果中仍视为冻结）
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var p = state.Players[s];
+            if (p.Team != state.CurrentTeam || !p.TurnEnded) continue;
+            TryUnfreezeAtTurnEnd(state, state.GetEntity(p.HeroEntityId), events);
+            for (int slot = 0; slot < p.MinionSlots.Length; slot++)
+                if (p.MinionSlots[slot] != 0) TryUnfreezeAtTurnEnd(state, state.GetEntity(p.MinionSlots[slot]), events);
+        }
+
         int nextTeam = 1 - state.CurrentTeam;
         StartTeamTurn(state, nextTeam, events);
     }
@@ -2624,6 +2987,14 @@ public sealed class GameEngine
         if (GetCardDef(e.CardId).FreezeOnDamage) return true;
         foreach (var cardId in e.InheritedCardIds)
             if (GetCardDef(cardId).FreezeOnDamage) return true;
+        if (e.Zone == Zone.Board)
+        {
+            for (int i = 0; i < e.SupportIds.Count; i++)
+            {
+                var support = state.TryGetEntity(e.SupportIds[i]);
+                if (support != null && GetCardDef(support.CardId).Synergy?.FreezeOnDamage == true) return true;
+            }
+        }
         return false;
     }
 
@@ -2771,6 +3142,8 @@ public sealed class GameEngine
 
     private void ExecuteDetachSupport(GameState state, PlayerState p, DetachSupportCmd cmd, List<GameEvent> events)
     {
+        // 本回合解除过协同后，不能再进行协同
+        p.SupportDetachedThisTurn = true;
         var supporter = state.GetEntity(cmd.SupporterId);
         int slot = cmd.SlotIndex >= 0 ? cmd.SlotIndex : EffectExecutor.FindSummonSlot(p);
         if (slot < 0 || slot >= p.MinionSlots.Length || p.MinionSlots[slot] != 0) return;

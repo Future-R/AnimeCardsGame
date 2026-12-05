@@ -99,6 +99,7 @@
     .preview-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; gap: 8px; }
     .preview-name { font-weight: 900; font-size: 18px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .preview-stats { background: var(--yellow); color: var(--ink); font-weight: 900; padding: 3px 10px; border-radius: 999px; font-size: 16px; }
+    #fText { min-height: 76px; resize: vertical; line-height: 1.55; }
     .preview-text { background: var(--panel2); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: #e2e8f0; min-height: 64px; white-space: pre-wrap; }
     .msg-box { padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; display: none; white-space: pre-wrap; }
     .msg-ok { display: block; background: rgba(16,185,129,0.18); border: 1.5px solid var(--green); color: #6ee7b7; }
@@ -160,6 +161,7 @@
         <button class="nav-tab" id="tabBtnStages" onclick="switchWorkbenchTab('stages')">🗺️ 肉鸽关卡</button>
         <button class="nav-tab" id="tabBtnHeroes" onclick="switchWorkbenchTab('heroes')">🦸 英雄</button>
         <button class="nav-tab" id="tabBtnRelics" onclick="switchWorkbenchTab('relics')">🏺 神器</button>
+        <button class="nav-tab" id="tabBtnDp" onclick="switchWorkbenchTab('dp')">⚖️ DP 计分</button>
       </div>
     </div>
     <div class="top-actions" id="cardTopActions">
@@ -202,6 +204,7 @@
             <option value="ALL">全部卡包</option>
             <option value="S1">第一批 (S1)</option>
             <option value="S2">第二批 (S2)</option>
+            <option value="S3">第三批 (S3)</option>
             <option value="MYTHIC">神话牌 (MYTHIC)</option>
             <option value="TOKEN">衍生物</option>
           </select>
@@ -212,6 +215,7 @@
             <option value="NormalSpell">普通法术</option>
             <option value="Trap">陷阱</option>
             <option value="Amulet">护符</option>
+            <option value="Landmark">地标</option>
           </select>
           <select id="tribeFilter" onchange="renderList()">
             <option value="ALL">全部标签</option>
@@ -267,6 +271,7 @@
               <option value="Trap">陷阱法术</option>
               <option value="Amulet">护符法术</option>
               <option value="Equipment">装备法术</option>
+              <option value="Landmark">地标</option>
             </select>
           </div>
           <div>
@@ -347,7 +352,7 @@
 
       <div class="section">
         <div class="section-title">卡面规则描述文本</div>
-        <textarea id="fText" rows="2" placeholder="例如：登场：抽一张野兽牌，如果是「鹰身」牌，使其获得进化。" oninput="syncPreview()"></textarea>
+        <textarea id="fText" rows="2" placeholder="例如：登场：抽一张野兽牌，如果是「鹰身」牌，使其获得进化。" oninput="autoSizeTextarea(this); syncPreview()"></textarea>
       </div>
 
       <div class="section">
@@ -626,6 +631,7 @@
         if (tyf === 'NormalSpell' && (c.type !== 'Spell' || c.spellKind !== 'Normal')) return false;
         if (tyf === 'Trap' && c.spellKind !== 'Trap') return false;
         if (tyf === 'Amulet' && c.spellKind !== 'Amulet') return false;
+        if (tyf === 'Landmark' && c.spellKind !== 'Landmark') return false;
         if (trf !== 'ALL' && !(c.tribes || []).includes(trf)) return false;
         if (q && !(c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || (c.text || '').toLowerCase().includes(q))) return false;
         return true;
@@ -639,7 +645,7 @@
         const fusionDesc = (c.fusionMaterials || []).length > 0 ? c.fusionMaterials.join('+') : '条件融合';
         const sub = c.type === 'Minion'
           ? (isFusion ? `融合 · ${fusionDesc}` : `随从 · ${c.attack}/${c.health}`)
-          : (c.spellKind === 'Trap' ? '陷阱法术' : c.spellKind === 'Amulet' ? `护符${c.durability}` : '普通法术');
+          : (c.spellKind === 'Trap' ? '陷阱法术' : c.spellKind === 'Amulet' ? `护符${c.durability}` : c.spellKind === 'Landmark' ? '地标' : '普通法术');
         const refCnt = (cardRefIndex.get(c.id) || []).length;
         item.innerHTML = `
           <img class="card-thumb" src="/api/art/${encodeURIComponent(c.id)}?t=${artCacheBust}" onerror="this.style.opacity=0.2" />
@@ -685,6 +691,7 @@
       document.getElementById('fCostLead').value = c.costPerEnemyMinionLead ?? 0;
       document.getElementById('fFreezeOnDamage').value = String(Boolean(c.freezeOnDamage));
       document.getElementById('fText').value = c.text || '';
+      autoSizeTextarea(document.getElementById('fText'));
       document.getElementById('fArtSource').value = c.artSource || '';
       document.getElementById('fEffects').value = JSON.stringify(c.effects || [], null, 2);
 
@@ -844,6 +851,12 @@
       showMsg(`已删除卡牌 ${name} (${id})。`, true);
     }
 
+    function autoSizeTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = Math.max(76, el.scrollHeight + 2) + 'px';
+    }
+
     function syncPreview() {
       const id = document.getElementById('fId').value.trim();
       const kind = document.getElementById('fKind').value;
@@ -853,7 +866,8 @@
       document.getElementById('previewStats').textContent = kind === 'Minion'
         ? `${document.getElementById('fAtk').value || 0}/${document.getElementById('fHp').value || 1}`
         : kind === 'Fusion' ? '融合' : kind === 'Trap' ? '陷阱' : kind === 'Amulet' ? `护符${document.getElementById('fDur').value || 1}`
-        : kind === 'Equipment' ? `装备 ${document.getElementById('fAtk').value || 0}/${document.getElementById('fDur').value || 1}` : '法术';
+        : kind === 'Equipment' ? `装备 ${document.getElementById('fAtk').value || 0}/${document.getElementById('fDur').value || 1}`
+        : kind === 'Landmark' ? '地标' : '法术';
 
       const borderCol = rarity === 'Mythic' ? '#ff3377' : rarity === 'Legendary' ? '#ffd600' : rarity === 'Epic' ? '#ff2e88' : rarity === 'Rare' ? '#00e5ff' : '#475569';
       document.getElementById('previewFrame').style.borderColor = borderCol;
@@ -1380,6 +1394,23 @@
           <div id="rgRelicBigName" style="font-weight:900;font-size:18px;margin-top:10px;color:var(--yellow);"></div>
           <div id="rgRelicBigDesc" style="font-size:13px;color:var(--text);margin-top:6px;"></div>
           <div id="rgRelicBigPrice" style="font-size:13px;color:var(--cyan);margin-top:8px;font-weight:800;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 8: DP 计分 ==================== -->
+  <div class="tab-pane" id="paneDp">
+    <div class="col-form" style="max-width:1100px;margin:0 auto;">
+      <div id="rgDpMsgBox" class="msg-box"></div>
+      <div class="section">
+        <div class="section-title"><span>⚖️ 战后 DP 结算条目（名称与数值）</span></div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+          名称支持占位符：{floor} 关卡、{turns} 回合数、{count} 次数、{amount} 溢出伤害、{hp} 剩余生命。
+        </div>
+        <div id="dpRows"></div>
+        <div style="margin-top:14px;">
+          <button class="btn-yellow" onclick="rgSaveEconomy()">💾 保存 DP 计分配置</button>
         </div>
       </div>
     </div>

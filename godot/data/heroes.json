@@ -48,7 +48,7 @@
       "cost": 0,
       "passive": true,
       "passiveId": "StrongLuck",
-      "text": "被动。每回合一次，你可以重掷你发起的不满意的拼点或转盘。",
+      "text": "被动。每回合获得 1 次重掷拼点或转盘的机会，最多存储 5 次。",
       "icon": "res://assets/relics/R-07.webp",
       "effects": []
     }

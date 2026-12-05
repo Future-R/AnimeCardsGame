@@ -189,8 +189,9 @@ public sealed class RogueRunController
                 }
                 if (!card.Collectible)
                     errors.Add($"不可收集衍生物不能放入卡组：{card.Name}");
-                if (card.IsFusion != isExtra)
-                    errors.Add(card.IsFusion ? $"融合牌只能放入额外卡组：{card.Name}" : $"额外卡组只能放入融合牌：{card.Name}");
+                bool extraOnly = card.IsFusion || card.IsLandmark;
+                if (extraOnly != isExtra)
+                    errors.Add(extraOnly ? $"融合/地标牌只能放入额外卡组：{card.Name}" : $"额外卡组只能放入融合牌或地标牌：{card.Name}");
 
                 usedById.TryGetValue(id, out int u);
                 usedById[id] = u + 1;
@@ -221,7 +222,7 @@ public sealed class RogueRunController
         var usedById = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var id in deck.CardIds)
         {
-            if (!Db.TryGet(id, out var card) || !card.Collectible || card.IsFusion) continue;
+            if (!Db.TryGet(id, out var card) || !card.Collectible || card.IsFusion || card.IsLandmark) continue;
             int owned = GetOwnedCount(run, id);
             usedById.TryGetValue(id, out int u);
             mainByName.TryGetValue(card.Name, out int nmCnt);
@@ -236,7 +237,7 @@ public sealed class RogueRunController
         if (keptMain.Count < reqSize)
         {
             var candidates = run.Collection
-                .Where(kv => kv.Value > 0 && Db.TryGet(kv.Key, out var c) && c.Collectible && !c.IsFusion)
+                .Where(kv => kv.Value > 0 && Db.TryGet(kv.Key, out var c) && c.Collectible && !c.IsFusion && !c.IsLandmark)
                 .Select(kv => (Card: Db.Get(kv.Key), Owned: kv.Value))
                 .OrderByDescending(x => x.Card.Rarity)
                 .ThenBy(x => Math.Abs(x.Card.Cost - 3))
@@ -265,7 +266,7 @@ public sealed class RogueRunController
         var extraByName = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var id in deck.ExtraCardIds)
         {
-            if (!Db.TryGet(id, out var card) || !card.Collectible || !card.IsFusion) continue;
+            if (!Db.TryGet(id, out var card) || !card.Collectible || !(card.IsFusion || card.IsLandmark)) continue;
             int owned = GetOwnedCount(run, id);
             usedById.TryGetValue(id, out int u);
             extraByName.TryGetValue(card.Name, out int nmCnt);
@@ -275,7 +276,7 @@ public sealed class RogueRunController
             extraByName[card.Name] = nmCnt + 1;
         }
         var extraCands = run.Collection
-            .Where(kv => kv.Value > 0 && Db.TryGet(kv.Key, out var c) && c.Collectible && c.IsFusion)
+            .Where(kv => kv.Value > 0 && Db.TryGet(kv.Key, out var c) && c.Collectible && (c.IsFusion || c.IsLandmark))
             .Select(kv => (Card: Db.Get(kv.Key), Owned: kv.Value))
             .OrderByDescending(x => x.Card.Rarity)
             .ThenBy(x => x.Card.Id, StringComparer.Ordinal)
@@ -583,35 +584,45 @@ public sealed class RogueRunController
             if (amt > 0) items.Add(new DpBreakdownItem { Label = label, Amount = amt });
         }
 
-        Add($"第 {floor} 关胜场基础奖", eco.WinBaseDp + (floor - 1) * eco.WinFloorStepDp);
+        string Fmt(string template, int floorNo, int turns, int count, int amount, int hp) =>
+            (template ?? "")
+                .Replace("{floor}", floorNo.ToString())
+                .Replace("{turns}", turns.ToString())
+                .Replace("{count}", count.ToString())
+                .Replace("{amount}", amount.ToString())
+                .Replace("{hp}", hp.ToString());
+
+        Add(Fmt(eco.WinBaseLabel, floor, p.Metrics.TurnsTaken, 0, 0, curHp), eco.WinBaseDp + (floor - 1) * eco.WinFloorStepDp);
 
         if (p.Metrics.DamageTaken == 0)
-            Add("无伤完胜 (NO DAMAGE)", eco.NoDamageBonusDp);
+            Add(Fmt(eco.NoDamageLabel, floor, p.Metrics.TurnsTaken, 0, 0, curHp), eco.NoDamageBonusDp);
         else if (curHp * 100 <= maxHp * 30)
-            Add("逆境绝地翻盘 (COMEBACK)", eco.ComebackBonusDp);
+            Add(Fmt(eco.ComebackLabel, floor, p.Metrics.TurnsTaken, 0, 0, curHp), eco.ComebackBonusDp);
 
         if (p.Metrics.TurnsTaken <= eco.QuickWinTurnLimit)
-            Add($"速战速决 ({p.Metrics.TurnsTaken} 回合)", eco.QuickWinBonusDp);
+            Add(Fmt(eco.QuickWinLabel, floor, p.Metrics.TurnsTaken, 0, 0, curHp), eco.QuickWinBonusDp);
 
         if (p.Metrics.FusionsSummoned > 0)
-            Add($"融合召唤演出 ×{p.Metrics.FusionsSummoned}", Math.Min(eco.FusionBonusMaxDp, p.Metrics.FusionsSummoned * eco.FusionBonusPerSummonDp));
+            Add(Fmt(eco.FusionLabel, floor, p.Metrics.TurnsTaken, p.Metrics.FusionsSummoned, 0, curHp),
+                Math.Min(eco.FusionBonusMaxDp, p.Metrics.FusionsSummoned * eco.FusionBonusPerSummonDp));
 
         if (p.Metrics.SpellsPlayed >= eco.SpellMasterThreshold)
-            Add($"魔法大师 (施法 {p.Metrics.SpellsPlayed} 次)", eco.SpellMasterBonusDp);
+            Add(Fmt(eco.SpellMasterLabel, floor, p.Metrics.TurnsTaken, p.Metrics.SpellsPlayed, 0, curHp), eco.SpellMasterBonusDp);
 
         if (p.Metrics.TrapsTriggered > 0)
-            Add($"陷阱战术大师 ×{p.Metrics.TrapsTriggered}", eco.TrapTriggerBonusDp);
+            Add(Fmt(eco.TrapLabel, floor, p.Metrics.TurnsTaken, p.Metrics.TrapsTriggered, 0, curHp), eco.TrapTriggerBonusDp);
 
         if (p.Metrics.OverkillDamage > 0)
-            Add($"绝杀伤害溢出 (+{p.Metrics.OverkillDamage})", Math.Min(eco.OverkillBonusMaxDp, p.Metrics.OverkillDamage * eco.OverkillBonusPerDamageDp));
+            Add(Fmt(eco.OverkillLabel, floor, p.Metrics.TurnsTaken, 0, p.Metrics.OverkillDamage, curHp),
+                Math.Min(eco.OverkillBonusMaxDp, p.Metrics.OverkillDamage * eco.OverkillBonusPerDamageDp));
 
         if (curHp > 0 && eco.RemainingHpDpPerPoint > 0)
-            Add($"剩余生命奖励 ({curHp} HP)", curHp * eco.RemainingHpDpPerPoint);
+            Add(Fmt(eco.RemainingHpLabel, floor, p.Metrics.TurnsTaken, 0, 0, curHp), curHp * eco.RemainingHpDpPerPoint);
 
         int beforeAscension = items.Sum(x => x.Amount);
         int total = RogueAscension.AdjustDp(ascension, beforeAscension);
         if (total < beforeAscension)
-            items.Add(new DpBreakdownItem { Label = "弹尽援绝", Amount = total - beforeAscension });
+            items.Add(new DpBreakdownItem { Label = eco.PenaltyLabel ?? "弹尽援绝", Amount = total - beforeAscension });
         return new DpReport
         {
             Floor = floor,

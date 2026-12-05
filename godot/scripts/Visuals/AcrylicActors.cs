@@ -617,7 +617,7 @@ public static class AcrylicActors
         return root;
     }
 
-    public static Node3D CreateHeroPowerToken(HeroDef hero, int seat, bool usable, bool usedThisTurn)
+    public static Node3D CreateHeroPowerToken(HeroDef hero, int seat, bool usable, bool usedThisTurn, int strongLuckCharges = 0)
     {
         var root = new Node3D { Name = $"HeroPower_{seat}" };
         AddContactShadow(root, new Vector2(1.15f, 1.15f));
@@ -669,8 +669,10 @@ public static class AcrylicActors
             root.AddChild(rig);
             if (isPassive)
             {
-                string passiveTag = hero.HeroPower.PassiveId == "StrongLuck" ? "运" : "被";
-                AddPopDiscBadge(rig, passiveTag, Vector3.Zero, radius: 0.17f,
+                string passiveTag = hero.HeroPower.PassiveId == "StrongLuck"
+                    ? (strongLuckCharges > 0 ? $"运{strongLuckCharges}" : "运")
+                    : "被";
+                AddPopDiscBadge(rig, passiveTag, Vector3.Zero, radius: strongLuckCharges >= 10 ? 0.21f : 0.17f,
                     fillColor: StudioMaterials.PopGreen, textColor: StudioMaterials.InkBlack, outlineColor: StudioMaterials.InkBlack, outlineSize: 0);
             }
             else
@@ -687,7 +689,9 @@ public static class AcrylicActors
             Type = CardType.Spell,
             SpellKind = SpellKind.Normal,
             Cost = hero.HeroPower.Cost,
-            Text = hero.HeroPower.Text,
+            Text = hero.HeroPower.PassiveId == "StrongLuck"
+                ? $"{hero.HeroPower.Text}（剩余重掷：{strongLuckCharges} 次）"
+                : hero.HeroPower.Text,
         };
         AttachPickArea(root, pseudo, new Vector3(1.20f, 0.42f, 1.20f), new Vector3(0f, 0.14f, 0f), entityId: seat, pickKind: PickTargetKind.HeroPower);
         return root;
@@ -1078,7 +1082,7 @@ public static class AcrylicActors
         return root;
     }
 
-    public static Node3D CreateAmuletStandee(CardDef amuletCard, Color teamColor, bool enableRefraction, int? currentDurability = null, int entityId = 0, bool isHighlightedTarget = false)
+    public static Node3D CreateAmuletStandee(CardDef amuletCard, Color teamColor, bool enableRefraction, int? currentDurability = null, int entityId = 0, bool isHighlightedTarget = false, bool permanent = false)
     {
         var root = new Node3D { Name = $"Amulet_{amuletCard.Id}_{entityId}" };
         AddContactShadow(root, new Vector2(1.35f, 1.05f));
@@ -1110,6 +1114,19 @@ public static class AcrylicActors
         standee.Position = new Vector3(0f, baseH + sq * 0.40f, -0.06f);
         standee.RotationDegrees = new Vector3(-30f, 0f, 0f);
         root.AddChild(standee);
+
+        if (permanent)
+        {
+            // 地标无耐久：底部加一条金色常驻饰条代替耐久点
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = AcrylicSlabMesh.Create(0.86f, 0.10f, 0.05f, cornerRadius: 0.04f, bevel: 0.01f),
+                Position = new Vector3(0f, 0.045f, 0.40f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = StudioMaterials.CreatePopBadgeFill(StudioMaterials.PopYellow),
+            });
+            return root;
+        }
 
         int maxDur = Math.Max(1, amuletCard.Durability ?? 1);
         int curDur = Math.Clamp(currentDurability ?? maxDur, 0, maxDur);

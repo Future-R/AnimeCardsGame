@@ -34,7 +34,7 @@ public partial class DeckBuilderScene : Control
         if (capMode == "extra")
         {
             _working.ExtraCardIds = GameApp.Db.All
-                .Where(c => c.IsFusion)
+                .Where(c => c.IsFusion || c.IsLandmark)
                 .SelectMany(c => Enumerable.Repeat(c.Id, 2))
                 .Take(_rules.ExtraDeckSize)
                 .ToList();
@@ -164,11 +164,12 @@ public partial class DeckBuilderScene : Control
 
     private void TryAddCard(CardDef card)
     {
-        var target = card.IsFusion ? _working.ExtraCardIds : _working.CardIds;
-        int capacity = card.IsFusion ? _rules.ExtraDeckSize : _rules.DeckSize;
+        bool extraOnly = card.IsFusion || card.IsLandmark;
+        var target = extraOnly ? _working.ExtraCardIds : _working.CardIds;
+        int capacity = extraOnly ? _rules.ExtraDeckSize : _rules.DeckSize;
         if (target.Count >= capacity)
         {
-            _workbench.ShowToast(card.IsFusion ? "额外卡组已满" : "主卡组已满", isError: true);
+            _workbench.ShowToast(extraOnly ? "额外卡组已满" : "主卡组已满", isError: true);
             return;
         }
         int max = card.Rarity == Rarity.Legendary ? _rules.MaxCopiesLegendary : _rules.MaxCopiesPerCard;
@@ -179,7 +180,7 @@ public partial class DeckBuilderScene : Control
             return;
         }
         target.Add(card.Id);
-        _workbench.SetExtraTab(card.IsFusion);
+        _workbench.SetExtraTab(extraOnly);
         SoundManager.Play(this, SfxId.CardSelect);
         _workbench.RefreshHeaderTabs();
         _workbench.RefreshDeckPanel();
@@ -188,7 +189,7 @@ public partial class DeckBuilderScene : Control
 
     private void RemoveOneCard(CardDef card)
     {
-        var target = card.IsFusion ? _working.ExtraCardIds : _working.CardIds;
+        var target = (card.IsFusion || card.IsLandmark) ? _working.ExtraCardIds : _working.CardIds;
         int idx = target.LastIndexOf(card.Id);
         if (idx >= 0) target.RemoveAt(idx);
         _workbench.RefreshHeaderTabs();

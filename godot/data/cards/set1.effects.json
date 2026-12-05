@@ -62,6 +62,7 @@
         "trigger": "Battlecry",
         "condition": {
           "elementalChain": false,
+          "inheritance": false,
           "hasEmptyMinionSlot": false,
           "has": {
             "who": "All",
@@ -148,6 +149,7 @@
                 "op": "Buff",
                 "if": {
                   "elementalChain": false,
+                  "inheritance": false,
                   "hasEmptyMinionSlot": false,
                   "has": {
                     "who": "Drawn",
@@ -172,6 +174,7 @@
                 "op": "GiveKeyword",
                 "if": {
                   "elementalChain": false,
+                  "inheritance": false,
                   "hasEmptyMinionSlot": false,
                   "has": {
                     "who": "Drawn",
@@ -343,6 +346,7 @@
         "trigger": "Battlecry",
         "condition": {
           "elementalChain": false,
+          "inheritance": false,
           "hasEmptyMinionSlot": false,
           "has": {
             "who": "All",
@@ -409,6 +413,7 @@
               "base": 1,
               "bonusIf": {
                 "elementalChain": false,
+                "inheritance": false,
                 "hasEmptyMinionSlot": false,
                 "has": {
                   "who": "All",
@@ -674,6 +679,7 @@
             "op": "EchoCopy",
             "if": {
               "elementalChain": false,
+              "inheritance": false,
               "hasEmptyMinionSlot": false,
               "has": {
                 "who": "All",
@@ -926,7 +932,8 @@
       {
         "trigger": "Battlecry",
         "condition": {
-          "elementalChain": true,
+          "elementalChain": false,
+          "inheritance": true,
           "hasEmptyMinionSlot": false,
           "resonance": false,
           "yourTurn": false,
@@ -1036,6 +1043,7 @@
         "trigger": "Battlecry",
         "condition": {
           "elementalChain": false,
+          "inheritance": false,
           "hasEmptyMinionSlot": false,
           "has": {
             "who": "All",
@@ -1098,7 +1106,8 @@
       {
         "trigger": "Battlecry",
         "condition": {
-          "elementalChain": true,
+          "elementalChain": false,
+          "inheritance": true,
           "hasEmptyMinionSlot": false,
           "resonance": false,
           "yourTurn": false,
@@ -1251,9 +1260,11 @@
         "trigger": "Battlecry",
         "condition": {
           "elementalChain": false,
+          "inheritance": false,
           "hasEmptyMinionSlot": false,
           "not": {
             "elementalChain": false,
+            "inheritance": false,
             "hasEmptyMinionSlot": false,
             "has": {
               "who": "All",
@@ -1386,7 +1397,7 @@
       }
     ]
   },
-  "狂野迅猛龙": {
+  "恐龙 狂野迅猛龙": {
     "costPerEnemyMinionLead": 1
   },
   "左手持剑右手持盾": {
@@ -1432,6 +1443,7 @@
                 "op": "Evolve",
                 "if": {
                   "elementalChain": false,
+                  "inheritance": false,
                   "hasEmptyMinionSlot": false,
                   "has": {
                     "who": "Drawn",
@@ -1736,6 +1748,7 @@
         "trigger": "TurnEndSelf",
         "condition": {
           "elementalChain": false,
+          "inheritance": false,
           "hasEmptyMinionSlot": true,
           "resonance": false,
           "yourTurn": false,

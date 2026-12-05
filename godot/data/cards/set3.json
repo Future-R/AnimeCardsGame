@@ -8,7 +8,9 @@
     "cost": 5,
     "attack": 4,
     "health": 5,
-    "tribes": [],
+    "tribes": [
+      "Psychic"
+    ],
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
@@ -130,7 +132,9 @@
     "cost": 5,
     "attack": 4,
     "health": 4,
-    "tribes": [],
+    "tribes": [
+      "Psychic"
+    ],
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
@@ -160,6 +164,7 @@
         "trigger": "Battlecry",
         "condition": {
           "elementalChain": false,
+          "inheritance": false,
           "hasEmptyMinionSlot": false,
           "resonance": true,
           "yourTurn": false,
@@ -295,7 +300,9 @@
     "cost": 2,
     "attack": 2,
     "health": 1,
-    "tribes": [],
+    "tribes": [
+      "Psychic"
+    ],
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
@@ -391,7 +398,9 @@
     "cost": 3,
     "attack": 2,
     "health": 3,
-    "tribes": [],
+    "tribes": [
+      "Warrior"
+    ],
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
@@ -670,7 +679,7 @@
     "spellKind": "Amulet",
     "durability": 4,
     "rarity": "Legendary",
-    "cost": 4,
+    "cost": 2,
     "tribes": [],
     "keywords": [],
     "bloodPayment": true,
@@ -709,13 +718,13 @@
     "type": "Spell",
     "spellKind": "Normal",
     "rarity": "Epic",
-    "cost": 8,
+    "cost": 10,
     "tribes": [],
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
     "text": "使用或弃置：消灭对方场上（转盘1~8）张随机牌。",
-    "art": "res://assets/cards/S3-019.png",
+    "art": "res://assets/cards/S3-019.webp",
     "artSource": "D:/Users/5000PC/Downloads/混沌法球.png",
     "collectible": true,
     "effects": [
@@ -1220,6 +1229,1569 @@
     ]
   },
   {
+    "id": "S3-033",
+    "name": "光明的未来",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Common",
+    "cost": 1,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "将墓地两张超能随从洗入牌库，共鸣：抽一张牌。",
+    "art": "res://assets/cards/S3-033.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/9687.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "PsychicRebirth"
+          }
+        ]
+      },
+      {
+        "trigger": "OnPlaySpell",
+        "condition": {
+          "elementalChain": false,
+          "inheritance": false,
+          "hasEmptyMinionSlot": false,
+          "resonance": true,
+          "yourTurn": false,
+          "hasTokenInHand": false
+        },
+        "actions": [
+          {
+            "op": "Draw",
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-034",
+    "name": "冰翡底 伊尼恩摇篮",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Landmark",
+    "rarity": "Epic",
+    "cost": 3,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "双方元素随从具有+2生命。双方使用元素随从时，随机冻结该随从的对方的随从，如果已被冻结则消灭。",
+    "art": "res://assets/cards/S3-034.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16857.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "Buff",
+            "filter": {
+              "who": "All",
+              "tribe": "Elemental",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "atk": 0,
+            "hp": 2,
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "OnAnyElementalMinionPlayed",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "IceCradleFreeze"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-035",
+    "name": "冰翡之爱姬尔",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 1,
+    "attack": 0,
+    "health": 1,
+    "tribes": [
+      "Elemental"
+    ],
+    "keywords": [
+      "Taunt"
+    ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "守护。登场：抽一张「冰翡」牌，共鸣：使其法力消耗-1。亡语：冻结随机敌人。",
+    "art": "res://assets/cards/S3-035.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16812.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "AegirBattlecry"
+          }
+        ]
+      },
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Freeze",
+            "target": {
+              "who": "Random",
+              "count": 1,
+              "side": "Enemy",
+              "kind": "Minion",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-036",
+    "name": "冰翡艇 海神盔虾",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 7,
+    "attack": 1,
+    "health": 6,
+    "tribes": [
+      "Elemental"
+    ],
+    "keywords": [
+      "Synergy"
+    ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "synergy": {
+      "requireTribe": "Elemental",
+      "grantKeywords": [],
+      "ignoreTaunt": false,
+      "immuneWhileAttacking": false,
+      "multiStrike": 0,
+      "trample": false,
+      "atk": 1,
+      "hp": 3,
+      "freezeOnDamage": false
+    },
+    "text": "协同：元素随从装备，具有+1/+3。装备者攻击时，我方所有元素获得+1/+3。",
+    "art": "res://assets/cards/S3-036.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/17412.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnHostAttack",
+        "actions": [
+          {
+            "op": "Buff",
+            "target": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Minion",
+              "tribe": "Elemental",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 3,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-037",
+    "name": "冰翡之特蕾莫拉",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 5,
+    "attack": 3,
+    "health": 4,
+    "tribes": [
+      "Elemental"
+    ],
+    "keywords": [
+      "Taunt"
+    ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "守护。亡语：冻结随机敌人，手牌随机元素牌法力消耗-3。",
+    "art": "res://assets/cards/S3-037.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16496.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "TremoraDeath"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-038",
+    "name": "冰翡艇 翠鸟",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 9,
+    "attack": 7,
+    "health": 7,
+    "tribes": [
+      "Elemental"
+    ],
+    "keywords": [
+      "Synergy"
+    ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "synergy": {
+      "requireTribe": "Elemental",
+      "grantKeywords": [],
+      "ignoreTaunt": false,
+      "immuneWhileAttacking": false,
+      "multiStrike": 0,
+      "trample": false,
+      "atk": 1,
+      "hp": 7,
+      "freezeOnDamage": true
+    },
+    "text": "协同：元素随从装备，具有+1/+7，冻结任何受到该随从伤害的角色。亡语：这张牌和随机冻结对手随从回到手牌。",
+    "art": "res://assets/cards/S3-038.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16813.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Deathrattle",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "KingfisherDeath"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-039",
+    "name": "冰翡帝 科斯默克洛",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Legendary",
+    "cost": 10,
+    "attack": 3,
+    "health": 10,
+    "tribes": [
+      "Elemental"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "所有敌人具有-3攻击。",
+    "art": "res://assets/cards/S3-039.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16811.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "Buff",
+            "filter": {
+              "who": "All",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "atk": -3,
+            "hp": 0,
+            "scope": "Enemy",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-040",
+    "name": "冰翡侵蚀",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Amulet",
+    "durability": 4,
+    "rarity": "Common",
+    "cost": 4,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "护符4：回合结束时，所有冻结随从生命上限-2，你的英雄获得等量的护甲。",
+    "art": "res://assets/cards/S3-040.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16871.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "FrostErosion"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-041",
+    "name": "冰翡咒缚",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Amulet",
+    "durability": 5,
+    "rarity": "Epic",
+    "cost": 5,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "护符5：对方的突袭、冲锋效果无效。",
+    "art": "res://assets/cards/S3-041.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/17167.webp",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S3-042",
+    "name": "优秀素质",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 3,
+    "health": 3,
+    "tribes": [],
+    "keywords": [],
+    "overload": 3,
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "过载3。抉择：对手下个回合打出的第一张法术牌法力消耗+3；或第一张随从牌法力消耗+3。",
+    "art": "res://assets/cards/S3-042.webp",
+    "artSource": "优秀素质.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "对手下个回合打出的第一张法术牌法力消耗+3",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "QualitySpell"
+              }
+            ]
+          },
+          {
+            "text": "对手下个回合打出的第一张随从牌法力消耗+3",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "QualityMinion"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-043",
+    "name": "待兼诗歌剧",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 2,
+    "health": 2,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "抉择：触发本回合上一个抉择；或使所有友方随从获得+1/+1。",
+    "art": "res://assets/cards/S3-043.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "触发本回合上一个抉择",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "MachikanePoem"
+              }
+            ]
+          },
+          {
+            "text": "所有友方随从获得+1/+1",
+            "actions": [
+              {
+                "op": "Buff",
+                "target": {
+                  "who": "All",
+                  "side": "Friendly",
+                  "kind": "Minion",
+                  "excludeSelf": false
+                },
+                "atk": 1,
+                "hp": 1,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-044",
+    "name": "米浴",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Epic",
+    "cost": 2,
+    "attack": 1,
+    "health": 1,
+    "tribes": [],
+    "keywords": [
+      "Deathtouch"
+    ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "死触。抉择：对一名敌方随从造成1点伤害；或恢复所有角色5点生命。",
+    "art": "res://assets/cards/S3-044.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "target": {
+          "who": "Chosen",
+          "side": "Enemy",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [],
+        "options": [
+          {
+            "text": "对一名敌方随从造成1点伤害",
+            "actions": [
+              {
+                "op": "Damage",
+                "amount": 1,
+                "target": {
+                  "who": "Chosen",
+                  "excludeSelf": false
+                },
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          },
+          {
+            "text": "恢复所有角色5点生命",
+            "actions": [
+              {
+                "op": "Heal",
+                "amount": 5,
+                "target": {
+                  "who": "All",
+                  "side": "Any",
+                  "kind": "Character",
+                  "excludeSelf": false
+                },
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-045",
+    "name": "爱丽数码",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 5,
+    "attack": 3,
+    "health": 4,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "抉择：随机召唤牌库一个随从的1/1复制并触发抉择；或将三张幸运币置入手牌。",
+    "art": "res://assets/cards/S3-045.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "随机召唤牌库一个随从的1/1复制并触发抉择",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "DigitalSummon"
+              }
+            ]
+          },
+          {
+            "text": "将三张幸运币置入手牌",
+            "actions": [
+              {
+                "op": "AddToHand",
+                "count": 3,
+                "cardId": "SYS-COIN",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-046",
+    "name": "东海帝王",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Epic",
+    "cost": 4,
+    "attack": 4,
+    "health": 3,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "抉择：获得冲锋；或获得2连击。",
+    "art": "res://assets/cards/S3-046.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "获得冲锋",
+            "actions": [
+              {
+                "op": "GiveKeyword",
+                "target": {
+                  "who": "Self",
+                  "excludeSelf": false
+                },
+                "keyword": "Charge",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          },
+          {
+            "text": "获得2连击",
+            "actions": [
+              {
+                "op": "GiveMultiStrike",
+                "target": {
+                  "who": "Self",
+                  "excludeSelf": false
+                },
+                "count": 2,
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-047",
+    "name": "欢迎来到特雷森学园",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Rare",
+    "cost": 2,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "抉择：抽两张抉择牌；或抽五张牌，弃掉其中的非抉择牌。",
+    "art": "res://assets/cards/S3-047.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "ChooseOne",
+        "actions": [],
+        "options": [
+          {
+            "text": "抽两张抉择牌",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "TresenDrawChoices"
+              }
+            ]
+          },
+          {
+            "text": "抽五张牌，弃掉其中的非抉择牌",
+            "actions": [
+              {
+                "op": "Script",
+                "spell": false,
+                "temporary": false,
+                "keepEnchantments": false,
+                "name": "TresenDrawFive"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-048",
+    "name": "热量推动",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Amulet",
+    "durability": 4,
+    "rarity": "Epic",
+    "cost": 1,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "护符4：你抉择时，获得一个空的法力水晶，本护符失去1耐久。",
+    "art": "res://assets/cards/S3-048.webp",
+    "artSource": "",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnChooseOne",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "HeatPush"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-049",
+    "name": "黎明将至",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Amulet",
+    "durability": 4,
+    "rarity": "Rare",
+    "cost": 5,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "护符4：你的抉择随从死亡时返回手牌，并使其法力消耗-2。",
+    "art": "res://assets/cards/S3-049.webp",
+    "artSource": "黎明将至.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnFriendlyMinionDied",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DawnReturns"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-050",
+    "name": "豌豆战士",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 3,
+    "health": 4,
+    "tribes": [
+      "Plant"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "",
+    "art": "res://assets/cards/S3-050.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16292.webp",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S3-051",
+    "name": "大炮鸟",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 2,
+    "health": 6,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "",
+    "art": "res://assets/cards/S3-051.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16291.webp",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S3-052",
+    "name": "银牙",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 4,
+    "health": 2,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "",
+    "art": "res://assets/cards/S3-052.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/15220.webp",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S3-053",
+    "name": "特级暴发户恐龙王",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Epic",
+    "cost": 9,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "fusionMaterials": [
+      "超级恐龙王",
+      "暴发户恐龙王"
+    ],
+    "fusionRules": [],
+    "text": "攻击后，如果你墓地有「哥布林暴发户」，从墓地发现一张法术并施放。",
+    "art": "res://assets/cards/S3-053.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16921.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "AfterSelfAttack",
+        "condition": {
+          "elementalChain": false,
+          "inheritance": false,
+          "hasEmptyMinionSlot": false,
+          "has": {
+            "who": "All",
+            "side": "Friendly",
+            "kind": "Card",
+            "zone": "Graveyard",
+            "cardName": "哥布林暴发户",
+            "excludeSelf": false
+          },
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false
+        },
+        "actions": [
+          {
+            "op": "Discover",
+            "from": {
+              "who": "All",
+              "side": "Friendly",
+              "kind": "Card",
+              "zone": "Graveyard",
+              "type": "Spell",
+              "excludeSelf": false
+            },
+            "count": 3,
+            "then": "Cast",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-054",
+    "name": "超级恐龙王",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Epic",
+    "cost": 8,
+    "attack": 8,
+    "health": 8,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "回合结束时，从墓地召唤法力消耗最高的野兽。",
+    "art": "res://assets/cards/S3-054.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/15439.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TurnEndSelf",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "SummonHighestBeast"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-055",
+    "name": "暴发户恐龙王",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 2,
+    "health": 3,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：抽一张「哥布林暴发户」，然后双方抽一张牌。",
+    "art": "res://assets/cards/S3-055.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16578.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Draw",
+            "filter": {
+              "who": "All",
+              "cardName": "哥布林暴发户",
+              "excludeSelf": false
+            },
+            "count": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          },
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "BothDrawOne"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-056",
+    "name": "侏罗纪世界",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Landmark",
+    "rarity": "Rare",
+    "cost": 3,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "双方「恐龙」获得+3攻击，野兽获得+3生命。双方随从每次进化时获得+1/+1。",
+    "art": "res://assets/cards/S3-056.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16583.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "Buff",
+            "filter": {
+              "who": "All",
+              "nameContains": "恐龙",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "atk": 3,
+            "hp": 0,
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "Buff",
+            "filter": {
+              "who": "All",
+              "tribe": "Beast",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "atk": 0,
+            "hp": 3,
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "OnMinionEvolved",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "excludeSelf": false
+        },
+        "actions": [
+          {
+            "op": "Buff",
+            "target": {
+              "who": "Chosen",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 1,
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-057",
+    "name": "恐龙 大喷嚏河马龙",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 3,
+    "health": 6,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "",
+    "art": "res://assets/cards/S3-057.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16576.webp",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S3-058",
+    "name": "恐龙 严峻翼龙",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 4,
+    "attack": 2,
+    "health": 3,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：如果本回合进化过，将对方随机手牌洗入对手牌库。",
+    "art": "res://assets/cards/S3-058.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16579.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": false,
+          "inheritance": false,
+          "hasEmptyMinionSlot": false,
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false,
+          "evolutionsThisTurnGte": 1
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "ShuffleRandomEnemyHand"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-059",
+    "name": "恐龙 机械镰刀盗龙",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 3,
+    "attack": 3,
+    "health": 1,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：抽X张牌（X为本回合进化次数）。",
+    "art": "res://assets/cards/S3-059.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16577.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DrawPerEvolution"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-060",
+    "name": "恐龙 刃棘龙",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 6,
+    "attack": 5,
+    "health": 4,
+    "tribes": [
+      "Beast"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：如果你本局进化了至少六次，对所有敌人造成3点伤害。",
+    "art": "res://assets/cards/S3-060.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16693.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "condition": {
+          "elementalChain": false,
+          "inheritance": false,
+          "hasEmptyMinionSlot": false,
+          "resonance": false,
+          "yourTurn": false,
+          "hasTokenInHand": false,
+          "evolutionsThisGameGte": 6
+        },
+        "actions": [
+          {
+            "op": "Damage",
+            "amount": 3,
+            "target": {
+              "who": "All",
+              "side": "Enemy",
+              "kind": "Character",
+              "excludeSelf": false
+            },
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-061",
+    "name": "恐力重压",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Trap",
+    "rarity": "Common",
+    "cost": 3,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "陷阱：敌方随从攻击时，自己墓地三张「恐龙」保留强化并返回牌库和额外牌库，每返回一张，敌方所有随从-1攻击。",
+    "art": "res://assets/cards/S3-061.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/16588.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionAttacks",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "DinoPressure"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-062",
+    "name": "超越进化",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Trap",
+    "rarity": "Common",
+    "cost": 3,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "陷阱：在你的对手使用一张随从牌后，你随机野兽获得进化，重复三次。",
+    "art": "res://assets/cards/S3-062.webp",
+    "artSource": "rush-duel/16587.png",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "TrapEnemyMinionPlayed",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "EvolutionSurge"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-063",
+    "name": "获得星杯的巫女",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 2,
+    "attack": 0,
+    "health": 6,
+    "tribes": [
+      "Spellcaster"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "",
+    "art": "",
+    "artSource": "",
+    "collectible": true,
+    "effects": []
+  },
+  {
+    "id": "S3-064",
+    "name": "星遗物刻印的伤痕",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Landmark",
+    "rarity": "Epic",
+    "cost": 3,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "双方超能随从具有+1/+1。友方随从在有敌方牌的列登场时，该随从获得+1/+1，共鸣：对面列的敌方随从获得-1/-1。",
+    "art": "res://assets/cards/S3-064.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/13427.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Aura",
+        "actions": [
+          {
+            "op": "Buff",
+            "filter": {
+              "who": "All",
+              "tribe": "Psychic",
+              "type": "Minion",
+              "excludeSelf": false
+            },
+            "atk": 1,
+            "hp": 1,
+            "scope": "Both",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false
+          }
+        ]
+      },
+      {
+        "trigger": "OnAnyMinionSummoned",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "StarshineLandmark"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-065",
+    "name": "绀碧之机界骑士",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Common",
+    "cost": 3,
+    "attack": 3,
+    "health": 4,
+    "tribes": [
+      "Psychic"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：将相邻友方随从推开一格。",
+    "art": "res://assets/cards/S3-065.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/13389.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "AzureKnight"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-066",
+    "name": "苍穹之机界骑士",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Epic",
+    "cost": 4,
+    "attack": 3,
+    "health": 5,
+    "tribes": [
+      "Psychic"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：如果所在列对面有敌方卡牌，恢复2点法力。共鸣：抽一张法力消耗不同的「机界骑士」牌。",
+    "art": "res://assets/cards/S3-066.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/13384.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "SkyKnight"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-067",
+    "name": "红莲之机界骑士",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Rare",
+    "cost": 5,
+    "attack": 4,
+    "health": 4,
+    "tribes": [
+      "Psychic"
+    ],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "登场：对所在列对面的敌方随从造成4点伤害；共鸣：改为消灭该随从。",
+    "art": "res://assets/cards/S3-067.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/13388.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "CrimsonKnight"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-068",
+    "name": "紫宵之机界骑士",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Epic",
+    "cost": 5,
+    "attack": 4,
+    "health": 6,
+    "tribes": [
+      "Psychic"
+    ],
+    "keywords": [
+      "Rush"
+    ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "突袭。登场：如果所在列对面有敌方卡牌，恢复2点法力。共鸣：将一个超能随从返回手牌并使其法力消耗-2，抽一张牌。",
+    "art": "res://assets/cards/S3-068.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/13390.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "target": {
+          "who": "Chosen",
+          "side": "Any",
+          "kind": "Minion",
+          "zone": "Board",
+          "tribe": "Psychic",
+          "excludeSelf": true
+        },
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "VioletKnight"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-069",
+    "name": "星遗物的机忆",
+    "set": "S3",
+    "type": "Spell",
+    "spellKind": "Normal",
+    "rarity": "Rare",
+    "cost": 3,
+    "tribes": [],
+    "keywords": [],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "从牌库召唤一个超能随从的3/3复制，对方回合结束时该随从返回手牌。",
+    "art": "res://assets/cards/S3-069.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/13777.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "OnPlaySpell",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "StarMemory"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "S3-070",
+    "name": "宵星之自鸣天琴・机界骑士",
+    "set": "S3",
+    "type": "Minion",
+    "rarity": "Epic",
+    "cost": 3,
+    "attack": 2,
+    "health": 2,
+    "tribes": [
+      "Mech"
+    ],
+    "keywords": [
+      "Rush"
+    ],
+    "fusionMaterials": [],
+    "fusionRules": [],
+    "text": "突袭。登场：所在列对面每有一张敌方卡牌，恢复1点法力。",
+    "art": "res://assets/cards/S3-070.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/15010.webp",
+    "collectible": true,
+    "effects": [
+      {
+        "trigger": "Battlecry",
+        "actions": [
+          {
+            "op": "Script",
+            "spell": false,
+            "temporary": false,
+            "keepEnchantments": false,
+            "name": "NightingaleKnight"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "S3-T01",
     "name": "解析的创造物",
     "set": "S3",
@@ -1338,6 +2910,7 @@
         "trigger": "Deathrattle",
         "condition": {
           "elementalChain": false,
+          "inheritance": false,
           "hasEmptyMinionSlot": false,
           "resonance": false,
           "yourTurn": true,
@@ -1362,9 +2935,11 @@
         "trigger": "Deathrattle",
         "condition": {
           "elementalChain": false,
+          "inheritance": false,
           "hasEmptyMinionSlot": false,
           "not": {
             "elementalChain": false,
+            "inheritance": false,
             "hasEmptyMinionSlot": false,
             "resonance": false,
             "yourTurn": true,
@@ -1434,7 +3009,7 @@
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "使一个随从获得四次进化。将一张「究极进化药」洗入牌库。",
+    "text": "使一个随从获得四次进化。\n将一张「究极进化药」洗入牌库。",
     "art": "res://assets/cards/S3-T06.webp",
     "artSource": "http://www.ygotoken.com/images/webp/5909.webp",
     "collectible": false,
@@ -1530,8 +3105,8 @@
     "fusionMaterials": [],
     "fusionRules": [],
     "text": "",
-    "art": "",
-    "artSource": "",
+    "art": "res://assets/cards/S3-T08.webp",
+    "artSource": "替罪羊5.png",
     "collectible": false,
     "effects": []
   },

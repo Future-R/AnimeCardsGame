@@ -138,6 +138,7 @@
         "trigger": "OnCardAddedToHand",
         "condition": {
           "elementalChain": false,
+          "inheritance": false,
           "hasEmptyMinionSlot": false,
           "has": {
             "who": "Drawn",
@@ -199,7 +200,10 @@
       "ignoreTaunt": true,
       "immuneWhileAttacking": false,
       "multiStrike": 0,
-      "trample": false
+      "trample": false,
+      "atk": 0,
+      "hp": 0,
+      "freezeOnDamage": false
     },
     "keywords": [
       "Synergy"
@@ -212,7 +216,10 @@
       "ignoreTaunt": false,
       "immuneWhileAttacking": false,
       "multiStrike": 0,
-      "trample": true
+      "trample": true,
+      "atk": 0,
+      "hp": 0,
+      "freezeOnDamage": false
     },
     "keywords": [
       "Synergy"
@@ -596,7 +603,10 @@
       "ignoreTaunt": false,
       "immuneWhileAttacking": true,
       "multiStrike": 0,
-      "trample": false
+      "trample": false,
+      "atk": 0,
+      "hp": 0,
+      "freezeOnDamage": false
     },
     "keywords": [
       "Synergy"
@@ -609,7 +619,10 @@
       "ignoreTaunt": false,
       "immuneWhileAttacking": false,
       "multiStrike": 2,
-      "trample": false
+      "trample": false,
+      "atk": 0,
+      "hp": 0,
+      "freezeOnDamage": false
     },
     "keywords": [
       "Synergy"
@@ -1223,7 +1236,7 @@
               "who": "All",
               "side": "Any",
               "kind": "Character",
-              "excludeSelf": false
+              "excludeSelf": true
             },
             "spell": false,
             "temporary": false,

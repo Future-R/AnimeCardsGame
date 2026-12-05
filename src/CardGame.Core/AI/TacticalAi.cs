@@ -1032,6 +1032,7 @@ public static class TacticalAi
         PlayCardCmd pc => GetPlayPriority(engine, state, pc),
         AttackCmd => 98,
         HeroPowerCmd => 92,
+        PlayLandmarkCmd => 88,
         AttachSupportCmd => 80,
         TradeCmd => 55,
         EndTurnCmd => 10,

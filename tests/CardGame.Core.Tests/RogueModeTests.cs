@@ -252,8 +252,8 @@ public class RogueModeTests
             Assert.Equal(3, Catalog.Value.GetEnemiesForFloor(f).Count);
 
         var mythics = Db.Value.All.Where(c => c.Rarity == Rarity.Mythic).ToList();
-        Assert.Equal(12, mythics.Count); // 11 可收集神话牌（含黑莲花） + 1 衍生圣剑湖中剑
-        Assert.Equal(11, mythics.Count(c => c.Collectible));
+        Assert.Equal(14, mythics.Count); // 13 可收集神话牌（含黑莲花、双子座、萝乐娜） + 1 衍生圣剑湖中剑
+        Assert.Equal(13, mythics.Count(c => c.Collectible));
         Assert.Single(mythics, c => !c.Collectible && c.Name == "圣剑 湖中剑");
     }
 
@@ -728,7 +728,7 @@ public class RogueModeTests
         Assert.Equal(RunPhase.Shop, joeyRun.Phase);
         Assert.NotNull(joeyRun.CurrentShop);
         int shopPackSize = Catalog.Value.GetPacksByKind(BoosterPackKind.Shop)
-            .Select(p => p.CardsPerPack).Distinct().Single();
+            .Select(p => p.CardsPerPack).Max();
         Assert.Equal(shopPackSize, joeyRun.CurrentShop!.Cards.Count);
         Assert.Equal(3, joeyRun.CurrentShop.Packs.Count);
         Assert.Equal(2, joeyRun.CurrentShop.Relics.Count);

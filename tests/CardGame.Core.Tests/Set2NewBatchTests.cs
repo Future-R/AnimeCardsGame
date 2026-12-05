@@ -383,7 +383,7 @@ public class Set2NewBatchTests
     }
 
     [Fact]
-    public void Gilford_DamagesAllCharacters()
+    public void Gilford_DamagesAllOtherCharactersButNotSelf()
     {
         var (engine, state) = Board();
         var ownHero = state.GetEntity(state.Players[0].HeroEntityId);
@@ -392,11 +392,15 @@ public class Set2NewBatchTests
         var enemyMinion = Put(engine, state, 1, "青眼白龙", Zone.Board, 0);
 
         Play(engine, state, "闪电战士吉尔福德", slot: 0);
+        var gilford = state.GetEntity(state.Players[0].MinionSlots[0]);
 
         Assert.Equal(7, ownHero.Damage);
         Assert.Equal(7, enemyHero.Damage);
         Assert.Equal(7, ownMinion.Damage);
         Assert.Equal(7, enemyMinion.Damage);
+        // 自身不受伤害
+        Assert.Equal(0, gilford.Damage);
+        Assert.Equal(Zone.Board, gilford.Zone);
     }
 
     [Fact]

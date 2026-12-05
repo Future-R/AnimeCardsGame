@@ -19,6 +19,11 @@ string fileStem = Regex.Replace(set.ToLowerInvariant(), @"^s(\d+)$", "set$1");
 string outPath = Path.Combine(cardsDir, $"{fileStem}.json");
 string effectsPath = Path.Combine(cardsDir, $"{fileStem}.effects.json");
 var warnings = new List<string>();
+// 设计稿里合法的字段名；其余「xxx：」开头的行属于上一条字段的多行文本（如「亡语：…」）
+var KnownFields = new HashSet<string>(StringComparer.Ordinal)
+{
+    "名称", "稀有", "类型", "费用", "攻击", "生命", "耐久", "标签", "效果", "卡图", "融合",
+};
 
 // 1. 沿用旧 ID，保证稳定
 //    同名的情况：设计稿里的可收集牌与 $tokens 里的衍生物可能重名（如「机动要塞铁堡垒」S2-074 / S2-T01），
@@ -57,10 +62,23 @@ var seenNames = new HashSet<string>(StringComparer.Ordinal);
 foreach (var block in Regex.Split(md, @"\n\s*\n"))
 {
     var kv = new Dictionary<string, string>(StringComparer.Ordinal);
+    string? lastKey = null;
     foreach (var raw in block.Split('\n'))
     {
-        var m = Regex.Match(raw.Trim(), @"^([^：:]+)[：:](.*)$");
-        if (m.Success) kv[m.Groups[1].Value.Trim()] = m.Groups[2].Value.Trim();
+        string line = raw.Trim();
+        if (line.Length == 0) continue;
+        var m = Regex.Match(line, @"^([^：:]{1,8})[：:](.*)$");
+        bool isKnownKey = m.Success && KnownFields.Contains(m.Groups[1].Value.Trim());
+        if (isKnownKey)
+        {
+            lastKey = m.Groups[1].Value.Trim();
+            kv[lastKey] = m.Groups[2].Value.Trim();
+        }
+        else if (lastKey != null)
+        {
+            // 效果文本可跨多行：不认识的「xxx：」行也视为上一字段的续行（如「亡语：…」）
+            kv[lastKey] = kv[lastKey].Length == 0 ? line : kv[lastKey] + "\n" + line;
+        }
     }
     if (!kv.TryGetValue("名称", out var name) || name.Length == 0) continue;
     if (!seenNames.Add(name)) { warnings.Add($"重复卡名：{name}（已跳过）"); continue; }
@@ -73,9 +91,11 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
         "随从" => "Minion",
         "法术" => "Spell",
         "装备" => "Spell",
+        "地标" => "Spell",
         var t => Warn($"{name}: 未知类型 '{t}'，按随从处理", "Minion"),
     };
     bool isEquipment = kv.GetValueOrDefault("类型") == "装备";
+    bool isLandmark = kv.GetValueOrDefault("类型") == "地标";
     string rarity = kv.GetValueOrDefault("稀有") switch
     {
         "普通" => "Common",
@@ -116,6 +136,10 @@ foreach (var block in Regex.Split(md, @"\n\s*\n"))
         card["spellKind"] = "Equipment";
         card["attack"] = ParseInt(kv, "攻击", name);
         card["durability"] = ParseInt(kv, "耐久", name);
+    }
+    else if (isLandmark)
+    {
+        card["spellKind"] = "Landmark";
     }
     else
     {
@@ -279,7 +303,7 @@ partial class Program
         ["战士"] = "Warrior", ["机械"] = "Mech", ["岩石"] = "Rock",
         ["水生"] = "Aquatic", ["元素"] = "Elemental", ["野兽"] = "Beast",
         ["爬虫"] = "Reptile", ["神"] = "Divine", ["超能"] = "Psychic",
-        ["造物"] = "Artifact",
+        ["造物"] = "Artifact", ["植物"] = "Plant",
     };
 
     static readonly Dictionary<string, string> KeywordMap = new()

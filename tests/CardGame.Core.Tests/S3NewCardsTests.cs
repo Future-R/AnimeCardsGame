@@ -214,7 +214,7 @@ public class S3NewCardsTests
         Play(engine, state, "混沌法球");
 
         Assert.Equal(Zone.Graveyard, victim.Zone);
-        Assert.Equal(2, state.Players[0].Mana); // 10 - 8
+        Assert.Equal(10 - Db.Value.FindByName("混沌法球")!.Cost, state.Players[0].Mana); // 起始 10 法力
     }
 
     // ---------------- 真言术：盾 ----------------

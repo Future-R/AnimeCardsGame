@@ -291,6 +291,15 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         {
             HideOverlay();
             GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        // PC：右键退出检视
+        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+        {
+            SoundManager.Play(this, SfxId.UiClick);
+            HideOverlay();
+            GetViewport().SetInputAsHandled();
         }
     }
 
@@ -444,10 +453,10 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             _cardSlot.AddChild(_inspectCardView);
         }
         _inspectCardView.UpdateCardContent(card, shownCost, shownAtk, shownHp, extraEffectLines: inheritedLines);
-        _inspectHeight = _inspectCardView.ComputeIdealInspectHeight(388f);
-        _cardSlot.CustomMinimumSize = new Vector2(388f, _inspectHeight);
-        _cardSlot.Size = new Vector2(388f, _inspectHeight);
-        _inspectCardView.Size = new Vector2(388f, _inspectHeight);
+        _inspectHeight = _inspectCardView.ComputeIdealInspectHeight(485f);
+        _cardSlot.CustomMinimumSize = new Vector2(485f, _inspectHeight);
+        _cardSlot.Size = new Vector2(485f, _inspectHeight);
+        _inspectCardView.Size = new Vector2(485f, _inspectHeight);
         _inspectCardView.UpdateCardContent(card, shownCost, shownAtk, shownHp, extraEffectLines: inheritedLines);
 
         // 右侧炉石式独立关键词分框说明
@@ -474,14 +483,14 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         _backdrop.Position = _layoutViewportRect.Position;
         _backdrop.Size = _layoutViewportRect.Size;
         Vector2 available = new(Math.Max(1f, _layoutViewportRect.Size.X - 48f), Math.Max(1f, _layoutViewportRect.Size.Y - 192f));
-        Vector2 stageSize = new(_kwColumnWrap.Visible ? 756f : 388f, _inspectHeight);
+        Vector2 stageSize = new(_kwColumnWrap.Visible ? 853f : 485f, _inspectHeight);
         float scale = Math.Min(1f, Math.Min(available.X / stageSize.X, available.Y / stageSize.Y));
         // 普通 Control 隔离内容最小尺寸；长说明只能在右栏滚动，不能撑大全屏居中容器。
         _stage.Size = stageSize;
         _stage.Scale = Vector2.One * scale;
         _stage.Position = (_layoutViewportRect.Size - stageSize * scale) * 0.5f;
         _cardSlot.Position = Vector2.Zero;
-        _keywordScroll.Position = new Vector2(416f, 0f);
+        _keywordScroll.Position = new Vector2(513f, 0f);
         _keywordScroll.Size = new Vector2(340f, _inspectHeight);
     }
 
@@ -534,7 +543,7 @@ public sealed partial class CardInspectOverlay : CanvasLayer
         // ==================== 左侧：严格 1:1 正方形插画的高精收藏检视卡 ====================
         _cardSlot = new Control
         {
-            CustomMinimumSize = new Vector2(388f, 576f),
+            CustomMinimumSize = new Vector2(485f, 720f),
             MouseFilter = MouseFilterEnum.Stop, // 拦截卡面上的点击，防止点到卡面时关闭遮罩
         };
         _stage.AddChild(_cardSlot);
@@ -591,6 +600,8 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             Add("Fusion", "融合", "场上的随从满足条件时，可以从额外牌组召唤，完整继承融合素材的攻击、生命、强化、效果。", StudioMaterials.TeamACyan);
         if (card.SpellKind == SpellKind.Trap)
             Add("Trap", "陷阱", "盖放到后援区，满足条件时自动触发。", StudioMaterials.TeamBMagenta);
+        if (card.SpellKind == SpellKind.Landmark)
+            Add("Landmark", "地标", "战场只能存在一个地标。从额外牌组打出，之后双方不能立刻再打出地标。", new Color("FBBF24"));
         if (card.SpellKind == SpellKind.Amulet)
             Add("Amulet", $"护符{card.Durability}", "回合开始时失去1耐久。失去全部耐久后自身破坏。", StudioMaterials.TeamACyan);
         if (card.IsEquipment)
@@ -608,8 +619,6 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             Add("Deathrattle", "亡语", "该牌从战场进入墓地时触发。", new Color("C084FC"));
         if (card.OnlyDiedByDamage || allText.Contains("只能被伤害消灭", StringComparison.Ordinal))
             Add("OnlyDiedByDamage", "只能被伤害消灭", "效果消灭、牺牲等“消灭”对它无效，只有生命值降到 0 才会进入墓地。", new Color("FCA5A5"));
-        if (card.CannotAttackWhileDamaged || allText.Contains("受伤时无法攻击", StringComparison.Ordinal))
-            Add("CannotAttackWhileDamaged", "受伤时无法攻击", "生命值不满时不能发起攻击，回满后才能攻击。", new Color("94A3B8"));
         if (card.HealsBecomeDamage || allText.Contains("改为造成等量的伤害", StringComparison.Ordinal))
             Add("HealsBecomeDamage", "治疗转为伤害", "你打出的恢复牌与英雄技能不再治疗，改为对原目标造成等量伤害。", new Color("F472B6"));
         if (card.ShuffleBonus || allText.Contains("洗入牌库时，数量+1", StringComparison.Ordinal))
@@ -665,8 +674,8 @@ public sealed partial class CardInspectOverlay : CanvasLayer
             Add("Dormant", "休眠", "双方玩家都无法触及。休眠的随从占用格子、不受其他卡牌影响，经过若干回合后自行唤醒；唤醒时不触发登场。", new Color("94A3B8"));
         if (allText.Contains("进化", StringComparison.Ordinal))
             Add("Evolve", "进化", "获取一项随机强化。", StudioMaterials.PopYellow);
-        if (allText.Contains("元素链", StringComparison.Ordinal))
-            Add("ElementalChain", "元素链", "若你上回合使用过元素牌则触发。", new Color("38BDF8"));
+        if (allText.Contains("传承", StringComparison.Ordinal))
+            Add("Inheritance", "传承", "如果上回合打出过相同标签的牌，则触发效果。", new Color("38BDF8"));
         if (allText.Contains("拼点", StringComparison.Ordinal))
             Add("Joust", "拼点", "随机揭示双方牌库中各一张牌。", StudioMaterials.PopYellow);
         if (card.FreezeOnDamage || allText.Contains("冻结", StringComparison.Ordinal) || (entity?.IsFrozen == true))

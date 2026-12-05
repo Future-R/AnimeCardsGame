@@ -1520,7 +1520,10 @@ public partial class BattleScene : Node3D
         _fusionSummonBtn = ToyUiKit.MakeKeycapButton("⚡ 融合召唤", ToyBtnVariant.HazardLime, height: 52f, fontSize: 23);
         _fusionSummonBtn.Pressed += () =>
         {
-            var cmd = GetSelectedFusionCommand();
+            var stNow = _session.State;
+            bool isLm = _selectedFusionId > 0 && stNow.Players[LocalSeat].ExtraDeck.Contains(_selectedFusionId)
+                && _session.Engine.GetCardDef(stNow.GetEntity(_selectedFusionId).CardId).IsLandmark;
+            GameCommand? cmd = isLm ? new PlayLandmarkCmd(LocalSeat, _selectedFusionId) : GetSelectedFusionCommand();
             if (cmd == null) return;
             _fusionOverlay.Visible = false;
             SoundManager.Play(this, SfxId.CardSelect);
@@ -1583,7 +1586,8 @@ public partial class BattleScene : Node3D
         var st = _session.State;
         var eng = _session.Engine;
         var legal = eng.GetLegalCommands(st, LocalSeat).OfType<FusionSummonCmd>().ToList();
-        _fusionTitle.Text = $"额外卡组 · {st.Players[LocalSeat].ExtraDeck.Count} 张（点击卡牌查看效果与融合）";
+        var legalLandmarks = eng.GetLegalCommands(st, LocalSeat).OfType<PlayLandmarkCmd>().ToList();
+        _fusionTitle.Text = $"额外卡组 · {st.Players[LocalSeat].ExtraDeck.Count} 张（融合随从 / 地标）";
         ClearChildrenImmediate(_fusionCardsGrid);
         ClearChildrenImmediate(_fusionMaterialsRow);
         ClearChildrenImmediate(_fusionOptionsRow);
@@ -1592,7 +1596,7 @@ public partial class BattleScene : Node3D
         foreach (int id in st.Players[LocalSeat].ExtraDeck)
         {
             var card = eng.GetCardDef(st.GetEntity(id).CardId);
-            bool canSummon = legal.Any(c => c.EntityId == id);
+            bool canSummon = legal.Any(c => c.EntityId == id) || legalLandmarks.Any(c => c.EntityId == id);
             bool isSel = id == _selectedFusionId;
             var btn = CreateFusionPickerCard(card, $"[{eng.GetCost(st, st.GetEntity(id))}] {card.Name}", 168f, isSel);
             btn.Modulate = isSel || canSummon ? Colors.White : new Color("9BA4B8");
@@ -1617,7 +1621,18 @@ public partial class BattleScene : Node3D
             ? eng.GetCardDef(st.GetEntity(_selectedFusionId).CardId).GetExpandedFusionSlots().Count
             : 0;
 
-        if (_selectedFusionId > 0 && cardCommands.Count == 0)
+        bool lmSelected = _selectedFusionId > 0
+            && st.Players[LocalSeat].ExtraDeck.Contains(_selectedFusionId)
+            && eng.GetCardDef(st.GetEntity(_selectedFusionId).CardId).IsLandmark;
+        if (lmSelected)
+        {
+            _fusionMaterialsHint.Text = eng.IsLandmarkLocked(st)
+                ? "地标锁定中：需等到发动者的下个回合结束"
+                : "可直接打出；若场上已有地标，将消灭旧地标";
+            _fusionMaterialsHint.AddThemeColorOverride("font_color",
+                eng.IsLandmarkLocked(st) ? new Color("94A3B8") : StudioMaterials.PopYellow);
+        }
+        else if (_selectedFusionId > 0 && cardCommands.Count == 0)
         {
             _fusionMaterialsHint.Text = "当前法力或场上随从暂未满足该融合条件";
             _fusionMaterialsHint.AddThemeColorOverride("font_color", new Color("94A3B8"));
@@ -1730,9 +1745,20 @@ public partial class BattleScene : Node3D
         }
         _fusionTargetsGrid.Visible = validTargets.Count > 0;
 
+        bool selectedLandmark = _selectedFusionId > 0
+            && st.Players[LocalSeat].ExtraDeck.Contains(_selectedFusionId)
+            && eng.GetCardDef(st.GetEntity(_selectedFusionId).CardId).IsLandmark;
         var readyCmd = GetSelectedFusionCommand();
-        _fusionSummonBtn.Disabled = readyCmd == null || _animBusyTimer > 0f;
-        if (readyCmd != null && _selectedFusionId > 0)
+        var readyLandmark = legalLandmarks.FirstOrDefault(c => c.EntityId == _selectedFusionId);
+        _fusionSummonBtn.Disabled = (selectedLandmark ? readyLandmark == null : readyCmd == null) || _animBusyTimer > 0f;
+        if (selectedLandmark && _selectedFusionId > 0)
+        {
+            var lCard = eng.GetCardDef(st.GetEntity(_selectedFusionId).CardId);
+            _fusionSummonBtn.Text = readyLandmark != null
+                ? $"打出地标：{lCard.Name}（{eng.GetCost(st, st.GetEntity(_selectedFusionId))}费）"
+                : $"地标不可打出：{lCard.Name}";
+        }
+        else if (readyCmd != null && _selectedFusionId > 0)
         {
             var fCard = eng.GetCardDef(st.GetEntity(_selectedFusionId).CardId);
             int sumAtk = _fusionMaterialIds.Sum(id => eng.GetAttack(st, st.GetEntity(id)));
@@ -1757,6 +1783,18 @@ public partial class BattleScene : Node3D
         var fEnt = st.GetEntity(_selectedFusionId);
         var card = eng.GetCardDef(fEnt.CardId);
         int cost = eng.GetCost(st, fEnt);
+        if (card.IsLandmark)
+        {
+            _fusionDetailTitle.Text = $"{card.Name}  （{cost}费 · {FormatRarityZh(card.Rarity)} · 地标）";
+            _fusionDetailTitle.AddThemeColorOverride("font_color",
+                card.Rarity == Rarity.Common ? Colors.White : StudioMaterials.GetRarityColor(card.Rarity));
+            bool locked = eng.IsLandmarkLocked(st);
+            string lockText = locked
+                ? "地标锁定中：双方需等到发动者的下个回合结束才能再打出地标。"
+                : "可打出：将替换场上现有地标（若有）。";
+            _fusionDetailBody.Text = $"【地标】战场只能存在一个地标。从额外牌组打出，之后双方不能立刻再打出地标。\n【卡牌效果】{(card.Text.Length > 0 ? card.Text : "无额外效果。")}\n【状态】{lockText}";
+            return;
+        }
         string tribes = card.Tribes.Count > 0 ? $" · {string.Join("/", card.Tribes.Select(FormatTribeZh))}" : "";
         _fusionDetailTitle.Text = $"{card.Name}  （{cost}费 · {FormatRarityZh(card.Rarity)} · 融合随从{tribes}）";
         _fusionDetailTitle.AddThemeColorOverride("font_color",
@@ -2458,7 +2496,7 @@ public partial class BattleScene : Node3D
         bool hp0Usable = !h0Def.HeroPower.Passive && isMyActiveMain && !p0.HeroPowerUsedThisTurn && p0.Mana >= h0Def.HeroPower.Cost
             && myLegalCmds.Any(c => c is HeroPowerCmd);
         bool hp0Used = h0Def.HeroPower.Passive ? p0.PassiveUsedThisTurn : p0.HeroPowerUsedThisTurn;
-        var hp0Node = AcrylicActors.CreateHeroPowerToken(h0Def, 0, hp0Usable, hp0Used);
+        var hp0Node = AcrylicActors.CreateHeroPowerToken(h0Def, 0, hp0Usable, hp0Used, p0.StrongLuckCharges);
         hp0Node.Position = PlayerHeroPowerPos;
         _boardActors.AddChild(hp0Node);
 
@@ -2486,7 +2524,7 @@ public partial class BattleScene : Node3D
         RegisterEntityNode(h1Ent.Id, hero1Node);
 
         bool hp1Used = h1Power.Passive ? p1.PassiveUsedThisTurn : p1.HeroPowerUsedThisTurn;
-        var hp1Node = AcrylicActors.CreateHeroPowerToken(h1Def, 1, false, hp1Used);
+        var hp1Node = AcrylicActors.CreateHeroPowerToken(h1Def, 1, false, hp1Used, p1.StrongLuckCharges);
         hp1Node.Position = EnemyHeroPowerPos;
         _boardActors.AddChild(hp1Node);
 
@@ -2587,7 +2625,7 @@ public partial class BattleScene : Node3D
                 }
                 else
                 {
-                    node = AcrylicActors.CreateAmuletStandee(sDef, StudioMaterials.TeamBMagenta, refract, sEnt.Durability, entityId: sEnt.Id, isHighlightedTarget: highlightedTargets.Contains(sEnt.Id));
+                    node = AcrylicActors.CreateAmuletStandee(sDef, StudioMaterials.TeamBMagenta, refract, sEnt.Durability, entityId: sEnt.Id, isHighlightedTarget: highlightedTargets.Contains(sEnt.Id), permanent: sDef.IsLandmark);
                 }
                 node.Position = new Vector3(SlotX(slot), 0.025f, EnemySpellZ);
                 RegisterEntityNode(sEnt.Id, node);
@@ -2600,7 +2638,7 @@ public partial class BattleScene : Node3D
                 var sDef = eng.GetCardDef(sEnt.CardId);
                 var node = sDef.SpellKind == SpellKind.Trap
                     ? AcrylicActors.CreateTrapTile(sDef, StudioMaterials.TeamACyan, showOwnerArt: true, entityId: sEnt.Id, isHighlightedTarget: highlightedTargets.Contains(sEnt.Id))
-                    : AcrylicActors.CreateAmuletStandee(sDef, StudioMaterials.TeamACyan, refract, sEnt.Durability, entityId: sEnt.Id, isHighlightedTarget: highlightedTargets.Contains(sEnt.Id));
+                    : AcrylicActors.CreateAmuletStandee(sDef, StudioMaterials.TeamACyan, refract, sEnt.Durability, entityId: sEnt.Id, isHighlightedTarget: highlightedTargets.Contains(sEnt.Id), permanent: sDef.IsLandmark);
                 node.Position = new Vector3(SlotX(slot), 0.025f, PlayerSpellZ);
                 RegisterEntityNode(sEnt.Id, node);
             }
@@ -2627,7 +2665,7 @@ public partial class BattleScene : Node3D
             extra.Position = PlayerExtraDeckPos;
             extra.Scale = Vector3.One * 0.86f;
             // 有可融合召唤的额外卡组随从时，额外卡组亮起弱黄光圈
-            if (myLegalCmds.OfType<FusionSummonCmd>().Any())
+            if (myLegalCmds.OfType<FusionSummonCmd>().Any() || myLegalCmds.OfType<PlayLandmarkCmd>().Any())
                 AcrylicActors.AddReadyGlowRing(extra, StudioMaterials.PopYellow, radius: 1.0f, y: 0.03f);
             AcrylicActors.AttachSlotPickArea(extra, PickTargetKind.ExtraDeckZone, 0, new Vector3(1.65f, 1f, 1.65f));
             extra.GetChildren().OfType<CardPickArea3D>().First().Card = new CardDef
@@ -5106,6 +5144,7 @@ public partial class BattleScene : Node3D
                 SpellKind.Trap => "陷阱",
                 SpellKind.Amulet => "护符",
                 SpellKind.Equipment => "装备",
+                SpellKind.Landmark => "地标",
                 _ => "法术",
             };
         parts.Add(kindLabel);
@@ -5191,6 +5230,7 @@ public partial class BattleScene : Node3D
         "Reptile" => "爬虫",
         "Divine" => "神",
         "Artifact" => "造物",
+        "Plant" => "植物",
         _ => tribe,
     };
 

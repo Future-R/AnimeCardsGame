@@ -115,6 +115,39 @@ public sealed class RogueRepository
     }
 
     /// <summary>保存肉鸽英雄冒险技能配置。</summary>
+    /// <summary>保存肉鸽经济与战后 DP 计分配置（economy.json）：条目名称 + 数值。</summary>
+    public (bool Ok, List<string> Errors) SaveEconomy(RogueEconomyConfig economy)
+    {
+        lock (_sync)
+        {
+            if (economy == null) return (false, new List<string> { "经济配置为空" });
+            if (economy.StartingDp < 0) return (false, new List<string> { "初始 DP 不能为负" });
+            if (economy.WeightCommon + economy.WeightRare + economy.WeightEpic + economy.WeightLegendary != 100)
+                return (false, new List<string> { "开包稀有度权重之和必须为 100" });
+
+            string json = JsonSerializer.Serialize(economy, PrettyJson) + "\n";
+            try
+            {
+                var db = _cards.LoadDatabase();
+                var testCat = RogueCatalog.Load(
+                    File.ReadAllText(RelicsPath),
+                    File.ReadAllText(PacksPath),
+                    File.ReadAllText(EnemiesPath),
+                    File.ReadAllText(HeroesPath),
+                    json);
+                var errs = testCat.Validate(db);
+                if (errs.Count > 0) return (false, errs);
+            }
+            catch (Exception ex)
+            {
+                return (false, new List<string> { $"经济配置校验异常：{ex.Message}" });
+            }
+
+            File.WriteAllText(EconomyPath, json, new UTF8Encoding(false));
+            return (true, new List<string>());
+        }
+    }
+
     public (bool Ok, List<string> Errors) SaveHeroConfigs(List<AdventureHeroConfig> configs)
     {
         lock (_sync)
@@ -225,13 +258,4 @@ public sealed class RogueRepository
         }
     }
 
-    public (bool Ok, List<string> Errors) SaveEconomy(RogueEconomyConfig eco)
-    {
-        lock (_sync)
-        {
-            string json = JsonSerializer.Serialize(eco, PrettyJson) + "\n";
-            File.WriteAllText(EconomyPath, json, new UTF8Encoding(false));
-            return (true, new List<string>());
-        }
-    }
 }

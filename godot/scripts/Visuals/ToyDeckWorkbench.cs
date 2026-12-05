@@ -533,8 +533,8 @@ public sealed partial class ToyDeckWorkbench : Control
         bool catOk = _typeFilter switch
         {
             "Minion" => c.Type == CardType.Minion && !c.IsFusion,
-            "Spell" => c.Type == CardType.Spell,
-            "Fusion" => c.IsFusion,
+            "Spell" => c.Type == CardType.Spell && !c.IsLandmark,
+            "Fusion" => c.IsFusion || c.IsLandmark,
             "Mythic" => c.Rarity == Rarity.Mythic,
             _ => true,
         };
@@ -564,6 +564,7 @@ public sealed partial class ToyDeckWorkbench : Control
         if (c.SpellKind == SpellKind.Trap && "陷阱".Contains(q, StringComparison.Ordinal)) return true;
         if (c.SpellKind == SpellKind.Amulet && "护符".Contains(q, StringComparison.Ordinal)) return true;
         if (c.SpellKind == SpellKind.Equipment && "装备".Contains(q, StringComparison.Ordinal)) return true;
+        if (c.SpellKind == SpellKind.Landmark && "地标".Contains(q, StringComparison.Ordinal)) return true;
         return false;
     }
 

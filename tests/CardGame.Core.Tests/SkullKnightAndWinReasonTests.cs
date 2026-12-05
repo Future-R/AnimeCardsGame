@@ -97,6 +97,29 @@ public class SkullKnightAndWinReasonTests
     }
 
     [Fact]
+    public void SkullKnight_KeepsBuffsWhenKilledInCombat()
+    {
+        var (engine, state) = Board();
+        var knight = Put(engine, state, 0, "骷髅骑士", Zone.Board);
+        knight.Enchantments.Add(new Enchantment { Id = state.NextEnchantmentId++, SourceCardId = "TEST", AtkDelta = 2, HpDelta = 2 });
+        var enemy = Put(engine, state, 1, "青眼白龙", Zone.Board); // 8/7，交换后骑士必死
+        // 拼点：我方牌库高费、对手低费 → 胜出
+        Put(engine, state, 0, "蓝宝石龙", Zone.Deck);
+        Put(engine, state, 1, "白骨", Zone.Deck);
+
+        state.CurrentTeam = 0;
+        var events = new List<GameEvent>();
+        engine.ResolveAttack(state, knight, enemy.Id, events, consumeAttack: true);
+        engine.ProcessDeathsAndWin(state, events);
+        engine.Effects.RunQueue(state, events);
+
+        var back = state.Players[0].Hand.Select(id => state.GetEntity(id)).First(e => e.CardId == knight.CardId);
+        var def = Db.Value.FindByName("骷髅骑士")!;
+        Assert.Equal((def.Attack ?? 0) + 2, engine.GetAttack(state, back));
+        Assert.Equal((def.Health ?? 0) + 2, engine.GetHealth(state, back));
+    }
+
+    [Fact]
     public void ExodiaWin_RecordsWinReason()
     {
         var (engine, state) = Board();

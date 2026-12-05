@@ -261,9 +261,12 @@ public sealed class EffectExecutor
     {
         if (cond == null) return true;
         if (cond.ElementalChain && !state.Players[ctx.OwnerSeat].PlayedElementalLastTurn) return false;
+        if (cond.Inheritance && !MatchesInheritance(state, ctx)) return false;
         if (cond.Resonance && !_engine.IsResonance(state, ctx.OwnerSeat)) return false;
         if (cond.YourTurn && state.CurrentTeam != state.Players[ctx.OwnerSeat].Team) return false;
         if (cond.HasTokenInHand && !HasTokenInHand(state, ctx.OwnerSeat)) return false;
+        if (cond.EvolutionsThisTurnGte is { } et && state.Players[ctx.OwnerSeat].EvolutionsThisTurn < et) return false;
+        if (cond.EvolutionsThisGameGte is { } eg && state.Players[ctx.OwnerSeat].EvolutionsThisGame < eg) return false;
         if (cond.HasEmptyMinionSlot && FindSummonSlot(state.Players[ctx.OwnerSeat], -1) < 0) return false;
         if (cond.Not != null && EvaluateCondition(state, cond.Not, ctx)) return false;
         if (cond.All != null)
@@ -277,6 +280,23 @@ public sealed class EffectExecutor
             if (matches.Count == 0) return false;
         }
         return true;
+    }
+
+    /// <summary>传承：本牌任一标签在上回合打出过的牌中出现过。</summary>
+    private bool MatchesInheritance(GameState state, QueuedAction ctx)
+    {
+        CardDef? def = null;
+        var src = state.TryGetEntity(ctx.SourceEntityId);
+        if (src != null) def = _engine.GetCardDef(src.CardId);
+        else if (!string.IsNullOrEmpty(ctx.SourceCardId) && _engine.Db.TryGet(ctx.SourceCardId, out var d)) def = d;
+        if (def == null || def.Tribes.Count == 0) return false;
+        var player = state.Players[ctx.OwnerSeat];
+        // 兼容旧数据：元素牌仍可用 PlayedElementalLastTurn 判定
+        if (def.HasTribe("Elemental") && player.PlayedElementalLastTurn) return true;
+        var last = player.PlayedTribesLastTurn;
+        for (int i = 0; i < def.Tribes.Count; i++)
+            if (last.Contains(def.Tribes[i])) return true;
+        return false;
     }
 
     public static bool IsNormalMinion(CardDef def) =>
@@ -390,6 +410,9 @@ public sealed class EffectExecutor
         List<GameEvent>? events = null,
         List<int>? fusionMaterialEntityIds = null)
     {
+        // 「冰翡帝 科斯默克洛」+ 地标：对手的登场/抉择效果无效
+        if (trigger is Trigger.Battlecry or Trigger.ChooseOne && _engine.IsEntryEffectSuppressed(state, ownerSeat)) return;
+
         var toAdd = new List<QueuedAction>();
         bool overloadAll = trigger is Trigger.Battlecry or Trigger.OnPlaySpell or Trigger.HeroPower
             && _engine.HasRelic(state, ownerSeat, RelicEffectKind.OverloadAllTargets);
@@ -513,6 +536,28 @@ public sealed class EffectExecutor
             }
         }
         if (overloadTriggered) events?.Add(new RelicTriggeredEvt(ownerSeat, "R-05"));
+
+        // 记录本回合最近一次抉择（待兼诗歌剧重放）；重放选项本身不写入，避免自我循环
+        bool isReplayOption = false;
+        for (int i = 0; i < effects.Count && !isReplayOption; i++)
+        {
+            var eff = effects[i];
+            if (!eff.Trigger.Contains(Trigger.ChooseOne) || eff.Options == null) continue;
+            if (chooseIndex < 0 || chooseIndex >= eff.Options.Count) continue;
+            foreach (var action in eff.Options[chooseIndex].Actions)
+                if (action.Op == ActionOp.Script && action.Name == "MachikanePoem") { isReplayOption = true; break; }
+        }
+        if (!isReplayOption && ownerSeat >= 0 && ownerSeat < state.Players.Length)
+        {
+            var chooser = state.Players[ownerSeat];
+            chooser.HasLastChoice = true;
+            chooser.LastChoiceCardId = sourceCardId;
+            chooser.LastChoiceEntityId = sourceEntityId;
+            chooser.LastChoiceIndex = chooseIndex;
+            chooser.LastChoiceTargetId = chosenTargetId;
+            chooser.LastChoiceTurn = state.TurnNumber;
+            NotifyChooseOne(state, ownerSeat, sourceEntityId, events);
+        }
 
         void EnqueueOption(ChooseOptionDef option, int targetId)
         {
@@ -1262,6 +1307,31 @@ public sealed class EffectExecutor
             return;
         }
 
+        if (act.From.Pool == Pool.MythicCards)
+        {
+            var mythicIds = new List<string>();
+            for (int i = 0; i < _engine.Db.All.Count; i++)
+            {
+                var d = _engine.Db.All[i];
+                if (d.Rarity == Rarity.Mythic && d.Id != RulesConfig.CoinCardId) mythicIds.Add(d.Id);
+            }
+            if (mythicIds.Count == 0) return;
+            state.Rng.Shuffle(mythicIds);
+            if (mythicIds.Count > 3) mythicIds.RemoveRange(3, mythicIds.Count - 3);
+            state.PendingChoice = new PendingChoice
+            {
+                Kind = ChoiceKind.Discover,
+                Seat = owner.Seat,
+                SourceEntityId = qa.SourceEntityId,
+                SourceCardId = qa.SourceCardId,
+                DiscoverAction = act.Then.Value,
+                DiscoverDefinition = act,
+                OptionCardIds = mythicIds,
+            };
+            events.Add(new ChoiceRequestedEvt(owner.Seat, ChoiceKind.Discover, mythicIds, Array.Empty<int>()));
+            return;
+        }
+
         if (act.From.Pool == Pool.SpellsCastThisGame)
         {
             var uniqueCardIds = new List<string>();
@@ -1352,7 +1422,7 @@ public sealed class EffectExecutor
         var owner = state.Players[pc.Seat];
         if (optionIndex == 1 && _engine.CanUseStrongLuck(state, pc.Seat))
         {
-            owner.PassiveUsedThisTurn = true;
+            ConsumeStrongLuck(owner);
             events.Add(new StrongLuckUsedEvt(owner.Seat, "SpinWheel"));
             int rerolled = state.Rng.NextInt(HolyGrailLabels.Length);
             state.PendingChoice = new PendingChoice
@@ -1415,7 +1485,7 @@ public sealed class EffectExecutor
         {
             if (optionIndex == 1 && _engine.CanUseStrongLuck(state, owner.Seat))
             {
-                owner.PassiveUsedThisTurn = true;
+                ConsumeStrongLuck(owner);
                 events.Add(new StrongLuckUsedEvt(owner.Seat, "EvolveWheel"));
                 int rerolled = state.Rng.NextInt(EvolveWheel.OptionCount);
                 state.PendingChoice = new PendingChoice
@@ -1439,6 +1509,13 @@ public sealed class EffectExecutor
             {
                 int slice = pc.RolledOptionIndex >= 0 ? pc.RolledOptionIndex : Math.Clamp(optionIndex, 0, EvolveWheel.OptionCount - 1);
                 EvolveWheel.ApplyOption(state, target, slice, pc.SourceCardId, events);
+                if (target.OwnerSeat >= 0 && target.OwnerSeat < state.Players.Length)
+                {
+                    var evoOwner = state.Players[target.OwnerSeat];
+                    evoOwner.EvolutionsThisTurn++;
+                    evoOwner.EvolutionsThisGame++;
+                    NotifyMinionEvolved(state, target, events);
+                }
             }
             return;
         }
@@ -1447,7 +1524,7 @@ public sealed class EffectExecutor
         {
             if (optionIndex == 1 && _engine.CanUseStrongLuck(state, owner.Seat))
             {
-                owner.PassiveUsedThisTurn = true;
+                ConsumeStrongLuck(owner);
                 events.Add(new StrongLuckUsedEvt(owner.Seat, "Joust"));
                 if (TryRollJoustOnce(state, owner, pc.JoustScriptName, events, out int myCost2, out int oppCost2, out bool won2, out _, out _))
                     ApplyJoustOutcome(state, owner, pc.SourceEntityId, pc.SourceCardId, pc.PreferredSlot, pc.JoustScriptName, myCost2, oppCost2, won2, events);
@@ -1638,6 +1715,41 @@ public sealed class EffectExecutor
                 // 「发现你的手牌，那张手牌弃掉」：弃置选中的那张手牌实体
                 if (srcEntity == null || srcEntity.Zone != Zone.Hand) break;
                 DiscardSpecificCard(state, owner, srcEntity.Id, events);
+                break;
+            }
+
+            case DiscoverThen.PutInHandGraveyardDeck:
+            {
+                // 双子座：选中的神话牌分别置入手牌、墓地、牌库各一张
+                if (owner.Hand.Count < state.Config.MaxHandSize)
+                {
+                    var inHand = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Hand);
+                    owner.Hand.Add(inHand.Id);
+                    events.Add(new CardDrawnEvt(owner.Seat, inHand.Id, def.Id));
+                    OnCardAddedToHand(state, owner.Seat, inHand.Id, events);
+                }
+                var inGrave = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Graveyard);
+                owner.Graveyard.Add(inGrave.Id);
+                var inDeck = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Deck);
+                owner.Deck.Add(inDeck.Id);
+                state.Rng.Shuffle(owner.Deck);
+                events.Add(new CardAddedToCollectionEvt(owner.Seat, def.Id));
+                break;
+            }
+
+            case DiscoverThen.Cast:
+            {
+                // 发现并施放：不支付费用，直接结算该法术（墓地里被选中的那张直接进场结算）
+                if (srcEntity != null && srcEntity.Zone == Zone.Graveyard)
+                {
+                    var srcOwner = state.Players[srcEntity.OwnerSeat];
+                    srcOwner.Graveyard.Remove(srcEntity.Id);
+                    _engine.CastSpellForFree(state, srcOwner, def, srcEntity, events);
+                }
+                else
+                {
+                    _engine.CastSpellForFree(state, owner, def, null, events);
+                }
                 break;
             }
 
@@ -1893,6 +2005,10 @@ public sealed class EffectExecutor
         }
     }
 
+    /// <summary>供引擎在回合结束时结算「延迟返回手牌」。</summary>
+    public void ReturnEntityToHandPublic(GameState state, Entity ent, List<GameEvent> events, bool keepEnchantments = false)
+        => ReturnEntityToHand(state, ent, events, keepEnchantments);
+
     private void ReturnEntityToHand(GameState state, Entity ent, List<GameEvent> events, bool keepEnchantments = false)
     {
         var owner = state.Players[ent.OwnerSeat];
@@ -2016,6 +2132,10 @@ public sealed class EffectExecutor
         });
     }
 
+    /// <summary>该牌是否具有「抉择」效果。</summary>
+    public static bool HasChooseOne(CardDef def) =>
+        def.Effects.Any(e => e.Trigger.Contains(Trigger.ChooseOne) && e.Options is { Count: > 0 });
+
     /// <summary>手牌中是否有衍生物（collectible=false 的随从，不含幸运币）。</summary>
     public bool HasTokenInHand(GameState state, int seat)
     {
@@ -2061,6 +2181,85 @@ public sealed class EffectExecutor
             EnqueueEffectsForTrigger(state, _engine.GetEffects(state, sp), Trigger.OnPlayArtifact, p.Seat, sp.Id, sp.CardId, events: events);
             if (isMinion)
                 EnqueueEffectsForTrigger(state, _engine.GetEffects(state, sp), Trigger.OnPlayArtifactMinion, p.Seat, sp.Id, sp.CardId, events: events);
+        }
+    }
+
+    /// <summary>消耗 1 次「强运」充能；仅当充能耗尽时标记为本回合已使用（用于 UI 灰化）。</summary>
+    private static void ConsumeStrongLuck(PlayerState owner)
+    {
+        owner.StrongLuckCharges = Math.Max(0, owner.StrongLuckCharges - 1);
+        owner.PassiveUsedThisTurn = owner.StrongLuckCharges == 0;
+    }
+
+    /// <summary>任意随从进化后：触发双方后场地标/护符的「随从进化时」效果。</summary>
+    public void NotifyMinionEvolved(GameState state, Entity evolved, List<GameEvent> events)
+    {
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var p = state.Players[s];
+            if (!p.IsAlive) continue;
+            for (int slot = 0; slot < p.SpellSlots.Length; slot++)
+            {
+                int sid = p.SpellSlots[slot];
+                if (sid == 0) continue;
+                var sp = state.GetEntity(sid);
+                EnqueueEffectsForTrigger(state, _engine.GetEffects(state, sp), Trigger.OnMinionEvolved, p.Seat, sp.Id, sp.CardId, chosenTargetId: evolved.Id, events: events);
+            }
+            var passive = _engine.GetPassiveHeroPowerEffects(p);
+            if (passive.Count > 0)
+                EnqueueEffectsForTrigger(state, passive, Trigger.OnMinionEvolved, p.Seat, p.HeroEntityId, p.HeroId, chosenTargetId: evolved.Id, events: events);
+        }
+    }
+
+    /// <summary>己方完成一次抉择：触发其战场/后场的「抉择时」效果（如热量推动）。</summary>
+    public void NotifyChooseOne(GameState state, int seat, int sourceEntityId, List<GameEvent>? events)
+    {
+        var p = state.Players[seat];
+        if (!p.IsAlive) return;
+        var passive = _engine.GetPassiveHeroPowerEffects(p);
+        if (passive.Count > 0)
+            EnqueueEffectsForTrigger(state, passive, Trigger.OnChooseOne, seat, p.HeroEntityId, p.HeroId, chosenTargetId: sourceEntityId, events: events);
+        for (int slot = 0; slot < p.MinionSlots.Length; slot++)
+        {
+            int mid = p.MinionSlots[slot];
+            if (mid == 0) continue;
+            var m = state.GetEntity(mid);
+            EnqueueEffectsForTrigger(state, _engine.GetEffects(state, m), Trigger.OnChooseOne, seat, m.Id, m.CardId, chosenTargetId: sourceEntityId, events: events);
+        }
+        for (int slot = 0; slot < p.SpellSlots.Length; slot++)
+        {
+            int sid = p.SpellSlots[slot];
+            if (sid == 0) continue;
+            var sp = state.GetEntity(sid);
+            EnqueueEffectsForTrigger(state, _engine.GetEffects(state, sp), Trigger.OnChooseOne, seat, sp.Id, sp.CardId, chosenTargetId: sourceEntityId, events: events);
+        }
+    }
+
+    /// <summary>任意一方打出元素随从后：触发双方后场地标/护符的「元素登场」效果。</summary>
+    public void NotifyElementalSummoned(GameState state, Entity summoned, List<GameEvent> events)
+    {
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var p = state.Players[s];
+            if (!p.IsAlive) continue;
+            var passive = _engine.GetPassiveHeroPowerEffects(p);
+            if (passive.Count > 0)
+                EnqueueEffectsForTrigger(state, passive, Trigger.OnAnyElementalMinionPlayed, p.Seat, summoned.Id, summoned.CardId, chosenTargetId: summoned.Id, events: events);
+            for (int slot = 0; slot < p.MinionSlots.Length; slot++)
+            {
+                int mid = p.MinionSlots[slot];
+                if (mid == 0) continue;
+                var m = state.GetEntity(mid);
+                if (m.Id == summoned.Id) continue;
+                EnqueueEffectsForTrigger(state, _engine.GetEffects(state, m), Trigger.OnAnyElementalMinionPlayed, p.Seat, m.Id, m.CardId, chosenTargetId: summoned.Id, events: events);
+            }
+            for (int slot = 0; slot < p.SpellSlots.Length; slot++)
+            {
+                int sid = p.SpellSlots[slot];
+                if (sid == 0) continue;
+                var sp = state.GetEntity(sid);
+                EnqueueEffectsForTrigger(state, _engine.GetEffects(state, sp), Trigger.OnAnyElementalMinionPlayed, p.Seat, sp.Id, sp.CardId, chosenTargetId: summoned.Id, events: events);
+            }
         }
     }
 
@@ -2903,6 +3102,736 @@ public sealed class EffectExecutor
                 break;
             }
 
+            case "Gemini":
+            {
+                // 双子座：牌库中没有同名牌时，发现一张神话牌，分别置入手牌/墓地/牌库。
+                var seenNames = new HashSet<string>(StringComparer.Ordinal);
+                bool hasDuplicate = false;
+                for (int i = 0; i < owner.Deck.Count; i++)
+                {
+                    var de = state.GetEntity(owner.Deck[i]);
+                    if (!seenNames.Add(_engine.GetCardDef(de.CardId).Name)) { hasDuplicate = true; break; }
+                }
+                if (hasDuplicate) break;
+                var act = new ActionDef
+                {
+                    Op = ActionOp.Discover,
+                    From = new SelectorDef { Pool = Pool.MythicCards },
+                    Then = DiscoverThen.PutInHandGraveyardDeck,
+                };
+                ExecuteDiscoverAction(state, owner, qa, act, events);
+                break;
+            }
+
+            case "IceCradleFreeze":
+            {
+                // 冰翡底 伊尼恩摇篮：使用元素随从时，随机冻结其对手的一个随从；已冻结则消灭。
+                var played = state.TryGetEntity(qa.ChosenTargetId);
+                if (played == null || played.Zone != Zone.Board) break;
+                int playedTeam = state.Players[played.OwnerSeat].Team;
+                var candidates = new List<Entity>();
+                for (int s = 0; s < state.Players.Length; s++)
+                {
+                    var ep = state.Players[s];
+                    if (!ep.IsAlive || ep.Team == playedTeam) continue;
+                    for (int slot = 0; slot < ep.MinionSlots.Length; slot++)
+                    {
+                        int mid = ep.MinionSlots[slot];
+                        if (mid == 0) continue;
+                        var m = state.GetEntity(mid);
+                        if (!m.IsDormant) candidates.Add(m);
+                    }
+                }
+                if (candidates.Count == 0) break;
+                var victim = candidates[state.Rng.NextInt(candidates.Count)];
+                if (victim.IsFrozen)
+                {
+                    victim.IsDestroyed = true;
+                    events.Add(new DestroyedEvt(victim.Id));
+                }
+                else
+                {
+                    _engine.FreezeEntity(state, victim, events);
+                }
+                break;
+            }
+
+            case "AegirBattlecry":
+            {
+                // 冰翡之爱姬尔：抽一张「冰翡」牌；共鸣则其法力消耗 -1。
+                int idx = -1;
+                for (int i = 0; i < owner.Deck.Count; i++)
+                {
+                    var de = state.GetEntity(owner.Deck[i]);
+                    if (_engine.GetCardDef(de.CardId).Name.Contains("冰翡", StringComparison.Ordinal)) { idx = i; break; }
+                }
+                if (idx < 0) break;
+                int entId = owner.Deck[idx];
+                owner.Deck.RemoveAt(idx);
+                var drawn = state.GetEntity(entId);
+                if (owner.Hand.Count >= state.Config.MaxHandSize)
+                {
+                    owner.Graveyard.Add(drawn.Id);
+                    drawn.Zone = Zone.Graveyard;
+                    events.Add(new CardBurnedEvt(owner.Seat, drawn.Id, drawn.CardId));
+                    break;
+                }
+                owner.Hand.Add(drawn.Id);
+                drawn.Zone = Zone.Hand;
+                events.Add(new CardDrawnEvt(owner.Seat, drawn.Id, drawn.CardId));
+                OnCardAddedToHand(state, owner.Seat, drawn.Id, events);
+                if (_engine.IsResonance(state, owner.Seat))
+                {
+                    drawn.Enchantments.Add(new Enchantment
+                    {
+                        Id = state.NextEnchantmentId++,
+                        SourceCardId = qa.SourceCardId,
+                        CostDelta = -1,
+                    });
+                }
+                break;
+            }
+
+            case "TremoraDeath":
+            {
+                // 冰翡之特蕾莫拉：冻结随机敌人；手牌随机元素牌法力消耗 -3。
+                var enemies = new List<Entity>();
+                int myTeam = owner.Team;
+                for (int s = 0; s < state.Players.Length; s++)
+                {
+                    var ep = state.Players[s];
+                    if (!ep.IsAlive || ep.Team == myTeam) continue;
+                    for (int slot = 0; slot < ep.MinionSlots.Length; slot++)
+                    {
+                        int mid = ep.MinionSlots[slot];
+                        if (mid != 0) enemies.Add(state.GetEntity(mid));
+                    }
+                }
+                if (enemies.Count > 0)
+                    _engine.FreezeEntity(state, enemies[state.Rng.NextInt(enemies.Count)], events);
+
+                var elementals = new List<int>();
+                for (int i = 0; i < owner.Hand.Count; i++)
+                {
+                    var he = state.GetEntity(owner.Hand[i]);
+                    if (_engine.GetCardDef(he.CardId).HasTribe("Elemental")) elementals.Add(he.Id);
+                }
+                if (elementals.Count > 0)
+                {
+                    var pick = state.GetEntity(elementals[state.Rng.NextInt(elementals.Count)]);
+                    pick.Enchantments.Add(new Enchantment
+                    {
+                        Id = state.NextEnchantmentId++,
+                        SourceCardId = qa.SourceCardId,
+                        CostDelta = -3,
+                    });
+                }
+                break;
+            }
+
+            case "KingfisherDeath":
+            {
+                // 冰翡艇 翠鸟：这张牌与随机冻结的敌方随从回到手牌。
+                var self = state.TryGetEntity(qa.SourceEntityId);
+                if (self != null)
+                {
+                    owner.Graveyard.Remove(self.Id);
+                    self.Zone = Zone.Hand;
+                    self.SlotIndex = -1;
+                    self.AttachedToId = 0;
+                    self.AttachmentKind = AttachmentKind.None;
+                    if (owner.Hand.Count < state.Config.MaxHandSize)
+                    {
+                        owner.Hand.Add(self.Id);
+                        events.Add(new CardDrawnEvt(owner.Seat, self.Id, self.CardId));
+                    }
+                }
+                var frozenEnemies = new List<Entity>();
+                for (int s = 0; s < state.Players.Length; s++)
+                {
+                    var ep = state.Players[s];
+                    if (!ep.IsAlive || ep.Team == owner.Team) continue;
+                    for (int slot = 0; slot < ep.MinionSlots.Length; slot++)
+                    {
+                        int mid = ep.MinionSlots[slot];
+                        if (mid == 0) continue;
+                        var m = state.GetEntity(mid);
+                        if (m.IsFrozen) frozenEnemies.Add(m);
+                    }
+                }
+                if (frozenEnemies.Count > 0)
+                {
+                    var v = frozenEnemies[state.Rng.NextInt(frozenEnemies.Count)];
+                    var vOwner = state.Players[v.OwnerSeat];
+                    if (vOwner.MinionSlots[v.SlotIndex] == v.Id) vOwner.MinionSlots[v.SlotIndex] = 0;
+                    v.Zone = Zone.Hand;
+                    v.SlotIndex = -1;
+                    vOwner.Hand.Add(v.Id);
+                    events.Add(new ReturnedToHandEvt(vOwner.Seat, v.Id, v.CardId));
+                }
+                break;
+            }
+
+            case "FrostErosion":
+            {
+                // 冰翡侵蚀：所有冻结随从生命上限 -2，你的英雄获得等量护甲。
+                int total = 0;
+                for (int s = 0; s < state.Players.Length; s++)
+                {
+                    var pl = state.Players[s];
+                    if (!pl.IsAlive) continue;
+                    for (int slot = 0; slot < pl.MinionSlots.Length; slot++)
+                    {
+                        int mid = pl.MinionSlots[slot];
+                        if (mid == 0) continue;
+                        var m = state.GetEntity(mid);
+                        if (!m.IsFrozen) continue;
+                        m.Enchantments.Add(new Enchantment
+                        {
+                            Id = state.NextEnchantmentId++,
+                            SourceCardId = qa.SourceCardId,
+                            HpDelta = -2,
+                        });
+                        total += 2;
+                    }
+                }
+                if (total > 0)
+                {
+                    var hero = state.GetEntity(owner.HeroEntityId);
+                    hero.Armor += total;
+                    _engine.SyncSharedTeamHeroPool(state, hero);
+                    events.Add(new ArmorGainedEvt(owner.Seat, total, hero.Armor));
+                }
+                break;
+            }
+
+            case "QualitySpell":
+            case "QualityMinion":
+            {
+                // 优秀素质：对手下个回合法术/随从费用 +3。
+                for (int s = 0; s < state.Players.Length; s++)
+                {
+                    var ep = state.Players[s];
+                    if (!ep.IsAlive || ep.Team == owner.Team) continue;
+                    ep.CostPenaltyTurn = state.TurnNumber + 1;
+                    if (scriptName == "QualitySpell") ep.NextTurnSpellCostPenalty += 3;
+                    else ep.NextTurnMinionCostPenalty += 3;
+                }
+                break;
+            }
+
+            case "PsychicRebirth":
+            {
+                // 光明的未来：随机将墓地两张超能随从洗入牌库。
+                var picks = new List<int>();
+                for (int i = 0; i < owner.Graveyard.Count; i++)
+                {
+                    var ge = state.GetEntity(owner.Graveyard[i]);
+                    var gdef = _engine.GetCardDef(ge.CardId);
+                    if (gdef.Type == CardType.Minion && gdef.HasTribe("Psychic")) picks.Add(ge.Id);
+                }
+                if (picks.Count == 0) break;
+                state.Rng.Shuffle(picks);
+                int move = Math.Min(2, picks.Count);
+                for (int i = 0; i < move; i++)
+                {
+                    var ge = state.GetEntity(picks[i]);
+                    owner.Graveyard.Remove(ge.Id);
+                    ge.Zone = Zone.Deck;
+                    owner.Deck.Add(ge.Id);
+                }
+                state.Rng.Shuffle(owner.Deck);
+                break;
+            }
+
+            case "Rorona":
+            {
+                // 炼金术士 萝乐娜：牌库无法力消耗为奇数的牌时，尽可能将随机药水置入手牌并变为 0 费。
+                bool hasOdd = false;
+                for (int i = 0; i < owner.Deck.Count; i++)
+                    if (_engine.GetCardDef(state.GetEntity(owner.Deck[i]).CardId).Cost % 2 == 1) { hasOdd = true; break; }
+                if (hasOdd) break;
+
+                var potions = new List<string>();
+                for (int i = 0; i < _engine.Db.All.Count; i++)
+                {
+                    var d = _engine.Db.All[i];
+                    if (d.Collectible && d.Name.Contains("药水", StringComparison.Ordinal)) potions.Add(d.Id);
+                }
+                if (potions.Count == 0) break;
+                while (owner.Hand.Count < state.Config.MaxHandSize)
+                {
+                    var def = _engine.GetCardDef(potions[state.Rng.NextInt(potions.Count)]);
+                    var copy = _engine.CreateCardEntity(state, def, owner.Seat, Zone.Hand);
+                    copy.BaseCost = 0;
+                    copy.Enchantments.RemoveAll(enc => enc.CostDelta > 0);
+                    owner.Hand.Add(copy.Id);
+                    events.Add(new CardDrawnEvt(owner.Seat, copy.Id, def.Id));
+                    OnCardAddedToHand(state, owner.Seat, copy.Id, events);
+                }
+                break;
+            }
+
+            case "MachikanePoem":
+            {
+                // 待兼诗歌剧：重放本回合上一个抉择（先取快照并清空，避免重放自身造成循环）。
+                if (!owner.HasLastChoice || owner.LastChoiceTurn != state.TurnNumber) break;
+                string lastCardId = owner.LastChoiceCardId;
+                int lastIndex = owner.LastChoiceIndex;
+                int lastEntityId = owner.LastChoiceEntityId;
+                int lastTargetId = owner.LastChoiceTargetId;
+                owner.HasLastChoice = false;
+                if (!_engine.Db.TryGet(lastCardId, out var chosenDef)) break;
+                int srcId = state.TryGetEntity(lastEntityId) != null ? lastEntityId : 0;
+                EnqueueChooseOne(state, chosenDef.Effects, lastIndex, owner.Seat, srcId,
+                    lastCardId, lastTargetId, events);
+                break;
+            }
+
+            case "DigitalSummon":
+            {
+                // 爱丽数码：随机召唤牌库一个随从的 1/1 复制，并触发其抉择。
+                var minions = new List<int>();
+                for (int i = 0; i < owner.Deck.Count; i++)
+                {
+                    var de = state.GetEntity(owner.Deck[i]);
+                    if (_engine.GetCardDef(de.CardId).Type == CardType.Minion) minions.Add(de.Id);
+                }
+                if (minions.Count == 0) break;
+                var pickId = minions[state.Rng.NextInt(minions.Count)];
+                var src = state.GetEntity(pickId);
+                int slot = FindSummonSlot(owner, qa.PreferredSlot);
+                if (slot < 0) break;
+                var copy = _engine.CloneCardEntityAsCopy(state, src, owner.Seat, Zone.Board);
+                copy.BaseAtk = 1; copy.BaseHp = 1; copy.Damage = 0;
+                for (int ei = 0; ei < copy.Enchantments.Count; ei++) { copy.Enchantments[ei].AtkDelta = 0; copy.Enchantments[ei].HpDelta = 0; }
+                PlaceMinionIntoSlot(state, owner, copy, slot, events);
+                OnMinionSummoned(state, copy, events);
+                var cdef = _engine.GetCardDef(copy.CardId);
+                var choose = cdef.Effects.FirstOrDefault(e => e.Trigger.Contains(Trigger.ChooseOne) && e.Options is { Count: > 0 });
+                if (choose != null)
+                    EnqueueChooseOne(state, cdef.Effects, state.Rng.NextInt(choose.Options!.Count), owner.Seat, copy.Id, copy.CardId, 0, events);
+                break;
+            }
+
+            case "TresenDrawChoices":
+            {
+                // 欢迎来到特雷森学园：抽两张抉择牌。
+                for (int n = 0; n < 2; n++)
+                {
+                    int idx = -1;
+                    for (int i = 0; i < owner.Deck.Count; i++)
+                    {
+                        var de = state.GetEntity(owner.Deck[i]);
+                        if (HasChooseOne(_engine.GetCardDef(de.CardId))) { idx = i; break; }
+                    }
+                    if (idx < 0) break;
+                    int entId = owner.Deck[idx];
+                    owner.Deck.RemoveAt(idx);
+                    var drawn = state.GetEntity(entId);
+                    if (owner.Hand.Count >= state.Config.MaxHandSize)
+                    {
+                        drawn.Zone = Zone.Graveyard; owner.Graveyard.Add(drawn.Id);
+                        events.Add(new CardBurnedEvt(owner.Seat, drawn.Id, drawn.CardId));
+                        continue;
+                    }
+                    drawn.Zone = Zone.Hand; owner.Hand.Add(drawn.Id);
+                    events.Add(new CardDrawnEvt(owner.Seat, drawn.Id, drawn.CardId));
+                    OnCardAddedToHand(state, owner.Seat, drawn.Id, events);
+                }
+                break;
+            }
+
+            case "TresenDrawFive":
+            {
+                // 欢迎来到特雷森学园：抽五张，弃掉其中的非抉择牌。
+                for (int n = 0; n < 5; n++)
+                {
+                    if (owner.Deck.Count == 0) break;
+                    int? drew = _engine.DrawOneCard(state, owner, events);
+                    if (drew is not { } did) continue;
+                    var de = state.GetEntity(did);
+                    if (!HasChooseOne(_engine.GetCardDef(de.CardId)))
+                        DiscardSpecificCard(state, owner, did, events);
+                }
+                break;
+            }
+
+            case "HeatPush":
+            {
+                // 热量推动：抉择时获得一个空法力水晶，护符失去 1 耐久。
+                var amu = state.TryGetEntity(qa.SourceEntityId);
+                if (amu == null || amu.Zone != Zone.SpellZone) break;
+                if (owner.MaxMana < state.Config.MaxMana)
+                {
+                    owner.MaxMana++;
+                    events.Add(new ManaUpdatedEvt(owner.Seat, owner.Mana, owner.MaxMana, owner.OverloadLocked, owner.OverloadNext));
+                }
+                amu.Durability--;
+                events.Add(new AmuletTickedEvt(owner.Seat, amu.Id, amu.Durability));
+                if (amu.Durability <= 0)
+                {
+                    int slot = amu.SlotIndex;
+                    if (slot >= 0 && slot < owner.SpellSlots.Length && owner.SpellSlots[slot] == amu.Id) owner.SpellSlots[slot] = 0;
+                    amu.SlotIndex = -1;
+                    amu.Zone = Zone.Graveyard;
+                    owner.Graveyard.Add(amu.Id);
+                    events.Add(new AmuletExpiredEvt(owner.Seat, amu.Id, slot));
+                }
+                break;
+            }
+
+            case "DawnReturns":
+            {
+                // 黎明将至：抉择随从死亡时返回手牌，法力消耗 -2。
+                var dead = state.TryGetEntity(qa.ChosenTargetId);
+                if (dead == null || dead.Zone != Zone.Graveyard) break;
+                if (!HasChooseOne(_engine.GetCardDef(dead.CardId))) break;
+                ReturnEntityToHand(state, dead, events);
+                if (dead.Zone == Zone.Hand)
+                {
+                    dead.Enchantments.Add(new Enchantment
+                    {
+                        Id = state.NextEnchantmentId++,
+                        SourceCardId = qa.SourceCardId,
+                        CostDelta = -2,
+                    });
+                }
+                break;
+            }
+
+            case "SummonHighestBeast":
+            {
+                // 超级恐龙王：回合结束时，从墓地召唤法力消耗最高的野兽。
+                Entity? best = null;
+                for (int i = 0; i < owner.Graveyard.Count; i++)
+                {
+                    var ge = state.GetEntity(owner.Graveyard[i]);
+                    var gdef = _engine.GetCardDef(ge.CardId);
+                    if (gdef.Type != CardType.Minion || !gdef.HasTribe("Beast")) continue;
+                    if (best == null)
+                    {
+                        best = ge;
+                        continue;
+                    }
+                    int c1 = _engine.GetCost(state, ge);
+                    int c2 = _engine.GetCost(state, best);
+                    if (c1 > c2 || (c1 == c2 && ge.PlayOrder < best.PlayOrder)) best = ge;
+                }
+                if (best == null) break;
+                int slot = FindSummonSlot(owner, qa.PreferredSlot);
+                if (slot < 0) break;
+                owner.Graveyard.Remove(best.Id);
+                _engine.ApplyZoneTransitionRule(state, best, Zone.Graveyard, Zone.Board);
+                PlaceMinionIntoSlot(state, owner, best, slot, events);
+                OnMinionSummoned(state, best, events);
+                break;
+            }
+
+            case "BothDrawOne":
+            {
+                _engine.DrawOneCard(state, owner, events);
+                for (int s = 0; s < state.Players.Length; s++)
+                {
+                    var p = state.Players[s];
+                    if (!p.IsAlive || p.Team == owner.Team) continue;
+                    _engine.DrawOneCard(state, p, events);
+                }
+                break;
+            }
+
+            case "ShuffleRandomEnemyHand":
+            {
+                // 严峻翼龙：将对方随机一张手牌洗入其牌库。
+                var victims = new List<PlayerState>();
+                for (int s = 0; s < state.Players.Length; s++)
+                {
+                    var p = state.Players[s];
+                    if (p.IsAlive && p.Team != owner.Team && p.Hand.Count > 0) victims.Add(p);
+                }
+                if (victims.Count == 0) break;
+                var victim = victims[state.Rng.NextInt(victims.Count)];
+                int cardId = victim.Hand[state.Rng.NextInt(victim.Hand.Count)];
+                victim.Hand.Remove(cardId);
+                var ent = state.GetEntity(cardId);
+                _engine.ApplyZoneTransitionRule(state, ent, Zone.Hand, Zone.Deck);
+                victim.Deck.Add(cardId);
+                state.Rng.Shuffle(victim.Deck);
+                events.Add(new CardDiscardedEvt(victim.Seat, cardId, ent.CardId));
+                break;
+            }
+
+            case "DrawPerEvolution":
+            {
+                int n = owner.EvolutionsThisTurn;
+                for (int i = 0; i < n; i++) _engine.DrawOneCard(state, owner, events);
+                break;
+            }
+
+            case "DinoPressure":
+            {
+                // 恐力重压：墓地三张「恐龙」保留强化返回牌库/额外牌库，每张使敌方全体随从 -1 攻击。
+                var dinos = new List<int>();
+                for (int i = 0; i < owner.Graveyard.Count; i++)
+                {
+                    var ge = state.GetEntity(owner.Graveyard[i]);
+                    var gdef = _engine.GetCardDef(ge.CardId);
+                    if (gdef.Type == CardType.Minion && gdef.Name.Contains("恐龙", StringComparison.Ordinal)) dinos.Add(ge.Id);
+                }
+                if (dinos.Count == 0) break;
+                state.Rng.Shuffle(dinos);
+                int moved = Math.Min(3, dinos.Count);
+                for (int i = 0; i < moved; i++)
+                {
+                    var ge = state.GetEntity(dinos[i]);
+                    owner.Graveyard.Remove(ge.Id);
+                    bool toExtra = _engine.GetCardDef(ge.CardId).IsFusion && owner.ExtraDeck.Count < state.Config.ExtraDeckSize;
+                    _engine.ApplyZoneTransitionRule(state, ge, Zone.Graveyard, toExtra ? Zone.ExtraDeck : Zone.Deck, keepEnchantments: true);
+                    if (toExtra) owner.ExtraDeck.Add(ge.Id);
+                    else owner.Deck.Add(ge.Id);
+
+                    for (int s = 0; s < state.Players.Length; s++)
+                    {
+                        var ep = state.Players[s];
+                        if (!ep.IsAlive || ep.Team == owner.Team) continue;
+                        for (int slot = 0; slot < ep.MinionSlots.Length; slot++)
+                        {
+                            int mid = ep.MinionSlots[slot];
+                            if (mid == 0) continue;
+                            var m = state.GetEntity(mid);
+                            m.Enchantments.Add(new Enchantment
+                            {
+                                Id = state.NextEnchantmentId++,
+                                SourceCardId = qa.SourceCardId,
+                                AtkDelta = -1,
+                            });
+                            events.Add(new BuffedEvt(m.Id, -1, 0));
+                        }
+                    }
+                }
+                state.Rng.Shuffle(owner.Deck);
+                break;
+            }
+
+            case "EvolutionSurge":
+            {
+                // 超越进化：随机野兽获得进化，重复三次。
+                for (int rep = 0; rep < 3; rep++)
+                {
+                    var beasts = new List<Entity>();
+                    for (int slot = 0; slot < owner.MinionSlots.Length; slot++)
+                    {
+                        int mid = owner.MinionSlots[slot];
+                        if (mid == 0) continue;
+                        var m = state.GetEntity(mid);
+                        if (m.IsDestroyed) continue;
+                        if (_engine.GetCardDef(m.CardId).HasTribe("Beast")) beasts.Add(m);
+                    }
+                    if (beasts.Count == 0) break;
+                    var target = beasts[state.Rng.NextInt(beasts.Count)];
+                    int slice = state.Rng.NextInt(EvolveWheel.OptionCount);
+                    EvolveWheel.ApplyOption(state, target, slice, qa.SourceCardId, events);
+                    var evoOwner = state.Players[target.OwnerSeat];
+                    evoOwner.EvolutionsThisTurn++;
+                    evoOwner.EvolutionsThisGame++;
+                    NotifyMinionEvolved(state, target, events);
+                }
+                break;
+            }
+
+            case "AzureKnight":
+            {
+                // 绀碧之机界骑士：将相邻友方随从推开一格
+                int slot = qa.PreferredSlot;
+                if (slot < 0 || slot >= owner.MinionSlots.Length) break;
+                void PushOne(int from, int to)
+                {
+                    if (from < 0 || from >= owner.MinionSlots.Length) return;
+                    if (to < 0 || to >= owner.MinionSlots.Length) return;
+                    int entId = owner.MinionSlots[from];
+                    if (entId == 0) return;
+                    if (owner.MinionSlots[to] != 0) return;
+                    var pushed = state.GetEntity(entId);
+                    owner.MinionSlots[to] = entId;
+                    owner.MinionSlots[from] = 0;
+                    pushed.SlotIndex = to;
+                    events.Add(new MinionSummonedEvt(owner.Seat, pushed.Id, pushed.CardId, to));
+                }
+                // 先移远端，避免覆盖：左邻 → slot-2，右邻 → slot+2
+                PushOne(slot - 1, slot - 2);
+                PushOne(slot + 1, slot + 2);
+                break;
+            }
+
+            case "SkyKnight":
+            {
+                // 苍穹之机界骑士：对面列有敌方卡牌 → 回 2 法力；共鸣 → 抽一张费用不同的「机界骑士」
+                int slot = qa.PreferredSlot;
+                if (_engine.CountEnemyCardsInFacingColumn(state, owner.Seat, slot) > 0)
+                {
+                    owner.Mana = Math.Min(owner.MaxMana, owner.Mana + 2);
+                    events.Add(new ManaUpdatedEvt(owner.Seat, owner.Mana, owner.MaxMana, owner.OverloadLocked, owner.OverloadNext));
+                }
+                if (_engine.IsResonance(state, owner.Seat))
+                {
+                    int myCost = _engine.GetCost(state, state.TryGetEntity(qa.SourceEntityId) ?? state.GetEntity(owner.HeroEntityId));
+                    int idx = -1;
+                    for (int i = 0; i < owner.Deck.Count; i++)
+                    {
+                        var de = state.GetEntity(owner.Deck[i]);
+                        var ddef = _engine.GetCardDef(de.CardId);
+                        if (ddef.Name.Contains("机界骑士", StringComparison.Ordinal) && ddef.Cost != myCost) { idx = i; break; }
+                    }
+                    if (idx >= 0)
+                    {
+                        int cardEnt = owner.Deck[idx];
+                        owner.Deck.RemoveAt(idx);
+                        var drawn = state.GetEntity(cardEnt);
+                        if (owner.Hand.Count < state.Config.MaxHandSize)
+                        {
+                            drawn.Zone = Zone.Hand;
+                            owner.Hand.Add(cardEnt);
+                            events.Add(new CardDrawnEvt(owner.Seat, cardEnt, drawn.CardId));
+                            OnCardAddedToHand(state, owner.Seat, cardEnt, events);
+                        }
+                        else
+                        {
+                            drawn.Zone = Zone.Graveyard;
+                            owner.Graveyard.Add(cardEnt);
+                            events.Add(new CardBurnedEvt(owner.Seat, cardEnt, drawn.CardId));
+                        }
+                    }
+                }
+                break;
+            }
+
+            case "CrimsonKnight":
+            {
+                // 红莲之机界骑士：对对面列敌方随从 4 伤；共鸣 → 改为消灭
+                var victim = _engine.FindEnemyMinionInFacingColumn(state, owner.Seat, qa.PreferredSlot);
+                if (victim == null) break;
+                if (_engine.IsResonance(state, owner.Seat))
+                {
+                    victim.IsDestroyed = true;
+                    victim.LastDestroyedBySeat = owner.Seat;
+                    events.Add(new DestroyedEvt(victim.Id));
+                }
+                else
+                {
+                    _engine.DealDamage(state, victim, 4 + _engine.GetSpellDamage(state, owner.Seat), events, state.TryGetEntity(qa.SourceEntityId), owner.Seat);
+                }
+                break;
+            }
+
+            case "VioletKnight":
+            {
+                // 紫宵之机界骑士：对面列有敌方卡牌 → 回 2 法力；共鸣 → 超能随从回手（费-2）并抽 1
+                int slot = qa.PreferredSlot;
+                if (_engine.CountEnemyCardsInFacingColumn(state, owner.Seat, slot) > 0)
+                {
+                    owner.Mana = Math.Min(owner.MaxMana, owner.Mana + 2);
+                    events.Add(new ManaUpdatedEvt(owner.Seat, owner.Mana, owner.MaxMana, owner.OverloadLocked, owner.OverloadNext));
+                }
+                if (_engine.IsResonance(state, owner.Seat))
+                {
+                    // 指定任意一个超能随从（可为对手的）：回其持有者手牌，费用 -2
+                    var bounced = state.TryGetEntity(qa.ChosenTargetId);
+                    if (bounced != null && bounced.Zone == Zone.Board && !bounced.IsDestroyed
+                        && _engine.GetCardDef(bounced.CardId).HasTribe("Psychic"))
+                    {
+                        ReturnEntityToHand(state, bounced, events);
+                        if (bounced.Zone == Zone.Hand)
+                        {
+                            bounced.Enchantments.Add(new Enchantment
+                            {
+                                Id = state.NextEnchantmentId++,
+                                SourceCardId = qa.SourceCardId,
+                                CostDelta = -2,
+                            });
+                        }
+                    }
+                    _engine.DrawOneCard(state, owner, events);
+                }
+                break;
+            }
+
+            case "NightingaleKnight":
+            {
+                // 宵星之自鸣天琴・机界骑士：对面列每有一张敌方卡牌，回 1 法力
+                int n = _engine.CountEnemyCardsInFacingColumn(state, owner.Seat, qa.PreferredSlot);
+                if (n > 0)
+                {
+                    owner.Mana = Math.Min(owner.MaxMana, owner.Mana + n);
+                    events.Add(new ManaUpdatedEvt(owner.Seat, owner.Mana, owner.MaxMana, owner.OverloadLocked, owner.OverloadNext));
+                }
+                break;
+            }
+
+            case "StarMemory":
+            {
+                // 星遗物的机忆：从牌库召唤一个超能随从的 3/3 复制，回合结束时回手
+                var psychics = new List<int>();
+                for (int i = 0; i < owner.Deck.Count; i++)
+                {
+                    var de = state.GetEntity(owner.Deck[i]);
+                    var ddef = _engine.GetCardDef(de.CardId);
+                    if (ddef.Type == CardType.Minion && ddef.HasTribe("Psychic")) psychics.Add(de.Id);
+                }
+                if (psychics.Count == 0) break;
+                var src = state.GetEntity(psychics[state.Rng.NextInt(psychics.Count)]);
+                int freeSlot = FindSummonSlot(owner, qa.PreferredSlot);
+                if (freeSlot < 0) break;
+                var copy = _engine.CloneCardEntityAsCopy(state, src, owner.Seat, Zone.Board);
+                copy.BaseAtk = 3;
+                copy.BaseHp = 3;
+                copy.Damage = 0;
+                for (int ei = 0; ei < copy.Enchantments.Count; ei++)
+                {
+                    copy.Enchantments[ei].AtkDelta = 0;
+                    copy.Enchantments[ei].HpDelta = 0;
+                }
+                PlaceMinionIntoSlot(state, owner, copy, freeSlot, events);
+                OnMinionSummoned(state, copy, events);
+                owner.PendingEndTurnReturns.Add(copy.Id);
+                break;
+            }
+
+            case "StarshineLandmark":
+            {
+                // 星遗物刻印的伤痕：己方随从在有敌方牌的列登场 → +1/+1；共鸣 → 对面列敌方随从 -1/-1
+                var summoned = state.TryGetEntity(qa.ChosenTargetId);
+                if (summoned == null || summoned.Zone != Zone.Board) break;
+                if (summoned.OwnerSeat != owner.Seat) break;
+                int column = summoned.SlotIndex;
+                if (_engine.CountEnemyCardsInFacingColumn(state, owner.Seat, column) <= 0) break;
+
+                summoned.Enchantments.Add(new Enchantment
+                {
+                    Id = state.NextEnchantmentId++,
+                    SourceCardId = qa.SourceCardId,
+                    AtkDelta = 1,
+                    HpDelta = 1,
+                });
+                events.Add(new BuffedEvt(summoned.Id, 1, 1));
+
+                if (_engine.IsResonance(state, owner.Seat))
+                {
+                    var victim = _engine.FindEnemyMinionInFacingColumn(state, owner.Seat, column);
+                    if (victim != null)
+                    {
+                        victim.Enchantments.Add(new Enchantment
+                        {
+                            Id = state.NextEnchantmentId++,
+                            SourceCardId = qa.SourceCardId,
+                            AtkDelta = -1,
+                            HpDelta = -1,
+                        });
+                        events.Add(new BuffedEvt(victim.Id, -1, -1));
+                    }
+                }
+                break;
+            }
+
             case "Paracide":
             {
                 // 寄生虫帕拉赛德：亡语，将三张同名卡洗入对手牌库。
@@ -3581,6 +4510,14 @@ public sealed class EffectExecutor
             if (m.IsDestroyed || _engine.GetHealth(state, m) <= 0) continue;
             EnqueueEffectsForTrigger(state, _engine.GetEffects(state, m), Trigger.OnFriendlyMinionDied, owner.Seat, m.Id, m.CardId);
         }
+        // 后场护符/地标也可监听“友方随从死亡”（黎明将至）
+        for (int slot = 0; slot < owner.SpellSlots.Length; slot++)
+        {
+            int sid = owner.SpellSlots[slot];
+            if (sid == 0) continue;
+            var sp = state.GetEntity(sid);
+            EnqueueEffectsForTrigger(state, _engine.GetEffects(state, sp), Trigger.OnFriendlyMinionDied, owner.Seat, sp.Id, sp.CardId, chosenTargetId: dead.Id, events: events);
+        }
 
         // 被动：双方随从死亡时（挽歌：随机进化一个我方随从）
         for (int s = 0; s < state.Players.Length; s++)
@@ -3663,6 +4600,21 @@ public sealed class EffectExecutor
             if (passives.Count == 0) continue;
             EnqueueEffectsForTrigger(state, passives, Trigger.OnAnyMinionSummoned, p.Seat, p.HeroEntityId, p.HeroId,
                 chosenTargetId: summoned.Id, events: events);
+        }
+
+        // 后场地标/护符监听「任意随从登场」（星遗物刻印的伤痕）
+        for (int s = 0; s < state.Players.Length; s++)
+        {
+            var sp = state.Players[s];
+            if (!sp.IsAlive) continue;
+            for (int slot = 0; slot < sp.SpellSlots.Length; slot++)
+            {
+                int sid = sp.SpellSlots[slot];
+                if (sid == 0) continue;
+                var back = state.GetEntity(sid);
+                EnqueueEffectsForTrigger(state, _engine.GetEffects(state, back), Trigger.OnAnyMinionSummoned,
+                    sp.Seat, back.Id, back.CardId, chosenTargetId: summoned.Id, events: events);
+            }
         }
 
         // 己方召唤机械随从：机动要塞铁堡垒

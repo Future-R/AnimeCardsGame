@@ -43,6 +43,14 @@ public enum Trigger
     OnResonanceGained,
     /// <summary>己方休眠随从苏醒时。</summary>
     OnDormantWake,
+    /// <summary>协同后援的宿主攻击后（后援自身的效果）。</summary>
+    OnHostAttack,
+    /// <summary>任意一方打出元素随从时（队列携带该随从实体）。</summary>
+    OnAnyElementalMinionPlayed,
+    /// <summary>己方完成一次抉择时。</summary>
+    OnChooseOne,
+    /// <summary>任意一方随从完成进化时（队列携带该随从实体）。</summary>
+    OnMinionEvolved,
     /// <summary>己方弃置任意一张手牌时（队列携带被弃牌实体 ID，如「玛克扎尔的小鬼」）。</summary>
     OnFriendlyDiscard,
     /// <summary>己方回合结束时，这张牌仍在手牌中。</summary>
@@ -53,10 +61,10 @@ public enum Who { Self, Chosen, All, Random, Drawn, Discovered, Source }
 public enum Side { Friendly, Enemy, Any, Teammate }
 public enum TargetKind { Minion, Hero, Character, Card, Support, Equipment, BoardCard, Backrow }
 public enum ZoneFilter { Board, Hand, Deck, Graveyard, SpellZone, Anywhere, Attached, BoardAll, Backrow }
-public enum Pool { SpellsCastThisGame, DeadMinionsThisGame, AllCards }
+public enum Pool { SpellsCastThisGame, DeadMinionsThisGame, AllCards, MythicCards }
 public enum Pick { Random, LowestCost, Chosen, HandOrder }
 public enum Scope { Friendly, Enemy, Both }
-public enum DiscoverThen { AddCopyToHand, AddToHand, Summon, SummonCopy, ShuffleCopiesIntoDeck, SetTrap, ShuffleIntoDeck, Discard }
+public enum DiscoverThen { AddCopyToHand, AddToHand, Summon, SummonCopy, ShuffleCopiesIntoDeck, SetTrap, ShuffleIntoDeck, Discard, PutInHandGraveyardDeck, Cast }
 
 public enum ActionOp
 {
@@ -120,6 +128,8 @@ public sealed class SelectorDef
 public sealed class ConditionDef
 {
     public bool ElementalChain { get; init; }
+    /// <summary>传承：上回合打出过的牌中，有与本牌相同的种族标签（任一交集即触发）。</summary>
+    public bool Inheritance { get; init; }
     public bool HasEmptyMinionSlot { get; init; }
     public SelectorDef? Has { get; init; }
     public ConditionDef? Not { get; init; }
@@ -130,6 +140,10 @@ public sealed class ConditionDef
     public bool YourTurn { get; init; }
     /// <summary>手牌中是否有衍生物（collectible=false 的牌）。</summary>
     public bool HasTokenInHand { get; init; }
+    /// <summary>本回合己方进化次数 ≥ 指定值。</summary>
+    public int? EvolutionsThisTurnGte { get; init; }
+    /// <summary>本局己方累计进化次数 ≥ 指定值。</summary>
+    public int? EvolutionsThisGameGte { get; init; }
 }
 
 public sealed class ActionDef

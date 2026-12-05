@@ -4,7 +4,7 @@ using CardGame.Core.Effects;
 namespace CardGame.Core.Data;
 
 public enum CardType { Minion, Spell, Hero }
-public enum SpellKind { Normal, Trap, Amulet, Equipment }
+public enum SpellKind { Normal, Trap, Amulet, Equipment, Landmark }
 public enum Rarity { Common, Rare, Epic, Legendary, Mythic }
 
 /// <summary>引擎内建的静态关键词（不走 DSL）。</summary>
@@ -64,6 +64,9 @@ public sealed class CardDef
     public SynergyDef? Synergy { get; init; }
     [JsonIgnore]
     public bool IsEquipment => Type == CardType.Spell && SpellKind is CardGame.Core.Data.SpellKind.Equipment;
+    /// <summary>地标：存放在额外牌组、从额外牌组支付法力打出，永久占据后援区；全局同时只能存在 1 张。</summary>
+    [JsonIgnore]
+    public bool IsLandmark => Type == CardType.Spell && SpellKind is CardGame.Core.Data.SpellKind.Landmark;
 
     public IReadOnlyList<FusionMaterialRule> GetExpandedFusionSlots()
     {
@@ -143,6 +146,12 @@ public sealed class SynergyDef
     public int MultiStrike { get; init; }
     /// <summary>宿主对随从造成伤害时，溢出伤害由敌方英雄承担。</summary>
     public bool Trample { get; init; }
+    /// <summary>宿主获得的攻击力加成。</summary>
+    public int Atk { get; init; }
+    /// <summary>宿主获得的生命上限加成。</summary>
+    public int Hp { get; init; }
+    /// <summary>宿主造成伤害时冻结受击角色。</summary>
+    public bool FreezeOnDamage { get; init; }
 }
 
 public sealed class HeroPowerDef

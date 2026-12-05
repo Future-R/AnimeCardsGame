@@ -70,6 +70,7 @@ public sealed class CardRepository
     {
         ["Dragon"] = "龙", ["Undead"] = "亡灵", ["Spellcaster"] = "魔法使", ["Demon"] = "恶魔",
         ["Warrior"] = "战士", ["Mech"] = "机械", ["Rock"] = "岩石", ["Aquatic"] = "水生",
+        ["Plant"] = "植物", ["Artifact"] = "造物", ["Dinosaur"] = "恐龙",
         ["Elemental"] = "元素", ["Beast"] = "野兽", ["Reptile"] = "爬虫", ["Divine"] = "神",
         ["Psychic"] = "超能",
     };
@@ -409,7 +410,7 @@ public sealed class CardRepository
             sb.AppendLine();
             sb.AppendLine($"名称：{c.Name}");
             sb.AppendLine($"稀有：{RarityToZh(c.Rarity)}");
-            sb.AppendLine($"类型：{(c.Type == CardType.Spell ? (c.SpellKind == SpellKind.Equipment ? "装备" : "法术") : "随从")}");
+            sb.AppendLine($"类型：{(c.Type == CardType.Spell ? (c.SpellKind == SpellKind.Equipment ? "装备" : c.SpellKind == SpellKind.Landmark ? "地标" : "法术") : "随从")}");
             sb.AppendLine($"费用：{c.Cost}");
             if (c.Type == CardType.Minion)
             {

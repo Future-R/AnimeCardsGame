@@ -101,8 +101,8 @@ public class DeckCodecTests
         var fusionIds = db.All.Where(c => c.IsFusion).Select(c => c.Id).ToArray();
         deck.CardIds[0] = fusionIds[0];
         deck.ExtraCardIds.Add(db.FindByName("栗子球")!.Id);
-        Assert.Contains(DeckCodec.ValidateDeck(db, deck), e => e.Contains("融合牌只能"));
-        Assert.Contains(DeckCodec.ValidateDeck(db, deck), e => e.Contains("只能放入融合牌"));
+        Assert.Contains(DeckCodec.ValidateDeck(db, deck), e => e.Contains("融合/地标牌只能"));
+        Assert.Contains(DeckCodec.ValidateDeck(db, deck), e => e.Contains("只能放入融合牌或地标牌"));
         deck.ExtraCardIds = Enumerable.Repeat(fusionIds[0], 4).ToList();
         Assert.Contains(DeckCodec.ValidateDeck(db, deck), e => e.Contains("最多携带 3 张"));
         deck.ExtraCardIds = Enumerable.Range(0, 11).Select(i => fusionIds[i % fusionIds.Length]).ToList();

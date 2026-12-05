@@ -12,6 +12,7 @@ let rgActiveEnemyIdx = 0;
 let rgActiveHeroIdx = 0;
 let rgActiveRelicIdx = 0;
 let rgHeroJsonOk = true;
+let rgEconomy = null;
 
 const RG_RARITY_ZH = { Common: '普通', Rare: '稀有', Epic: '史诗', Legendary: '传说', Mythic: '神话' };
 const RG_RARITY_COL = { Common: '#94a3b8', Rare: '#38bdf8', Epic: '#c084fc', Legendary: '#facc15', Mythic: '#fb7185' };
@@ -33,6 +34,8 @@ async function rgOnTabOpen(tab) {
   } else if (tab === 'relics') {
     rgRenderRelicList();
     rgLoadRelicForm();
+  } else if (tab === 'dp') {
+    rgRenderDpForm();
   }
 }
 
@@ -48,6 +51,7 @@ async function rgLoadAll() {
   rgHeroConfigs = data.heroes || [];
   rgPackCovers = data.packCovers || [];
   rgArtOptions = data.artOptions || [];
+  rgEconomy = data.economy || {};
   rgRelicEffectKinds = data.relicEffectKinds || [];
   rgLoaded = true;
   rgEnsureHeroConfigs();
@@ -950,4 +954,67 @@ async function rgUploadArt(kind, target, input) {
   if (target === 'hero' || target === 'heropower') rgSyncHeroForm();
   else if (target === 'relic') rgSyncRelicForm();
   else rgSyncEnemyForm();
+}
+
+
+// ==================== DP 计分配置 ====================
+
+const RG_DP_FIELDS = [
+  { labelKey: 'winBaseLabel', title: '胜场基础奖', nums: [['winBaseDp', '基础 DP'], ['winFloorStepDp', '每关递增']] },
+  { labelKey: 'noDamageLabel', title: '无伤完胜', nums: [['noDamageBonusDp', 'DP']] },
+  { labelKey: 'comebackLabel', title: '逆境翻盘', nums: [['comebackBonusDp', 'DP']] },
+  { labelKey: 'quickWinLabel', title: '速战速决', nums: [['quickWinTurnLimit', '回合数阈值'], ['quickWinBonusDp', 'DP']] },
+  { labelKey: 'fusionLabel', title: '融合召唤', nums: [['fusionBonusPerSummonDp', '每次 DP'], ['fusionBonusMaxDp', '上限 DP']] },
+  { labelKey: 'spellMasterLabel', title: '魔法大师', nums: [['spellMasterThreshold', '施法次数阈值'], ['spellMasterBonusDp', 'DP']] },
+  { labelKey: 'trapLabel', title: '陷阱战术大师', nums: [['trapTriggerBonusDp', 'DP']] },
+  { labelKey: 'overkillLabel', title: '绝杀溢出', nums: [['overkillBonusPerDamageDp', '每点 DP'], ['overkillBonusMaxDp', '上限 DP']] },
+  { labelKey: 'remainingHpLabel', title: '剩余生命', nums: [['remainingHpDpPerPoint', '每点生命 DP']] },
+  { labelKey: 'penaltyLabel', title: '进阶惩罚条目', nums: [] },
+];
+
+function rgRenderDpForm() {
+  const box = document.getElementById('dpRows');
+  if (!box) return;
+  const eco = rgEconomy || {};
+  box.innerHTML = RG_DP_FIELDS.map(f => {
+    const nums = f.nums.map(([key, cap]) => `
+      <div style="width:170px;">
+        <label>${cap}</label>
+        <input type="number" id="dp_${key}" value="${eco[key] ?? 0}" />
+      </div>`).join('');
+    return `<div class="section" style="margin-bottom:10px;">
+      <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+        <div style="flex:1;min-width:320px;">
+          <label>${f.title} · 条目名称</label>
+          <input id="dp_${f.labelKey}" value="${(eco[f.labelKey] ?? '').replace(/"/g, '&quot;')}" />
+        </div>
+        ${nums}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function rgReadNum(id) {
+  const el = document.getElementById(id);
+  const v = el ? parseInt(el.value, 10) : 0;
+  return Number.isFinite(v) ? v : 0;
+}
+
+async function rgSaveEconomy() {
+  const eco = Object.assign({}, rgEconomy || {});
+  for (const f of RG_DP_FIELDS) {
+    const el = document.getElementById('dp_' + f.labelKey);
+    if (el) eco[f.labelKey] = el.value;
+    for (const [key] of f.nums) eco[key] = rgReadNum('dp_' + key);
+  }
+  const resp = await fetch('/api/rogue/economy', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(eco)
+  });
+  const data = await resp.json();
+  if (!resp.ok) {
+    rgShowMsg('rgDpMsgBox', '保存失败：' + (data.errors || [data.error]).join('；'), false);
+    return;
+  }
+  rgEconomy = eco;
+  rgShowMsg('rgDpMsgBox', '✅ DP 计分配置已保存（economy.json）', true);
 }

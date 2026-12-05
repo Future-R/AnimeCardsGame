@@ -18,6 +18,7 @@ namespace CardGame.Core.Commands;
 [JsonDerivedType(typeof(ChooseCmd), "Choose")]
 [JsonDerivedType(typeof(EndTurnCmd), "EndTurn")]
 [JsonDerivedType(typeof(ConcedeCmd), "Concede")]
+[JsonDerivedType(typeof(PlayLandmarkCmd), "PlayLandmark")]
 public abstract record GameCommand(int Seat);
 
 [method: JsonConstructor]
@@ -47,6 +48,9 @@ public sealed record FusionSummonCmd(int Seat, int EntityId, int[] MaterialIds, 
 public sealed record HeroPowerCmd(int Seat, int TargetId = 0) : GameCommand(Seat);
 
 public sealed record TradeCmd(int Seat, int EntityId) : GameCommand(Seat);
+
+/// <summary>从额外牌组支付法力打出一张地标牌（占后援区，永久存在）。</summary>
+public sealed record PlayLandmarkCmd(int Seat, int EntityId) : GameCommand(Seat);
 
 public sealed record ChooseCmd(int Seat, int OptionIndex) : GameCommand(Seat);
 

@@ -20,6 +20,8 @@ public sealed record CardPlayedEvt(int Seat, int EntityId, string CardId, int Ma
 public sealed record MinionSummonedEvt(int Seat, int EntityId, string CardId, int SlotIndex) : GameEvent;
 public sealed record FusionMaterialUsedEvt(int Seat, int EntityId, int SlotIndex) : GameEvent;
 public sealed record SpellPlacedEvt(int Seat, int EntityId, string CardId, SpellKind Kind, int SlotIndex) : GameEvent;
+/// <summary>地标被新地标替换/消灭。</summary>
+public sealed record LandmarkDestroyedEvt(int Seat, int EntityId, string CardId, int SlotIndex) : GameEvent;
 public sealed record EquipmentAttachedEvt(int Seat, int EntityId, string CardId, int HostId) : GameEvent;
 public sealed record EquipmentDurabilityEvt(int EntityId, int Remaining) : GameEvent;
 public sealed record EquipmentDestroyedEvt(int EntityId, int HostId) : GameEvent;

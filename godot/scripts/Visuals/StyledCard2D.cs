@@ -404,9 +404,10 @@ public sealed partial class StyledCard2D : Control
             var font = ThemeDB.FallbackFont;
             const TextServer.LineBreakFlag cjkBreak =
                 TextServer.LineBreakFlag.Mandatory | TextServer.LineBreakFlag.WordBound | TextServer.LineBreakFlag.GraphemeBound;
+            // 长文本允许继续缩小，尽量避免卡面描述被裁掉
             int[] candidates = _preset == Card2DPreset.LargeInspect
-                ? new[] { 19, 17, 15, 14, 13 }
-                : new[] { 14, 13, 12 };
+                ? new[] { 19, 17, 15, 14, 13, 12 }
+                : new[] { 14, 13, 12, 11 };
             int chosenFont = candidates[^1];
             Vector2 measured = Vector2.Zero;
             foreach (int fs in candidates)

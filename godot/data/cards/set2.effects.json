@@ -1355,16 +1355,10 @@
         "actions": [
           {
             "op": "Script",
-            "amount": 2,
-            "filter": {
-              "who": "All",
-              "tribe": "Mech",
-              "excludeSelf": false
-            },
             "spell": false,
             "temporary": false,
             "keepEnchantments": false,
-            "name": "ReduceHandCost"
+            "name": "SilverGadget"
           }
         ]
       }

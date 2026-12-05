@@ -679,7 +679,7 @@
     "spellKind": "Amulet",
     "durability": 4,
     "rarity": "Legendary",
-    "cost": 2,
+    "cost": 4,
     "tribes": [],
     "keywords": [],
     "bloodPayment": true,
@@ -1537,7 +1537,7 @@
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "所有敌人具有-3攻击。",
+    "text": "所有敌人具有-3攻击。\n如果你控制「冰翡底 伊尼恩摇篮」，对方的登场、抉择效果无效。",
     "art": "res://assets/cards/S3-039.webp",
     "artSource": "http://www.ygotoken.com/images/webp/16811.webp",
     "collectible": true,
@@ -1608,7 +1608,7 @@
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "护符5：对方的突袭、冲锋效果无效。",
+    "text": "护符5：对方的突袭、冲锋效果无效。\n如果你控制「冰翡底 伊尼恩摇篮」，对方法术牌的法力消耗+1。",
     "art": "res://assets/cards/S3-041.webp",
     "artSource": "http://www.ygotoken.com/images/webp/17167.webp",
     "collectible": true,
@@ -1728,7 +1728,7 @@
     "set": "S3",
     "type": "Minion",
     "rarity": "Epic",
-    "cost": 2,
+    "cost": 5,
     "attack": 1,
     "health": 1,
     "tribes": [],
@@ -1737,7 +1737,7 @@
     ],
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "死触。抉择：对一名敌方随从造成1点伤害；或恢复所有角色5点生命。",
+    "text": "死触。抉择：对一名敌方随从造成1点伤害；或恢复所有角色8点生命。",
     "art": "res://assets/cards/S3-044.webp",
     "artSource": "",
     "collectible": true,
@@ -1769,11 +1769,11 @@
             ]
           },
           {
-            "text": "恢复所有角色5点生命",
+            "text": "恢复所有角色8点生命",
             "actions": [
               {
                 "op": "Heal",
-                "amount": 5,
+                "amount": 8,
                 "target": {
                   "who": "All",
                   "side": "Any",
@@ -2514,7 +2514,7 @@
     "rarity": "Rare",
     "cost": 2,
     "attack": 0,
-    "health": 6,
+    "health": 7,
     "tribes": [
       "Spellcaster"
     ],
@@ -2522,8 +2522,8 @@
     "fusionMaterials": [],
     "fusionRules": [],
     "text": "",
-    "art": "",
-    "artSource": "",
+    "art": "res://assets/cards/S3-063.webp",
+    "artSource": "http://www.ygotoken.com/images/webp/13057.webp",
     "collectible": true,
     "effects": []
   },

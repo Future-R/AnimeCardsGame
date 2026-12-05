@@ -449,8 +449,11 @@ public class Set2NewBatchTests
         var (engine, state) = Board();
         var mechInHand = Put(engine, state, 0, "金色小工具", Zone.Hand);
 
+        var plainMech = Put(engine, state, 0, "加农炮兵", Zone.Hand); // 2 费机械，非「小工具」
+
         Play(engine, state, "银色小工具", slot: 0);
-        Assert.Equal(1, engine.GetCost(state, mechInHand)); // 3 - 2
+        Assert.Equal(1, engine.GetCost(state, mechInHand));   // 3 - 1 - 1
+        Assert.Equal(1, engine.GetCost(state, plainMech));    // 2 - 1
 
         var (engine2, state2) = Board(seed: 99);
         var mech = Put(engine2, state2, 0, "红色小工具", Zone.Hand);

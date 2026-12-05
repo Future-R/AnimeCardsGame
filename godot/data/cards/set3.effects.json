@@ -1390,11 +1390,11 @@
             ]
           },
           {
-            "text": "恢复所有角色5点生命",
+            "text": "恢复所有角色8点生命",
             "actions": [
               {
                 "op": "Heal",
-                "amount": 5,
+                "amount": 8,
                 "target": {
                   "who": "All",
                   "side": "Any",

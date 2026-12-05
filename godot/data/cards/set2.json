@@ -2604,7 +2604,7 @@
     "keywords": [],
     "fusionMaterials": [],
     "fusionRules": [],
-    "text": "登场：手牌中的机械牌法力消耗-2。",
+    "text": "登场：手牌中的机械牌法力消耗-1；如果是「小工具」牌，再-1。",
     "art": "res://assets/cards/S2-072.webp",
     "artSource": "http://www.ygotoken.com/images/webp/12500.webp",
     "collectible": true,
@@ -2614,16 +2614,10 @@
         "actions": [
           {
             "op": "Script",
-            "amount": 2,
-            "filter": {
-              "who": "All",
-              "tribe": "Mech",
-              "excludeSelf": false
-            },
             "spell": false,
             "temporary": false,
             "keepEnchantments": false,
-            "name": "ReduceHandCost"
+            "name": "SilverGadget"
           }
         ]
       }

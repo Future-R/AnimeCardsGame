@@ -4065,6 +4065,26 @@ public sealed class EffectExecutor
                 break;
             }
 
+            case "SilverGadget":
+            {
+                // 银色小工具：手牌中的机械牌法力消耗 -1；若该牌本身是「小工具」，再 -1
+                foreach (int hid in new List<int>(owner.Hand))
+                {
+                    var he = state.TryGetEntity(hid);
+                    if (he == null || he.Zone != Zone.Hand) continue;
+                    var hdef = _engine.GetCardDef(he.CardId);
+                    if (hdef.Type != CardType.Minion || !hdef.HasTribe("Mech")) continue;
+                    int reduce = hdef.Name.Contains("小工具", StringComparison.Ordinal) ? 2 : 1;
+                    he.Enchantments.Add(new Enchantment
+                    {
+                        Id = state.NextEnchantmentId++,
+                        SourceCardId = qa.SourceCardId,
+                        CostDelta = -reduce,
+                    });
+                }
+                break;
+            }
+
             case "TwinElf":
             {
                 // 双生精灵：保留当前强化召唤一个失去亡语的复制，优先占用原槽位。
